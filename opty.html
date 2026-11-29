@@ -492,7 +492,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261129b"></script>
+<script src="opty-report.js?v=20261129c"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1487,14 +1487,14 @@ function repPageJpegs(m) {
     m.cols.forEach((h, i) => T(h, colX[i], y, 19, false, i ? 'center' : 'right'));
     y += 16; x.fillRect(M, y, W, 1.5); y += 6;
     lines.forEach(ln => {
-      if (ln.t === 'c') { const h = U * 1.8; T(ln.text, PW / 2, y + h * 0.62, 27, true); y += h; return; }
+      if (ln.t === 'c') { const h = U * 1.8; if (ln.red) { x.fillStyle = '#c0392b'; x.fillRect(M, y + 4, W, 3); } T(ln.text, PW / 2, y + h * 0.62, 27, true); x.fillStyle = '#111'; y += h; return; }
       if (ln.t === 'o') { const h = U * 1.3; x.font = '400 22px Arial, Heebo, sans-serif'; const w = x.measureText(ln.text).width; T(ln.text, PW / 2, y + h / 2, 22, false); x.fillRect(PW / 2 - w / 2, y + h / 2 + 13, w, 1.5); y += h; return; }
       const h = ln.t === 't' ? U * 1.5 : U;
       if (ln.z) { x.fillStyle = '#dcdcdc'; x.fillRect(M, y, W, h); x.fillStyle = '#111'; }
       if (ln.t === 't') x.fillRect(M, y, W, 3);
       ln.cells.forEach((v, i) => { if (v !== '') T(v, colX[i], y + h / 2 + 1, ln.t === 't' ? 24 : 22, ln.t === 't', i ? 'center' : 'right'); });
       //  "י" / "ש" קטן משמאל לסוג הזכוכית (בן, 29/11)
-      if (ln.mk) { x.font = '400 22px Arial, Heebo, sans-serif'; const gw = x.measureText(String(ln.cells[0] || '')).width; x.fillStyle = '#555'; T(ln.mk, colX[0] - gw - 14, y + h / 2 + 1, 15, true, 'right'); x.fillStyle = '#111'; }
+      if (ln.mk) { x.font = '400 22px Arial, Heebo, sans-serif'; const gw = x.measureText(String(ln.cells[0] || '')).width; x.fillStyle = '#c0392b'; T(ln.mk, colX[0] - gw - 16, y + h / 2 + 1, 26, true, 'right'); x.fillStyle = '#111'; }
       y += h;
     });
     if (m.empty) T('אין זכוכית לתעודה הזאת בדוח הזה', PW / 2, y + 80, 24, false);
@@ -1529,7 +1529,13 @@ async function repPrint(kind, no) {
   const j = repJob(kind, no); if (!j) { st('הדוח לא נמצא', 'bad'); return; }
   const win = window.open('', '_blank');
   if (!win) { st('הדפדפן חסם את חלון ההדפסה — אשר חלונות קופצים לאתר', 'bad'); return; }
-  win.document.open(); win.document.write(lgOptyReportHtml(kind, j.rows, j.date, j.no, j.date)); win.document.close();
+  //  בן, 29/11: "לוחץ על הצג דוח ואני לא יכול לחזור אחורה" — באפליקציה (מסך הבית) החלון החדש בלי כפתור חזרה.
+  //  פס "חזור" למעלה (לא מודפס): סוגר את החלון, ואם אי אפשר — חוזר לדוחות באותו חלון
+  const back = location.href.split('#')[0];
+  const bar = `<style>@media print{.lg-back{display:none!important}} .lg-back{position:sticky;top:0;z-index:9;display:flex;gap:8px;padding:8px;background:#1a1714;margin:0 0 8px}
+    .lg-back button{flex:1;min-height:48px;font:700 17px Arial,sans-serif;border:0;border-radius:10px;background:#fff;color:#1a1714} .lg-back .p{background:#c9a227}</style>
+    <div class="lg-back"><button type="button" onclick="try{window.close()}catch(e){};setTimeout(function(){location.href=${JSON.stringify(back).replace(/"/g, '&quot;')}},250)">→ חזור לדוחות</button><button type="button" class="p" onclick="window.print()">🖨 הדפס</button></div>`;
+  win.document.open(); win.document.write(lgOptyReportHtml(kind, j.rows, j.date, j.no, j.date).replace('<body>', '<body>' + bar)); win.document.close();
   win.focus(); setTimeout(() => { try { win.print(); } catch (_) {} }, 300);
   await repMarkNote(kind, no, j.date);
 }

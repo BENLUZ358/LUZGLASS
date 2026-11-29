@@ -73,6 +73,14 @@ function lgOptyReportRows(jobs, day, mats, rep) {
 //  סימן קטן בדוח (בן, 29/11): "י" = נכנס ידנית, "ש" = שבר. מאופטי-ווי — בלי סימן
 function lgOptyRepMark(r) { return r && r.src === 'broken' ? 'ש' : r && r.src === 'manual' ? 'י' : ''; }
 
+//  בן, 29/11: הידני והשברים — אחרונים בדוח, אחרי כל הלקוחות, עם כותרת משלהם (ולקוח שמופיע בשניהם — פעמיים)
+const LG_REPORT_EXTRA_TITLE = 'תוספות — י = ידני · ש = שבר';
+function lgOptyReportSections(rows) {
+  const main = [], extra = [];
+  (rows || []).forEach(r => (lgOptyRepMark(r) ? extra : main).push(r));
+  return { main: lgOptyReportByClient(main), extra: lgOptyReportByClient(extra) };
+}
+
 //  שבר מהמערכת → סוג הזכוכית כמו באופטי-ווי. "8SMH" → "08S" → "8 mm clear" (mats = { '08S': '8 mm clear', ... } מהעבודות)
 //  לא נמצא → '' (בוחרים ביד)
 function lgOptyBrokenGlass(item, mats) {
@@ -239,8 +247,9 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   } else {
     cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th>';
     let zi = 0; const row = r => `<tr${zi++ % 2 ? ' class="z"' : ''}><td class="g"><bdi dir="ltr">${e(r.glass)}</bdi>${lgOptyRepMark(r) ? ' <small class="mk">' + lgOptyRepMark(r) + '</small>' : ''}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td></tr>`;
-    body = lgOptyReportByClient(lgOptyReportFor(rows, kind)).map(c => `<tbody><tr class="c"><th colspan="4">${e(c.client)}</th></tr>${c.orders.map(o =>
-      (o.name ? `<tr class="o"><th colspan="4">${e(o.name)}</th></tr>` : '') + o.rows.map(row).join('')).join('')}</tbody>`).join('');
+    const sec = lgOptyReportSections(lgOptyReportFor(rows, kind)), grp = c => `<tbody><tr class="c"><th colspan="4">${e(c.client)}</th></tr>${c.orders.map(o =>
+      (o.name ? `<tr class="o"><th colspan="4">${e(o.name)}</th></tr>` : '') + o.rows.map(row).join('')).join('')}</tbody>`;
+    body = sec.main.map(grp).join('') + (sec.extra.length ? `<tbody><tr class="x"><th colspan="4">${e(LG_REPORT_EXTRA_TITLE)}</th></tr></tbody>` + sec.extra.map(grp).join('') : '');
   }
   return `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="UTF-8"><title>${isNote ? 'תעודת ' + e(K.he) : repName} ${e(no || '')} · ${e(day)}</title><style>
   @page { size: A4; margin: 12mm 12mm 16mm; @bottom-center { content: "דף " counter(page) " מ-" counter(pages); font: 11px Arial, sans-serif; } }
@@ -255,7 +264,7 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   thead th:first-child,td.g{text-align:right} td{padding:4px 6px;text-align:center} tr.z td{background:#dcdcdc}
   tr.c th{font-size:17px;padding:12px 6px 4px;text-align:center} tr.o th{font-size:14px;text-align:center;padding:6px;text-decoration:underline}
   tr.t td{font-weight:700;border-top:2px solid #111;background:#fff!important;font-size:15px} tr.t td:first-child{text-align:right}
-  .mk{font-size:11px;font-weight:700;color:#555;margin-right:4px} tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
+  .mk{font-size:16px;font-weight:900;color:#c0392b;margin-right:8px} tr.x th{font-size:17px;color:#c0392b;padding:18px 6px 4px;text-align:center;border-top:2px solid #c0392b} tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
   </style></head><body>
   <div class="hd"><span class="n">${e(H.name)}</span><span class="id">ע.מ. ${e(H.id)}</span></div>
   <div class="mid"><span></span><div class="ttl">${e(title)}<small>${isNote ? 'תעודת ' + e(K.he) : repName}</small></div><div class="side">${isNote ? '<b>מקור</b>' : ''}${e(lgOptyReportDate(printDay))}</div></div>
@@ -281,7 +290,10 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
     if (ns.length) lines.push({ t: 't', cells: ['סה"כ', '', '', String(ns.reduce((n, r) => n + r.qty, 0)), ns.reduce((n, r) => n + r.m2, 0).toFixed(2)] });
   } else {
     let zi = 0;
-    lgOptyReportByClient(lgOptyReportFor(rows, kind)).forEach(c => {
+    const sec = lgOptyReportSections(lgOptyReportFor(rows, kind));
+    const extraAt = sec.main.length;
+    sec.main.concat(sec.extra).forEach((c, ci) => {
+      if (ci === extraAt) lines.push({ t: 'c', text: LG_REPORT_EXTRA_TITLE, red: true });
       lines.push({ t: 'c', text: String(c.client || '') });
       c.orders.forEach(o => { if (o.name) lines.push({ t: 'o', text: String(o.name) });
         o.rows.forEach(r => lines.push({ t: 'r', z: zi++ % 2 === 1, cells: [String(r.glass || ''), String(r.h), String(r.w), String(r.qty)], mk: lgOptyRepMark(r) })); });
@@ -302,5 +314,5 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
-    lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport };
+    lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

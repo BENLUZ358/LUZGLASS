@@ -68,7 +68,8 @@ check('E2 stripes: every other glass row grey, also when printing (Ben 26/11)', 
 //  ישר ל-Brother (בן, 26/11): מודל עמודים
 const pm = R.lgOptyReportPrintModel('report', rows, '2026-11-26', 5901, '2026-12-01');
 check('F1 head: number, report name, chosen date', [pm.head.title, pm.head.sub, pm.head.date, pm.head.orig], ['הזמנה מס׳ 5901', 'דוח חיסום', 'יום שלישי 1 דצמבר 2026', false]);
-check('F2 report lines = clients, orders, rows; stripes every other row', pm.pages[0].map(l => l.t + (l.z ? 'z' : '')).join(''), 'corcorzcorcorzcrrz');
+check('F2 report lines = clients, orders, rows; stripes every other row', pm.pages[0].map(l => l.t + (l.z ? 'z' : '')).join(''), 'corcorzcorcorzccrrz');   // 29/11: לפני השורות הידניות — כותרת "תוספות" (c)
+check('F2b hand-added rows come last, after a red "additions" title', pm.pages[0].filter(l => l.t === 'c').map(l => l.text + (l.red ? '!' : '')).slice(-2), [R.LG_REPORT_EXTRA_TITLE + '!', 'ידני']);
 const pn = R.lgOptyReportPrintModel('chisum', rows, '2026-11-26', 5901);
 check('F3 note: rows + total, date = next work day, to Uzi', [pn.pages[0].length, pn.pages[0][6].t, pn.pages[0][6].cells[3], pn.head.date, pn.head.to], [7, 't', '8', 'יום ראשון 29 נובמבר 2026', 'לכבוד: עוזי']);
 const big = {}; for (let i = 1; i <= 90; i++) big[i] = { client: 'C' + Math.floor(i / 10), name: 'n' + (i % 3), w: 500 + i, h: 600, qty: 1, note: 'חיסום' };
