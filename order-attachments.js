@@ -64,9 +64,10 @@ function lgAttCanMerge(src, dst) {
   return { ok: true };
 }
 
-//  ההזמנות שאפשר לחבר אליהן — אותו לקוח, כל שלב, החדשה למעלה, עד 12
+//  ההזמנות שאפשר לחבר אליהן — אותו לקוח, רק מתור הסקיצות (בן, 29/11: "שאר השלבים מבלבלים"),
+//  החדשה למעלה, עד 12. גרירה על שורה עדיין עובדת לכל שלב שמותר ב-lgAttCanMerge.
 function lgAttCandidates(src, orders) {
-  return (orders || []).filter(o => o && o.id !== src.id && lgAttCanMerge(src, o).ok)
+  return (orders || []).filter(o => o && o.id !== src.id && !o.stage && lgAttCanMerge(src, o).ok)
     .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 12);
 }
 
@@ -331,7 +332,7 @@ if (typeof window !== 'undefined') (function () {
     return window.lgAttMerge(srcId, dstId, kind);
   }
 
-  //  "חבר אל…" — ההזמנות של אותו לקוח (כל שלב), החדשה למעלה
+  //  "חבר אל…" — ההזמנות של אותו לקוח בתור הסקיצות, החדשה למעלה
   window.lgAttConnectMenu = function (src) {
     if (!src) return Promise.resolve(false);
     const list = lgAttCandidates(src, allOrders());

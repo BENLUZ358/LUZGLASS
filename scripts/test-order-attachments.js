@@ -81,8 +81,9 @@ check('find attachment by WA message', J(A.lgAttFindByMsg(orders, 'M7')), { orde
 check('find none', A.lgAttFindByMsg(orders, 'M0'), null);
 
 // ── למי אפשר לחבר ──
-const pool = [src, dst, { ...dst, id: 'o2', createdAt: NOW - 1 }, { ...dst, id: 'o3', customerId: '1' }, { ...dst, id: 'o4', stage: 'collected', createdAt: NOW - 2 }];
-check('candidates: same customer, newest first, not itself', A.lgAttCandidates(src, pool).map(o => o.id), ['o2', 'o4', 'wa_0']);
+const pool = [src, dst, { ...dst, id: 'o2', stage: '', createdAt: NOW - 1 }, { ...dst, id: 'o3', stage: '', customerId: '1' }, { ...dst, id: 'o4', stage: 'collected', createdAt: NOW - 2 },
+              { ...dst, id: 'o5', stage: '', createdAt: NOW - 3 }];
+check('candidates: same customer, only the sketch queue, newest first, not itself', A.lgAttCandidates(src, pool).map(o => o.id), ['o2', 'o5']);
 
 
 // ── לחיצה ארוכה, החלקה, דפדוף (Task 2-3) ──
