@@ -492,7 +492,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261129c"></script>
+<script src="opty-report.js?v=20261129d"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1494,7 +1494,7 @@ function repPageJpegs(m) {
       if (ln.t === 't') x.fillRect(M, y, W, 3);
       ln.cells.forEach((v, i) => { if (v !== '') T(v, colX[i], y + h / 2 + 1, ln.t === 't' ? 24 : 22, ln.t === 't', i ? 'center' : 'right'); });
       //  "י" / "ש" קטן משמאל לסוג הזכוכית (בן, 29/11)
-      if (ln.mk) { x.font = '400 22px Arial, Heebo, sans-serif'; const gw = x.measureText(String(ln.cells[0] || '')).width; x.fillStyle = '#c0392b'; T(ln.mk, colX[0] - gw - 16, y + h / 2 + 1, 26, true, 'right'); x.fillStyle = '#111'; }
+      if (ln.mk) { x.font = '400 22px Arial, Heebo, sans-serif'; const gw = x.measureText(String(ln.cells[0] || '')).width; x.fillStyle = '#c0392b'; T(ln.mk, colX[0] - gw - 16, y + h / 2 + 1, 21, true, 'right'); x.fillStyle = '#111'; }
       y += h;
     });
     if (m.empty) T('אין זכוכית לתעודה הזאת בדוח הזה', PW / 2, y + 80, 24, false);

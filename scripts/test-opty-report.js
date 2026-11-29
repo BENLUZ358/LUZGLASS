@@ -92,7 +92,7 @@ check('L3 triplex / hidden / no-chisum rows never get a label', R.lgOptyRepLabel
 check('L4 nothing chosen → nothing', R.lgOptyRepLabels(rows, []), []);
 //  ידני / שבר בדוח (בן, 29/11): "י" / "ש" קטן, סוג זכוכית מהשבר, רק שברים שנבדקו
 const mats = { '08S': '8 mm clear', '08C': '8 mm extra clear', '08AC': '8 mm acid', '10C': '10 mm extra clear' };
-check('M1 mark: manual י, broken ש, OptyWay none', [{ src: 'manual' }, { src: 'broken' }, { src: 'opty' }].map(R.lgOptyRepMark), ['י', 'ש', '']);
+check('M1 mark: manual י, broken ש, OptyWay none', [{ src: 'manual' }, { src: 'broken' }, { src: 'opty' }].map(R.lgOptyRepMark), ['ידני', 'שבר', '']);
 check('M2 broken glass from sku / Hebrew name', [{ sku: '8SMH' }, { sku: '8CMH' }, { sku: '8ACMH' }, { sku: '10CMH' }, { mm: 8, glass: 'שקוף' }, { mm: 8, glass: 'קליר' }, { sku: '5MIRM' }, {}].map(i => R.lgOptyBrokenGlass(i, mats)),
   ['8 mm clear', '8 mm extra clear', '8 mm acid', '10 mm extra clear', '8 mm clear', '8 mm extra clear', '', '']);
 const bo = [
@@ -109,6 +109,6 @@ check('M4 pending manual row keeps broken source + order link', mr.map(r => [r.s
 const mh = R.lgOptyReportHtml('report', [{ src: 'manual', client: 'c', glass: '8 mm clear', w: 1, h: 2, qty: 1, chisum: true }, { src: 'opty', client: 'c', glass: '8 mm gray', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1, '2026-11-29');
 check('M5 printed report shows small י only on the manual row', (mh.match(/class="mk"/g) || []).length, 1);
 const mp = R.lgOptyReportPrintModel('report', [{ src: 'broken', client: 'c', glass: 'g', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1, '2026-11-29');
-check('M6 Brother print line carries ש', mp.pages[0].filter(l => l.t === 'r').map(l => l.mk), ['ש']);
+check('M6 Brother print line carries ש', mp.pages[0].filter(l => l.t === 'r').map(l => l.mk), ['שבר']);
 check('M7 notes (delivery) never carry the mark', R.lgOptyReportHtml('chisum', [{ src: 'manual', client: 'c', glass: '8 mm clear', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1).includes('class="mk"'), false);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

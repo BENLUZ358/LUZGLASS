@@ -71,10 +71,10 @@ function lgOptyReportRows(jobs, day, mats, rep) {
   return rows;
 }
 //  סימן קטן בדוח (בן, 29/11): "י" = נכנס ידנית, "ש" = שבר. מאופטי-ווי — בלי סימן
-function lgOptyRepMark(r) { return r && r.src === 'broken' ? 'ש' : r && r.src === 'manual' ? 'י' : ''; }
+function lgOptyRepMark(r) { return r && r.src === 'broken' ? 'שבר' : r && r.src === 'manual' ? 'ידני' : ''; }   // בן 29/11: המילה המלאה, לא אות
 
 //  בן, 29/11: הידני והשברים — אחרונים בדוח, אחרי כל הלקוחות, עם כותרת משלהם (ולקוח שמופיע בשניהם — פעמיים)
-const LG_REPORT_EXTRA_TITLE = 'תוספות — י = ידני · ש = שבר';
+const LG_REPORT_EXTRA_TITLE = 'תוספות — ידני ושבר';
 function lgOptyReportSections(rows) {
   const main = [], extra = [];
   (rows || []).forEach(r => (lgOptyRepMark(r) ? extra : main).push(r));
@@ -264,7 +264,7 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   thead th:first-child,td.g{text-align:right} td{padding:4px 6px;text-align:center} tr.z td{background:#dcdcdc}
   tr.c th{font-size:17px;padding:12px 6px 4px;text-align:center} tr.o th{font-size:14px;text-align:center;padding:6px;text-decoration:underline}
   tr.t td{font-weight:700;border-top:2px solid #111;background:#fff!important;font-size:15px} tr.t td:first-child{text-align:right}
-  .mk{font-size:16px;font-weight:900;color:#c0392b;margin-right:8px} tr.x th{font-size:17px;color:#c0392b;padding:18px 6px 4px;text-align:center;border-top:2px solid #c0392b} tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
+  .mk{font-size:14px;font-weight:900;color:#c0392b;margin-right:8px} tr.x th{font-size:17px;color:#c0392b;padding:18px 6px 4px;text-align:center;border-top:2px solid #c0392b} tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
   </style></head><body>
   <div class="hd"><span class="n">${e(H.name)}</span><span class="id">ע.מ. ${e(H.id)}</span></div>
   <div class="mid"><span></span><div class="ttl">${e(title)}<small>${isNote ? 'תעודת ' + e(K.he) : repName}</small></div><div class="side">${isNote ? '<b>מקור</b>' : ''}${e(lgOptyReportDate(printDay))}</div></div>
