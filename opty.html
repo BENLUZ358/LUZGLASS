@@ -302,6 +302,16 @@ body.sheet-open{overflow:hidden;}
 .rrow .rt{flex:1;min-width:0;} .rrow .rd{font-weight:700;direction:ltr;unicode-bidi:isolate;}
 .rrow.off .rt{text-decoration:line-through;color:var(--muted);}
 .rrow .man{font-size:12px;color:var(--gold);font-weight:700;}
+.radd-btn{display:block;width:100%;min-height:44px;margin-top:10px;}
+.rbrk{width:100%;min-height:48px;margin-bottom:var(--space-3);border:2px solid #c0392b;background:#fdf2f1;color:#8e2a1f;font-weight:700;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;}
+.rask-box.wide{max-width:460px;max-height:90vh;overflow:auto;}
+.rask-box form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.rask-box form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);} .rask-box form label.wide{grid-column:1/-1;}
+.rask-box input:not([type=checkbox]),.rask-box select{min-height:44px;border:1px solid var(--border);border-radius:var(--radius);padding:0 8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;}
+.rask-box form button{grid-column:1/-1;} .rask-box [hidden]{display:none!important;}
+.bk-row{border-top:1px solid var(--border);padding:8px 0;display:flex;flex-direction:column;gap:6px;}
+.bk-row label.t{display:flex;gap:8px;align-items:flex-start;font-size:15px;} .bk-row .d{font-weight:800;}
+.bk-row .sub{font-size:12px;color:#6b6259;}
 .tgrp{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-3);margin-bottom:var(--space-3);}
 .tgrp h2{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);justify-content:space-between;}
 .tgrid{display:grid;grid-template-columns:1fr;gap:var(--space-2);}
@@ -393,6 +403,7 @@ body.sheet-open{overflow:hidden;}
     <div id="rFindOut" hidden></div>
     <div class="rseg" role="tablist"><button type="button" data-rview="rep" class="on">דוחות</button><button type="button" data-rview="notes">תעודות משלוח</button></div>
     <div id="rViewRep">
+      <div id="rBroken"></div>
       <div id="rPend" class="rcard pend">
         <div id="rPendHead"><p class="note">טוען…</p></div>
         <details class="rmore"><summary id="rPendSum">ראה מה ממתין</summary>
@@ -402,12 +413,11 @@ body.sheet-open{overflow:hidden;}
         <label>רוחב<input type="number" id="rW" inputmode="numeric" min="1" required></label>
         <label>גובה<input type="number" id="rH" inputmode="numeric" min="1" required></label>
         <label>כמות<input type="number" id="rQ" inputmode="numeric" min="1" value="1" required></label>
-        <label class="wide">סוג זכוכית<input id="rG" list="rGlassList" required placeholder="8 mm clear"></label>
+        <label class="wide">סוג זכוכית<select id="rG" required></select></label>
         <label class="wide">שם לקוח<input id="rC" required></label>
         <label class="wide">שם הזמנה (לא חובה)<input id="rN"></label>
         <label class="wide">לאיזו תעודה<select id="rK"><option value="chisum">חיסום</option><option value="paint">צבע (נכנס גם לחיסום)</option><option value="cnc">CNC</option><option value="triplex">טריפלקס (רק טריפלקס)</option></select></label>
         <label class="wide" id="rColorL" hidden>קוד צבע<input id="rColor" placeholder="7016"></label>
-        <datalist id="rGlassList"></datalist>
         <button class="sm gold" type="submit">הוסף לממתין</button>
       </form>
           </details>
@@ -482,7 +492,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261129a"></script>
+<script src="opty-report.js?v=20261129b"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1120,10 +1130,15 @@ async function repLoad() {
       _lgDb.ref('meta/optyRepBatches').once('value'), repPendRef().once('value'), _lgDb.ref('meta/optyReports').once('value'), _lgDb.ref('meta/optyReportSeq').once('value')]);
     JOBS = Object.assign({}, JOBS, j.val() || {}); MATS = m.val() || {}; REPB = b.val() || {}; REPP = p.val() || {}; REPL = l.val() || {};
     REPSEQ = Number(q.val()) || LG_REPORT_FIRST_NO - 1;
-    $('rGlassList').innerHTML = [...new Set(Object.values(JOBS).map(x => x && x.matName).filter(Boolean))].sort().map(g => `<option value="${esc(g)}">`).join('');
+    $('rG').innerHTML = repGlassOpts('');
     repRender();
+    repBrokenLoad();
   } catch (e) { console.error(e); $('rOut').innerHTML = '<p class="note">✗ לא נטען — בדוק חיבור</p>'; }
 }
+//  סוגי הזכוכית כמו באופטי-ווי (בן, 29/11: לבחור "8 mm clear" ולא לכתוב "8 mm")
+const repMats = () => { const m = {}; Object.values(JOBS).forEach(j => { if (j && j.mat && j.matName && j.mat.indexOf('\\') < 0) m[j.mat] = j.matName; }); return m; };
+const repGlassList = () => [...new Set(Object.values(repMats()))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+const repGlassOpts = sel => `<option value="">בחר סוג זכוכית</option>` + repGlassList().map(g => `<option value="${esc(g)}"${g === sel ? ' selected' : ''}>${String.fromCharCode(0x2066)}${esc(g)}${String.fromCharCode(0x2069)}</option>`).join('');   // LRI…PDI: "8 mm clear" ולא "mm clear 8"
 const repPending = () => lgOptyPendingRows(JOBS, MATS, REPP, REPB, REPL);
 const repList = () => Object.values(REPB).filter(b => b && b.no).sort((a, b) => Number(b.no) - Number(a.no));
 const repBatch = no => REPB[String(no)] || null;
@@ -1165,8 +1180,8 @@ function repRender() {
   const groups = {};
   rows.forEach(r => { const c = r.client || 'בלי שם לקוח'; (groups[c] = groups[c] || []).push(r); });
   $('rOut').innerHTML = Object.entries(groups).sort((x, y) => lgOptyClientCmp(x[0], y[0])).map(([c, rs]) => `<section class="rgrp"><h3>${esc(c)}</h3>${rs.map(r => `<div class="rrow${r.hidden ? ' off' : ''}">
-    <span class="rt">${r.src === 'manual' ? '<span class="man">ידני</span> ' : ''}${esc(r.name || '')}${r.name ? ' · ' : ''}<bdi dir="ltr">${esc(r.glass)}</bdi> ·<span class="rd">${esc(r.w)} × ${esc(r.h)}</span>${r.qty > 1 ? ' · ' + r.qty + ' יח׳' : ''}${tag(r)}</span>
-    ${r.src === 'manual' ? `<button class="sm quiet" type="button" data-rdel="${esc(r.id)}" aria-label="מחק שורה ידנית">🗑</button>`
+    <span class="rt">${r.src === 'manual' ? '<span class="man">ידני</span> ' : r.src === 'broken' ? '<span class="man">שבר</span> ' : ''}${esc(r.name || '')}${r.name ? ' · ' : ''}<bdi dir="ltr">${esc(r.glass)}</bdi> ·<span class="rd">${esc(r.w)} × ${esc(r.h)}</span>${r.qty > 1 ? ' · ' + r.qty + ' יח׳' : ''}${tag(r)}</span>
+    ${r.id ? `<button class="sm quiet" type="button" data-rdel="${esc(r.id)}" aria-label="מחק שורה">🗑</button>`
       : `<button class="sm quiet" type="button" data-rhide="${esc(r.key)}">${r.hidden ? 'החזר' : 'הורד'}</button>`}</div>`).join('')}</section>`).join('');
   //  הדוח האחרון + הקודמים
   const list = repList(), last = list[0];
@@ -1181,7 +1196,8 @@ function repCard(b, big) {
       ${tr ? `<button class="sm" type="button" data-rprint="report-triplex" data-rno="${esc(b.no)}">🖨 דוח טריפלקס לפי לקוח</button>` : ''}
       <button class="sm" type="button" data-rnotes="${esc(b.no)}">תעודות משלוח לדוח הזה ←</button></div></details>`;
   //  מדבקות לזכוכית שחזרה מהחיסום, לפי בחירת לקוח (בן, 29/11)
-  const lbl = s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '';
+  const lbl = (s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '')
+    + `<button class="sm radd-btn" type="button" data-radd="${esc(b.no)}">+ הוסף זכוכית לדוח ${esc(b.no)}</button>`;
   return big
     ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${esc(b.no)}</span><span class="rok">יצא ✓</span></div>
         <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`
@@ -1213,6 +1229,112 @@ async function repPendWrite(path, val, okMsg) {
   const r = await repPendRef().once('value').catch(() => null); if (r) REPP = r.val() || {};
   repRender();
 }
+const repClean = r => { const o = {}; ['key', 'src', 'job', 'day', 'client', 'name', 'glass', 'mat', 'w', 'h', 'qty', 'chisum', 'paint', 'cnc', 'triplex', 'orderId', 'idx'].forEach(f => { if (r[f] !== undefined && r[f] !== '') o[f] = r[f]; }); return o; };
+//  הוספת שורות לדוח שכבר יצא (בן, 29/11). תעודה שכבר הודפסה — הזכוכית תופיע בה רק בהדפסה חוזרת
+async function repAddRows(no, rows) {
+  const add = rows.map(r => Object.assign(repClean(r), { addedAt: Date.now(), addedBy: _whoAmI() }));
+  const t = await repBatchRef(no).transaction(c => {
+    if (!c) return c;
+    const arr = Array.isArray(c.rows) ? c.rows.slice() : Object.values(c.rows || {});
+    c.keys = c.keys || {};
+    add.forEach(r => { if (!c.keys[r.key]) { arr.push(r); c.keys[r.key] = true; } });
+    c.rows = arr; return c;
+  });
+  const v = t.snapshot.val();
+  if (!t.committed || !v || !add.every(r => (v.keys || {})[r.key])) throw new Error('הדוח ' + no + ' לא נמצא');
+  REPB[String(no)] = v;
+}
+const repDlg = html => { const ov = document.createElement('div'); ov.className = 'rask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.innerHTML = html; document.body.appendChild(ov); return ov; };
+//  "+ הוסף זכוכית לדוח N" — מתחת למספר הדוח
+function repAddAsk(no) {
+  const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
+  const printed = REP_NOTE_KINDS.filter(k => (b.notes || {})[k]).map(k => LG_REPORT_KINDS[k].he);
+  const ov = repDlg(`<div class="rask-box wide"><p class="rask-q">+ זכוכית לדוח ${esc(no)}</p>
+    ${printed.length ? `<p class="note">⚠ כבר הודפסה תעודת ${esc(printed.join(', '))} של הדוח הזה — הזכוכית תופיע בה רק אם תדפיס שוב.</p>` : ''}
+    <form autocomplete="off">
+      <label>רוחב<input type="number" name="w" inputmode="numeric" min="1" required></label>
+      <label>גובה<input type="number" name="h" inputmode="numeric" min="1" required></label>
+      <label>כמות<input type="number" name="q" inputmode="numeric" min="1" value="1" required></label>
+      <label class="wide">סוג זכוכית<select name="g" required>${repGlassOpts('')}</select></label>
+      <label class="wide">שם לקוח<input name="c" required></label>
+      <label class="wide">שם הזמנה (לא חובה)<input name="n"></label>
+      <label class="wide">לאיזו תעודה<select name="k"><option value="chisum">חיסום</option><option value="paint">צבע (נכנס גם לחיסום)</option><option value="cnc">CNC</option><option value="triplex">טריפלקס (רק טריפלקס)</option></select></label>
+      <label class="wide" data-col hidden>קוד צבע<input name="col" placeholder="7016"></label>
+      <button type="submit" class="sm gold">הוסף לדוח ${esc(no)}</button>
+      <button type="button" class="sm quiet" data-a="no">סגור</button>
+    </form></div>`);
+  const f = ov.querySelector('form');
+  f.k.addEventListener('change', () => { ov.querySelector('[data-col]').hidden = f.k.value !== 'paint'; });
+  ov.addEventListener('click', e => { if (e.target === ov || e.target.closest('[data-a="no"]')) ov.remove(); });
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const w = Math.round(Number(f.w.value)), h = Math.round(Number(f.h.value)), qty = Math.max(1, Math.round(Number(f.q.value) || 1));
+    const m = { w, h, qty, glass: f.g.value, client: f.c.value.trim(), name: f.n.value.trim(), kind: f.k.value, color: f.k.value === 'paint' ? f.col.value.trim() : '' };
+    if (!(w > 0 && h > 0) || !m.glass || !m.client) { st('צריך מידה, סוג זכוכית ושם לקוח', 'bad'); return; }
+    const id = repPendRef().child('manual').push().key, row = lgOptyReportRows({}, '', {}, { manual: { [id]: m } })[0];
+    try { await repAddRows(no, [row]); st('✓ ' + w + '×' + h + ' נוסף לדוח ' + no, 'ok'); repRender();
+      f.w.value = ''; f.h.value = ''; f.q.value = '1'; f.n.value = ''; f.w.focus(); }
+    catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
+  });
+  f.w.focus();
+}
+//  💥 שברים שנבדקו בתחנת הבדיקה → לדוח (בן, 29/11). שואל לאיזה דוח; מסומן על השבר (optyRepNo) כדי שלא ייכנס פעמיים
+let REPBRK = [];
+const repBrokenBtn = () => { $('rBroken').innerHTML = REPBRK.length ? `<button type="button" class="rbrk" data-rbrk="1">💥 ייבא שברים שנבדקו (${REPBRK.length})</button>` : ''; };
+async function repBrokenLoad() {
+  try { const o = (await _lgDb.ref('orders').once('value')).val() || {};
+    REPBRK = lgOptyBrokenToImport(Object.entries(o).map(([id, v]) => Object.assign({}, v, { id })), repMats(), LG_REP_START_DAY); }
+  catch (e) { console.error(e); REPBRK = []; }
+  repBrokenBtn();
+}
+function repBrokenAsk() {
+  const list = REPBRK.slice(), reps = repList().slice(0, 6);
+  if (!list.length) { st('אין שברים שנבדקו', 'bad'); return; }
+  const dd = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
+  const ov = repDlg(`<div class="rask-box wide"><p class="rask-q">💥 שברים שנבדקו</p><p class="note">סמן מה להכניס, בדוק את סוג הזכוכית, ובחר לאיזה דוח.</p>
+    ${list.map((x, i) => `<div class="bk-row"><label class="t"><input type="checkbox" data-i="${i}"${x.pre ? ' checked' : ''}>
+      <span><b>${esc(x.client || 'בלי שם לקוח')}</b>${x.name ? ' · ' + esc(x.name) : ''} <bdi dir="ltr" class="sub">${esc(x.orderNum)}</bdi><br>
+      <span class="d" dir="ltr">${esc(x.w)} × ${esc(x.h)}</span> <span class="sub">· ${esc(x.item)} · נבדק ${dd(x.checkedAt)}</span></span></label>
+      <select data-g="${i}" aria-label="סוג זכוכית">${repGlassOpts(x.glass)}</select>
+      <button type="button" class="sm quiet" data-skip="${i}">לא צריך — הסר מהרשימה</button></div>`).join('')}
+    <label class="note" style="display:flex;flex-direction:column;gap:4px;margin-top:8px">לאיזה דוח להוסיף?
+      <select data-to>${reps.map((b, i) => `<option value="${esc(b.no)}"${i ? '' : ' selected'}>דוח ${esc(b.no)} · ${esc(repWhen(b))}</option>`).join('')}<option value="pend">ממתין — לדוח הבא</option></select></label>
+    <button type="button" class="sm gold" data-a="go">הוסף לדוח</button>
+    <button type="button" class="sm quiet" data-a="no">ביטול</button></div>`);
+  const box = i => ov.querySelector(`[data-i="${i}"]`), gl = i => ov.querySelector(`[data-g="${i}"]`).value;
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a="no"]')) { ov.remove(); return; }
+    const sk = e.target.closest('[data-skip]');
+    if (sk) { const x = list[Number(sk.dataset.skip)];
+      if (!confirm('להסיר את ' + x.w + '×' + x.h + ' (' + x.orderNum + ') מהרשימה? הוא לא ייכנס לדוח.')) return;
+      try { await _lgDb.ref('orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo').set('skip'); sk.closest('.bk-row').remove(); REPBRK = REPBRK.filter(y => y !== x); st('✓ הוסר', 'ok'); }
+      catch (er) { console.error(er); st('✗ לא נשמר — בדוק חיבור', 'bad'); }
+      repBrokenBtn(); return; }
+    if (!e.target.closest('[data-a="go"]')) return;
+    const sel = list.map((x, i) => ({ x, i })).filter(({ i }) => box(i) && box(i).checked);
+    if (!sel.length) { st('לא סומן שום שבר', 'bad'); return; }
+    if (sel.some(({ i }) => !gl(i))) { st('בחר סוג זכוכית לכל שבר שסימנת', 'bad'); return; }
+    const to = ov.querySelector('[data-to]').value, glass = sel.map(({ i }) => gl(i));
+    ov.remove(); st('מוסיף…');
+    try {
+      if (to === 'pend') {
+        const u = {};
+        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = { src: 'broken', orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, qty: 1, glass: glass[j],
+          client: x.client, name: x.name || x.orderNum, kind: 'chisum', color: '', at: Date.now(), by: _whoAmI() }; });
+        await repPendRef().update(u);
+        const r = await repPendRef().once('value'); REPP = r.val() || {};
+      } else {
+        await repAddRows(to, sel.map(({ x }, j) => ({ key: 'b_' + x.orderId + '_' + x.idx, src: 'broken', orderId: x.orderId, idx: x.idx, client: x.client,
+          name: x.name || x.orderNum, glass: glass[j], w: x.w, h: x.h, qty: 1, chisum: true })));
+      }
+      const marks = {};
+      sel.forEach(({ x }) => { marks['orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo'] = to === 'pend' ? 'pending' : String(to); });
+      await _lgDb.ref().update(marks);
+      st('✓ ' + sel.length + ' שברים נוספו ' + (to === 'pend' ? 'לממתין' : 'לדוח ' + to), 'ok');
+    } catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
+    repRender(); repBrokenLoad();
+  });
+}
 //  "הוצא דוח": שואל פעם אחת, לוקח מספר, שומר את השורות כמו שהן עכשיו (הדוח לא משתנה אחר כך), ומנקה את הממתין
 let repIssuing = false;
 async function repIssue() {
@@ -1225,7 +1347,7 @@ async function repIssue() {
     const t = await _lgDb.ref('meta/optyReportSeq').transaction(c => (Number(c) || LG_REPORT_FIRST_NO - 1) + 1);
     const no = Number(t.snapshot.val()), keys = {};
     rows.forEach(r => { keys[r.key] = true; });
-    const clean = rows.filter(r => !r.hidden).map(r => { const o = {}; ['key', 'src', 'job', 'day', 'client', 'name', 'glass', 'mat', 'w', 'h', 'qty', 'chisum', 'paint', 'cnc', 'triplex'].forEach(f => { if (r[f] !== undefined && r[f] !== '') o[f] = r[f]; }); return o; });
+    const clean = rows.filter(r => !r.hidden).map(repClean);
     const rec = { no, at: Date.now(), date: lgOptyTodayIso(), by: _whoAmI(), rows: clean, keys };
     const w = await repBatchRef(no).transaction(c => c || rec);
     if (!w.committed || Number((w.snapshot.val() || {}).at) !== rec.at) throw new Error('המספר ' + no + ' כבר תפוס');
@@ -1255,11 +1377,15 @@ $('pane-rep').addEventListener('click', async e => {
   const v = t.closest('[data-rview]'); if (v) { REPV = v.dataset.rview; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); return; }
   if (t.closest('[data-rissue]')) { repIssue(); return; }
   const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl); return; }
+  const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
+  if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
   const go = t.closest('[data-rnotes]'); if (go) { $('rFind').value = ''; REPSEL = go.dataset.rnotes; REPV = 'notes'; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); window.scrollTo(0, 0); return; }
   const h = t.closest('[data-rhide]'), d = t.closest('[data-rdel]'), p = t.closest('[data-rprint]');
   if (h) { const k = h.dataset.rhide, off = !(REPP.hide || {})[k]; await repPendWrite('hide/' + k, off ? true : null, off ? '✓ הורד — לא ייכנס לדוח' : '✓ חזר לממתין'); }
-  else if (d) { if (confirm('למחוק את השורה הידנית?')) await repPendWrite('manual/' + d.dataset.rdel, null, '✓ נמחק'); }
+  else if (d) { if (confirm('למחוק את השורה?')) { const m = ((REPP.manual || {})[d.dataset.rdel]) || {};
+    if (m.orderId && m.idx != null) await _lgDb.ref('orders/' + m.orderId + '/brokenChisum/' + m.idx + '/optyRepNo').set(null).catch(er => console.error(er));
+    await repPendWrite('manual/' + d.dataset.rdel, null, '✓ נמחק'); if (m.orderId) repBrokenLoad(); } }
   else if (p) repAsk(p.dataset.rprint, p.dataset.rno);
 });
 //  מה מודפס: דוח (התאריך = היום שבו יצא) או תעודה (התאריך = היום שבו הודפסה בפעם הראשונה; הדפסה חוזרת — אותו תאריך ואותו מספר)
@@ -1367,6 +1493,8 @@ function repPageJpegs(m) {
       if (ln.z) { x.fillStyle = '#dcdcdc'; x.fillRect(M, y, W, h); x.fillStyle = '#111'; }
       if (ln.t === 't') x.fillRect(M, y, W, 3);
       ln.cells.forEach((v, i) => { if (v !== '') T(v, colX[i], y + h / 2 + 1, ln.t === 't' ? 24 : 22, ln.t === 't', i ? 'center' : 'right'); });
+      //  "י" / "ש" קטן משמאל לסוג הזכוכית (בן, 29/11)
+      if (ln.mk) { x.font = '400 22px Arial, Heebo, sans-serif'; const gw = x.measureText(String(ln.cells[0] || '')).width; x.fillStyle = '#555'; T(ln.mk, colX[0] - gw - 14, y + h / 2 + 1, 15, true, 'right'); x.fillStyle = '#111'; }
       y += h;
     });
     if (m.empty) T('אין זכוכית לתעודה הזאת בדוח הזה', PW / 2, y + 80, 24, false);

@@ -63,12 +63,44 @@ function lgOptyReportRows(jobs, day, mats, rep) {
   Object.entries(r.manual || {}).sort((a, b) => (Number(a[1] && a[1].at) || 0) - (Number(b[1] && b[1].at) || 0)).forEach(([id, m]) => {
     if (!m) return;
     const k = LG_REPORT_KINDS[m.kind] ? m.kind : 'chisum';
-    push({ key: 'm_' + id, id, src: 'manual', client: String(m.client || '').trim(), name: String(m.name || '').trim(),
+    //  src 'broken' = שבר שיובא מתחנת הבדיקה (בן, 29/11) — orderId/idx כדי לבטל את הסימון אם מוחקים
+    push({ key: 'm_' + id, id, src: m.src === 'broken' ? 'broken' : 'manual', orderId: m.orderId || '', idx: m.idx != null ? m.idx : '', client: String(m.client || '').trim(), name: String(m.name || '').trim(),
       glass: String(m.glass || '').trim(), mat: '', w: Number(m.w) || 0, h: Number(m.h) || 0, qty: Number(m.qty) || 1,
       chisum: k === 'chisum' || k === 'paint', paint: k === 'paint' ? (String(m.color || '').trim() || 'צבע') : '', cnc: k === 'cnc', triplex: k === 'triplex' ? 'טריפלקס' : '', hidden: false });
   });
   return rows;
 }
+//  סימן קטן בדוח (בן, 29/11): "י" = נכנס ידנית, "ש" = שבר. מאופטי-ווי — בלי סימן
+function lgOptyRepMark(r) { return r && r.src === 'broken' ? 'ש' : r && r.src === 'manual' ? 'י' : ''; }
+
+//  שבר מהמערכת → סוג הזכוכית כמו באופטי-ווי. "8SMH" → "08S" → "8 mm clear" (mats = { '08S': '8 mm clear', ... } מהעבודות)
+//  לא נמצא → '' (בוחרים ביד)
+function lgOptyBrokenGlass(item, mats) {
+  const it = item || {}, m = mats || {};
+  const sku = String(it.sku || '').toUpperCase().match(/^(\d{1,2})([A-Z]+?)(MH|H)?$/);
+  const mm = sku ? Number(sku[1]) : Number(it.mm) || 0;
+  let code = sku ? sku[2] : '';
+  if (!code) { const g = String(it.glass || it.name || ''); code = /קליר/.test(g) ? 'C' : /שקוף/.test(g) ? 'S' : ''; }
+  if (!mm || !code) return '';
+  return m[String(mm).padStart(2, '0') + code] || '';
+}
+//  שברים שנבדקו בתחנת הבדיקה ועוד לא נכנסו לדוח כאן. orders = מערך הזמנות. since = מאיזה תאריך מסומן מראש (ISO)
+function lgOptyBrokenToImport(orders, mats, since) {
+  const out = [], from = since ? Date.parse(since + 'T00:00:00') : 0;
+  (orders || []).forEach(o => {
+    const b = (o && o.brokenChisum) || {};
+    Object.keys(b).forEach(k => {
+      const v = b[k], idx = Number(k);
+      if (!v || !Number.isInteger(idx) || !v.redoCheckedAt || v.returnedAt || v.optyRepNo) return;
+      const its = Array.isArray(o.items) ? o.items : Object.values(o.items || {}), it = its[idx] || {};
+      out.push({ orderId: String(o.id), idx, orderNum: String(o.orderNum || ''), client: String(o.orderClient || o.businessName || o.client || '').trim(),
+        name: String(o.sketchName || '').trim(), w: Number(it.w) || 0, h: Number(it.h) || 0, qty: 1, item: String(it.name || ''),
+        glass: lgOptyBrokenGlass(it, mats), checkedAt: Number(v.redoCheckedAt) || 0, pre: Number(v.redoCheckedAt) >= from });
+    });
+  });
+  return out.sort((a, b) => b.checkedAt - a.checkedAt);
+}
+
 //  השורות של תעודה אחת (בלי מה שהורד). 'report' = הדוח שלנו = מה שבחיסום; 'report-triplex' = דוח טריפלקס נפרד (בן, 25/11)
 const LG_REPORT_OF = { report: 'chisum', 'report-triplex': 'triplex' };
 function lgOptyReportFor(rows, kind) {
@@ -206,7 +238,7 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
       <tbody><tr class="t all"><td colspan="3">סה"כ</td><td>${qty}</td><td>${m2.toFixed(2)}</td></tr></tbody>` : '';
   } else {
     cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th>';
-    let zi = 0; const row = r => `<tr${zi++ % 2 ? ' class="z"' : ''}><td class="g"><bdi dir="ltr">${e(r.glass)}</bdi></td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td></tr>`;
+    let zi = 0; const row = r => `<tr${zi++ % 2 ? ' class="z"' : ''}><td class="g"><bdi dir="ltr">${e(r.glass)}</bdi>${lgOptyRepMark(r) ? ' <small class="mk">' + lgOptyRepMark(r) + '</small>' : ''}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td></tr>`;
     body = lgOptyReportByClient(lgOptyReportFor(rows, kind)).map(c => `<tbody><tr class="c"><th colspan="4">${e(c.client)}</th></tr>${c.orders.map(o =>
       (o.name ? `<tr class="o"><th colspan="4">${e(o.name)}</th></tr>` : '') + o.rows.map(row).join('')).join('')}</tbody>`).join('');
   }
@@ -223,7 +255,7 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   thead th:first-child,td.g{text-align:right} td{padding:4px 6px;text-align:center} tr.z td{background:#dcdcdc}
   tr.c th{font-size:17px;padding:12px 6px 4px;text-align:center} tr.o th{font-size:14px;text-align:center;padding:6px;text-decoration:underline}
   tr.t td{font-weight:700;border-top:2px solid #111;background:#fff!important;font-size:15px} tr.t td:first-child{text-align:right}
-  tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
+  .mk{font-size:11px;font-weight:700;color:#555;margin-right:4px} tr{break-inside:avoid} .empty{text-align:center;padding:40px;color:#666}
   </style></head><body>
   <div class="hd"><span class="n">${e(H.name)}</span><span class="id">ע.מ. ${e(H.id)}</span></div>
   <div class="mid"><span></span><div class="ttl">${e(title)}<small>${isNote ? 'תעודת ' + e(K.he) : repName}</small></div><div class="side">${isNote ? '<b>מקור</b>' : ''}${e(lgOptyReportDate(printDay))}</div></div>
@@ -252,7 +284,7 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
     lgOptyReportByClient(lgOptyReportFor(rows, kind)).forEach(c => {
       lines.push({ t: 'c', text: String(c.client || '') });
       c.orders.forEach(o => { if (o.name) lines.push({ t: 'o', text: String(o.name) });
-        o.rows.forEach(r => lines.push({ t: 'r', z: zi++ % 2 === 1, cells: [String(r.glass || ''), String(r.h), String(r.w), String(r.qty)] })); });
+        o.rows.forEach(r => lines.push({ t: 'r', z: zi++ % 2 === 1, cells: [String(r.glass || ''), String(r.h), String(r.w), String(r.qty)], mk: lgOptyRepMark(r) })); });
     });
   }
   const H = { c: 1.8, o: 1.3, r: 1, t: 1.5 };
@@ -269,5 +301,6 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels };
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
+    lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport };
 }

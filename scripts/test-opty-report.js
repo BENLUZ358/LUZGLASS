@@ -89,4 +89,25 @@ check('L2 only chosen clients, one label per unit, small × big (net, as on the 
   { title: 'ידני', dims: '650 × 650', sketchName: '' }]);
 check('L3 triplex / hidden / no-chisum rows never get a label', R.lgOptyRepLabels(rows, ['T', 'C']).length + R.lgOptyRepLabels(rows, ['BathPlace']).length, 1);
 check('L4 nothing chosen → nothing', R.lgOptyRepLabels(rows, []), []);
+//  ידני / שבר בדוח (בן, 29/11): "י" / "ש" קטן, סוג זכוכית מהשבר, רק שברים שנבדקו
+const mats = { '08S': '8 mm clear', '08C': '8 mm extra clear', '08AC': '8 mm acid', '10C': '10 mm extra clear' };
+check('M1 mark: manual י, broken ש, OptyWay none', [{ src: 'manual' }, { src: 'broken' }, { src: 'opty' }].map(R.lgOptyRepMark), ['י', 'ש', '']);
+check('M2 broken glass from sku / Hebrew name', [{ sku: '8SMH' }, { sku: '8CMH' }, { sku: '8ACMH' }, { sku: '10CMH' }, { mm: 8, glass: 'שקוף' }, { mm: 8, glass: 'קליר' }, { sku: '5MIRM' }, {}].map(i => R.lgOptyBrokenGlass(i, mats)),
+  ['8 mm clear', '8 mm extra clear', '8 mm acid', '10 mm extra clear', '8 mm clear', '8 mm extra clear', '', '']);
+const bo = [
+  { id: 'a', orderNum: 'L1', orderClient: 'כהן', sketchName: 'דני', items: [{ w: 700, h: 1900, sku: '8SMH', name: 'x' }, { w: 500, h: 1800, sku: '8CMH' }],
+    brokenChisum: { 0: { redoAt: 1, redoCheckedAt: Date.parse('2026-11-29T09:00:00') }, 1: { redoAt: 1 } } },
+  { id: 'b', orderNum: 'L2', orderClient: 'לוי', items: [{ w: 400, h: 1000, sku: '8SMH' }], brokenChisum: [{ redoAt: 1, redoCheckedAt: Date.parse('2026-11-20T09:00:00') }] },
+  { id: 'c', orderNum: 'L3', items: [{ w: 1, h: 1 }], brokenChisum: { 0: { redoCheckedAt: 5, optyRepNo: '5906' } } },
+  { id: 'd', orderNum: 'L4', items: [{ w: 1, h: 1 }], brokenChisum: { 0: { redoCheckedAt: 5, returnedAt: 6 } } }];
+const bi = R.lgOptyBrokenToImport(bo, mats, '2026-11-25');
+check('M3 only checked, not imported, not returned; newest first; pre-ticked from the start day',
+  bi.map(x => [x.orderNum, x.idx, x.w, x.h, x.glass, x.client, x.name, x.pre]), [['L1', 0, 700, 1900, '8 mm clear', 'כהן', 'דני', true], ['L2', 0, 400, 1000, '8 mm clear', 'לוי', '', false]]);
+const mr = R.lgOptyReportRows({}, '', {}, { manual: { k1: { w: 1, h: 2, glass: 'g', client: 'c', kind: 'chisum' }, k2: { src: 'broken', orderId: 'a', idx: 0, w: 1, h: 2, glass: 'g', client: 'c', kind: 'chisum', at: 1 } } });
+check('M4 pending manual row keeps broken source + order link', mr.map(r => [r.src, r.orderId, r.idx]), [['manual', '', ''], ['broken', 'a', 0]]);
+const mh = R.lgOptyReportHtml('report', [{ src: 'manual', client: 'c', glass: '8 mm clear', w: 1, h: 2, qty: 1, chisum: true }, { src: 'opty', client: 'c', glass: '8 mm gray', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1, '2026-11-29');
+check('M5 printed report shows small י only on the manual row', (mh.match(/class="mk"/g) || []).length, 1);
+const mp = R.lgOptyReportPrintModel('report', [{ src: 'broken', client: 'c', glass: 'g', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1, '2026-11-29');
+check('M6 Brother print line carries ש', mp.pages[0].filter(l => l.t === 'r').map(l => l.mk), ['ש']);
+check('M7 notes (delivery) never carry the mark', R.lgOptyReportHtml('chisum', [{ src: 'manual', client: 'c', glass: '8 mm clear', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1).includes('class="mk"'), false);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
