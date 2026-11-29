@@ -76,6 +76,25 @@ function lgOptyReportFor(rows, kind) {
   return (rows || []).filter(r => !r.hidden && r[k]);
 }
 
+//  מדבקות לזכוכית שחזרה מהחיסום (בן, 29/11): לפי הדוח, בלי קשר להזמנות במערכת — גם ללקוח שקיים רק באופטי-ווי.
+//  לקוחות בדוח: [{ client, units }] לפי סדר הלקוחות של הדוח
+function lgOptyRepLabelClients(rows) {
+  const by = {};
+  lgOptyReportFor(rows, 'report').forEach(r => { const c = r.client || 'בלי שם לקוח'; by[c] = (by[c] || 0) + (Number(r.qty) || 1); });
+  return Object.keys(by).sort(lgOptyClientCmp).map(c => ({ client: c, units: by[c] }));
+}
+//  מדבקה לכל יחידה (כמות 3 = 3 מדבקות): שם לקוח, מידה, שם הסקיצה. המידה — הקטנה × הגדולה, כמו במדבקות שהודפסו ב-29/11
+function lgOptyRepLabels(rows, clients) {
+  const want = new Set(clients || []), out = [];
+  lgOptyReportFor(rows, 'report').forEach(r => {
+    const c = r.client || 'בלי שם לקוח'; if (!want.has(c)) return;
+    const a = Math.round(Number(r.w) || 0), b = Math.round(Number(r.h) || 0);
+    const l = { title: c, dims: Math.min(a, b) + ' × ' + Math.max(a, b), sketchName: String(r.name || '') };
+    for (let i = 0, n = Math.max(1, Number(r.qty) || 1); i < n; i++) out.push(Object.assign({}, l));
+  });
+  return out;
+}
+
 //  "ממתין לדוח": כל הזכוכית מאופטי-ווי מיום LG_REP_START_DAY שלא נכנסה לדוח (batches) ולא ביום שהודפס בשיטה הישנה (legacy),
 //  + השורות הידניות שמחכות. pend = meta/optyRepPending { manual, hide } · batches = meta/optyRepBatches · legacy = meta/optyReports
 function lgOptyPendingRows(jobs, mats, pend, batches, legacy) {
@@ -250,5 +269,5 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch };
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels };
 }

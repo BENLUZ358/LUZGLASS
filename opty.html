@@ -284,7 +284,11 @@ body.sheet-open{overflow:hidden;}
 .nrow .t{flex:1;min-width:0;} .nrow .t b{font-size:17px;} .nrow .sm{min-height:44px;} .nrow.off{opacity:.45;}
 .rask{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;}
 .rask-box{background:var(--surface);color:var(--text);border-radius:12px;padding:20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;}
-.rask-q{font-size:18px;font-weight:700;margin:0;} .rask-box .note{margin:0 0 4px;} .rask-box button{min-height:48px;font-size:16px;}
+.rask-q{font-size:18px;font-weight:700;margin:0;}
+.rlbl-list{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line,rgba(0,0,0,.15));border-radius:8px;padding:4px;}
+.rlbl-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;font-size:16px;cursor:pointer;border-radius:6px;} .rlbl-list label:hover{background:rgba(0,0,0,.05);}
+.rlbl-list input{width:22px;height:22px;flex:none;} .rlbl-list .u{margin-inline-start:auto;opacity:.7;font-size:14px;}
+.rlbl-row{display:flex;gap:8px;} .rlbl-row button{flex:1;} .rask-box .note{margin:0 0 4px;} .rask-box button{min-height:48px;font-size:16px;}
 .radd summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;}
 .radd form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin-top:var(--space-2);}
 .radd label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);}
@@ -478,7 +482,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261126e"></script>
+<script src="opty-report.js?v=20261129a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1176,10 +1180,12 @@ function repCard(b, big) {
       <button class="sm" type="button" data-rprint="report" data-rno="${esc(b.no)}">🖨 דוח חיסום לפי לקוח</button>
       ${tr ? `<button class="sm" type="button" data-rprint="report-triplex" data-rno="${esc(b.no)}">🖨 דוח טריפלקס לפי לקוח</button>` : ''}
       <button class="sm" type="button" data-rnotes="${esc(b.no)}">תעודות משלוח לדוח הזה ←</button></div></details>`;
+  //  מדבקות לזכוכית שחזרה מהחיסום, לפי בחירת לקוח (בן, 29/11)
+  const lbl = s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '';
   return big
     ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${esc(b.no)}</span><span class="rok">יצא ✓</span></div>
-        <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div><div class="rchips">${repChips(b)}</div>${acts}</div>`
-    : `<div class="rprev"><div><b>${esc(b.no)}</b> · ${esc(repWhen(b))} · ${s.units} זכוכיות</div><div class="rchips">${repChips(b)}</div>${acts}</div>`;
+        <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`
+    : `<div class="rprev"><div><b>${esc(b.no)}</b> · ${esc(repWhen(b))} · ${s.units} זכוכיות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`;
 }
 function repRenderNotes() {
   const list = repList();
@@ -1248,6 +1254,7 @@ $('pane-rep').addEventListener('click', async e => {
   const t = e.target;
   const v = t.closest('[data-rview]'); if (v) { REPV = v.dataset.rview; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); return; }
   if (t.closest('[data-rissue]')) { repIssue(); return; }
+  const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
   const go = t.closest('[data-rnotes]'); if (go) { $('rFind').value = ''; REPSEL = go.dataset.rnotes; REPV = 'notes'; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); window.scrollTo(0, 0); return; }
   const h = t.closest('[data-rhide]'), d = t.closest('[data-rdel]'), p = t.closest('[data-rprint]');
@@ -1288,6 +1295,50 @@ function repAsk(kind, no) {
     else if (b.dataset.a === 'open') repPrint(kind, no);
   });
   ov.querySelector('[data-a="brother"]').focus();
+}
+//  🏷 מדבקות לפי לקוח (בן, 29/11): "שלכל תעודה תהיה אופציה להדפיס לה מדבקות" — לזכוכית שחזרה מהחיסום.
+//  בוחרים לקוחות מהדוח → מדבקה לכל יחידה (שם לקוח, מידה, שם סקיצה) → מדפסת המדבקות. מהדוח עצמו, לא מההזמנות.
+function repLabelsAsk(no) {
+  const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
+  const cl = lgOptyRepLabelClients(repRowsOf(b));
+  if (!cl.length) { st('אין בדוח הזה זכוכית לחיסום', 'bad'); return; }
+  const ov = document.createElement('div'); ov.className = 'rask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+  ov.innerHTML = `<div class="rask-box"><p class="rask-q">🏷 מדבקות · דוח ${esc(no)}</p><p class="note">סמן לקוחות. מדבקה לכל זכוכית: שם לקוח, מידה, שם סקיצה.</p>
+    <div class="rlbl-row"><button type="button" class="sm quiet" data-a="all">סמן הכל</button><button type="button" class="sm quiet" data-a="none">נקה</button></div>
+    <div class="rlbl-list">${cl.map((c, i) => `<label><input type="checkbox" data-c="${i}"><span>${esc(c.client)}</span><span class="u">${c.units} זכוכיות</span></label>`).join('')}</div>
+    <button type="button" class="sm gold" data-a="go" disabled>בחר לקוח</button>
+    <button type="button" class="sm quiet" data-a="no">ביטול</button></div>`;
+  document.body.appendChild(ov);
+  const boxes = [...ov.querySelectorAll('[data-c]')], go = ov.querySelector('[data-a="go"]');
+  const chosen = () => boxes.filter(x => x.checked).map(x => cl[Number(x.dataset.c)].client);
+  const upd = () => { const n = lgOptyRepLabels(repRowsOf(b), chosen()).length; go.disabled = !n; go.textContent = n ? '🖨 הדפס ' + n + ' מדבקות' : 'בחר לקוח'; };
+  ov.addEventListener('change', upd);
+  ov.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]');
+    if (!a) { if (e.target === ov) ov.remove(); return; }
+    if (a.dataset.a === 'all' || a.dataset.a === 'none') { boxes.forEach(x => { x.checked = a.dataset.a === 'all'; }); upd(); return; }
+    if (a.dataset.a === 'go') { const c = chosen(); ov.remove(); repLabelsPrint(no, c); return; }
+    ov.remove();
+  });
+  if (boxes[0]) boxes[0].focus();
+}
+let repLabelsBusy = false;
+async function repLabelsPrint(no, clients) {
+  if (repLabelsBusy) return;
+  const b = repBatch(no), labels = b ? lgOptyRepLabels(repRowsOf(b), clients) : [];
+  if (!labels.length) { st('אין מה להדפיס', 'bad'); return; }
+  repLabelsBusy = true; st('שולח ' + labels.length + ' מדבקות…');
+  try {
+    try { await document.fonts.load('700 64px Heebo', 'אבג 0123'); } catch (_) {}
+    const chunks = lgOptyChunks(labels, 70), name = 'דוח ' + no + ' · ' + (clients.length === 1 ? clients[0] : clients.length + ' לקוחות');
+    for (const part of chunks) {
+      const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'labels', printer: 'labels', client: name, orderIds: [], labels: part, bitmaps: part.map(l => lgLabelRender(l).bitmap) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
+    }
+    st('✓ ' + labels.length + ' מדבקות נשלחו למדפסת המדבקות' + (chunks.length > 1 ? ' (ב-' + chunks.length + ' חלקים)' : ''), 'ok');
+  } catch (e) { console.error(e); st('✗ המדבקות לא נשלחו: ' + (e.message || '') + ' — בדוק בלוח ההדפסות', 'bad'); }
+  finally { repLabelsBusy = false; }
 }
 //  ציור העמודים (A4, 150dpi) → JPEG → תור ההדפסות (printer a4) → הכלי במשרד → Brother
 function repPageJpegs(m) {

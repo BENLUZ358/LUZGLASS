@@ -80,4 +80,13 @@ check('F5 empty day', R.lgOptyReportPrintModel('cnc', [], 'd', 1).empty, true);
 check('G1 clients A-Z, English first then Hebrew, no name last (Ben 26/11)', ['מאור', 'בלי שם לקוח', 'zeta glass', 'א.א.פנדה', 'BathPlace', 'דודו עקיבא', 'H.B.GLASS', '3D זכוכית', 'S GLASS'].sort(R.lgOptyClientCmp),
   ['3D זכוכית', 'BathPlace', 'H.B.GLASS', 'S GLASS', 'zeta glass', 'א.א.פנדה', 'דודו עקיבא', 'מאור', 'בלי שם לקוח']);
 check('G2 report groups follow that order', R.lgOptyReportByClient([{ client: 'מאור', name: 'a' }, { client: 'BathPlace', name: 'b' }, { client: 'א.א.פנדה', name: 'c' }]).map(c => c.client), ['BathPlace', 'א.א.פנדה', 'מאור']);
+//  מדבקות לפי לקוח (בן, 29/11)
+check('L1 clients in the report (chisum only), in report order, with units', R.lgOptyRepLabelClients(rows), [{ client: 'BathPlace', units: 1 }, { client: 'H.B.GLASS', units: 1 }, { client: 'P', units: 1 }, { client: 'X', units: 1 }, { client: 'ידני', units: 4 }]);
+const lb = R.lgOptyRepLabels(rows, ['ידני', 'H.B.GLASS']);
+check('L2 only chosen clients, one label per unit, small × big (net, as on the report), client + sketch name only', lb, [
+  { title: 'H.B.GLASS', dims: '658 × 1883', sketchName: 'אורלי' },
+  { title: 'ידני', dims: '660 × 1885', sketchName: '' }, { title: 'ידני', dims: '660 × 1885', sketchName: '' }, { title: 'ידני', dims: '660 × 1885', sketchName: '' },
+  { title: 'ידני', dims: '650 × 650', sketchName: '' }]);
+check('L3 triplex / hidden / no-chisum rows never get a label', R.lgOptyRepLabels(rows, ['T', 'C']).length + R.lgOptyRepLabels(rows, ['BathPlace']).length, 1);
+check('L4 nothing chosen → nothing', R.lgOptyRepLabels(rows, []), []);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
