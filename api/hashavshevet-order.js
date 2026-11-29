@@ -138,6 +138,14 @@ async function pickAccountKey(db, order) {
     }
     return null;
   }
+  //  הזמנה מקבוצת וואטסאפ מקושרת: הכרטיס של הקבוצה, לא של מי ששלח.
+  //  הר מקלחונים (1358) נשלחת מהטלפון של המקום לאמבט, ו-7 הזמנות נכנסו
+  //  לכרטיס 14201 (בן, 29/11). לקוח לא יכול ליצור הזמנה עם waGroup /
+  //  waMessageId (חוקי ה-DB), כך שה-customerId כאן נכתב רק בשרת.
+  if (order && order.source === 'whatsapp' && order.waGroup && order.waMessageId && order.customerId) {
+    const acc = (await db.ref('hashavshevetAccounts/' + order.customerId).once('value')).val();
+    if (acc) return String(order.customerId);
+  }
   const phone = String((order && (order.clientPhone || order.phone)) || '').replace(/[-\s]/g, '');
   const user  = phone ? (await db.ref('users/' + phone).once('value')).val() : null;
   return (user && user.customerId) || await lgEmailOrderAccount(db, order);
