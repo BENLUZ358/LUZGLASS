@@ -48,7 +48,12 @@ const WA_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 // קונפיגורציה אחת ולא מספר קסם.
 const WA_IMAGE_FLAG_BYTES = () => Number(process.env.WA_IMAGE_FLAG_BYTES) || 800 * 1024;
 
+//  ⚠️ הסיבה הישנה (עד 29/11 PDF נדחה). נשארת כדי ש"נסה שוב" יזהה PDF שנדחה אז.
 const PDF_REASON = 'PDF עדיין לא נתמך — לטפל ידנית ב-WhatsApp';
+//  PDF (בן, 29/11): עמוד = סקיצה, כמו במייל. תקציב הציור אם הקורא לא נתן דדליין.
+const WA_PDF_BUDGET_MS = 40000;
+//  שם הקובץ בלי ".pdf" ובלי סימני הכיוון שוואטסאפ מוסיף — זה שם הסקיצה
+const _pdfName = s => String(s || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/\.pdf$/i, '').trim().slice(0, 80);
 
 //  RTDB אוסרת . # $ [ ] / במפתח. מזהי GREEN API הם hex, אבל לא סומכים.
 const lgWaInboundKey = id => String(id || '').replace(/[.#$[\]/]/g, '_');
@@ -118,9 +123,7 @@ async function lgWaInboundRecord(db, entry, now) {
   const key = lgWaInboundKey(entry.idMessage);
   const t = now || Date.now();
   const rec = { ...entry, state: 'received', attempts: 0, createdAt: t, updatedAt: t };
-  // החלטת בן (§13.4): PDF נרשם ומוצג, לא נבלע. בלי קישור הורדה — אין
-  // מה לעשות איתו, ולא שומרים URL עם הרשאה סתם.
-  if (entry.kind === 'pdf') { rec.state = 'rejected'; rec.reason = PDF_REASON; delete rec.downloadUrl; }
+  // PDF נקלט כמו תמונה (בן, 29/11) — עד אז נדחה כאן מיד
 
   const r = await db.ref(INBOX + '/' + key).transaction(cur => {
     // ⚠️ null-first — ר' lgWaClaim ב-_wa-outbox.js. כאן ההיפך: null הוא
@@ -202,6 +205,26 @@ async function _download(entry, fetchImpl) {
   return buf;
 }
 
+// ─── PDF → עמודים (בן, 29/11) ────────────────────────────────────────
+//  [{ bytes }] — אותו ממיר כמו במייל (_pdf-pages). נטען רק כשמגיע PDF.
+//  פגום / מוגן / יותר מ-30 עמודים → Permanent עם הסיבה. נגמר הזמן → ניסיון חוזר.
+async function _pdfPages(raw, o) {
+  //  בדיקות מחליפות את הממיר — ואז לא טוענים את @napi-rs/canvas בכלל
+  const pdf = o.pdfToJpegs ? { lgPdfToJpegs: o.pdfToJpegs, PDF_MAX_PAGES: 30 } : require('./_pdf-pages');
+  const toJpegs = pdf.lgPdfToJpegs;
+  const clock = o.clock || Date.now;
+  const deadline = o.deadline != null ? o.deadline : clock() + WA_PDF_BUDGET_MS;
+  let pages;
+  try { pages = await toJpegs(raw, { maxPages: pdf.PDF_MAX_PAGES, deadline, clock }); }
+  catch (e) {
+    if (!(e && e.name === 'PdfError')) throw e;
+    if (e.timedOut) throw new Error(e.reason || 'עיבוד ה-PDF לקח יותר מדי זמן');
+    throw new Permanent(e.reason || 'קובץ ה-PDF לא נפתח');
+  }
+  if (!pages || !pages.length) throw new Permanent('ב-PDF אין עמודים');
+  return pages;
+}
+
 // ─── מספר הזמנה — פעם אחת להודעה ────────────────────────────────────
 //  ר' lgInboxRefNum ב-_inbox-common.js
 const _refNum = (db, key, entry) => lgInboxRefNum(db, INBOX, key, entry);
@@ -236,7 +259,7 @@ async function lgWaInboundProcess(db, key, opts) {
   const base = INBOX + '/' + key + '/';
 
   try {
-    if (entry.kind !== 'image' && entry.kind !== 'text') throw new Permanent(entry.kind === 'pdf' ? PDF_REASON : 'סוג קובץ לא נתמך');
+    if (entry.kind !== 'image' && entry.kind !== 'text' && entry.kind !== 'pdf') throw new Permanent('סוג קובץ לא נתמך');
 
     //  בן, 5/11: תמונה עם כיתוב על מחיר/זיכוי ("אני קונה ב-114, תזכו אותי") — לא הזמנה.
     //  נסגרת בלי הזמנה (נשארת בקליטות כ'טופל'); הסוכנים מטפלים בה כטענת מחיר.
@@ -248,8 +271,12 @@ async function lgWaInboundProcess(db, key, opts) {
 
     // טקסט: אין מה להוריד — הפריטים מההודעה, והסקיצה היא תמונה של ההודעה (נבנית למטה)
     const isText = entry.kind === 'text';
-    let mime = 'image/svg+xml', bytes = null;
-    if (!isText) {
+    const isPdf = entry.kind === 'pdf';
+    let mime = 'image/svg+xml', bytes = null, pages = null;
+    if (isPdf) {
+      pages = await _pdfPages(await _download(entry, fetchImpl), o);
+      mime = 'image/jpeg';
+    } else if (!isText) {
       const raw = await _download(entry, fetchImpl);
       mime = sniffImage(raw);
       if (!mime) throw new Permanent('הקובץ שהתקבל אינו תמונה');
@@ -322,23 +349,48 @@ async function lgWaInboundProcess(db, key, opts) {
         if (prev) order.waDuplicateOf = prev.orderNum || prev.id;
       }
       sketchData = lgWaTextSvg(entry.text, { client: name, when: order.date + ' ' + order.time });
-    } else {
+    } else if (!isPdf) {
       sketchData = 'data:' + mime + ';base64,' + bytes.toString('base64');
+    }
+
+    //  [id, הזמנה, סקיצה] — תמונה/טקסט: אחת. PDF: אחת לכל עמוד, ממוספרות כמו במייל (L1042-1, L1042-2)
+    let list = [[id, order, sketchData]];
+    if (isPdf) {
+      const total = pages.length, fname = _pdfName(entry.fileName || entry.caption);
+      list = pages.map((pg, i) => {
+        const n = i + 1, pid = 'wa_' + key + '_' + n, num = refNum + (total > 1 ? '-' + n : '');
+        return [pid, { ...order, id: pid, refNum: num, orderNum: num, waPage: n, waPages: total,
+                       sketchName: fname, fileName: fname + '.pdf',
+                       files: { f0: { name: fname + '.pdf' + (total > 1 ? ' · עמוד ' + n + '/' + total : ''), type: 'image/jpeg' } } },
+                'data:image/jpeg;base64,' + pg.bytes.toString('base64')];
+      });
+      bytes = Buffer.concat(pages.map(p => p.bytes));
     }
 
     if (!await _stillMine(db, key, c.entry.claimToken, now)) return { ok: false, reason: 'lost-claim', orderIds: [] };
 
-    // ⚠️ הכל או כלום — עדכון רב-נתיבי אחד
     const upd = {};
-    upd['orders/' + id] = order;
-    upd['sketches/' + id] = sketchData;
+    if (isPdf) {
+      //  ⚠️ כמו במייל: כל סקיצה בכתיבה משלה (RTDB מגבילה כתיבה ל-16MB), וההזמנות + done
+      //  בעדכון אחד אחריהן. נפל באמצע → אין הזמנה, וניסיון חוזר כותב את אותן סקיצות שוב.
+      for (const [pid, , data] of list) {
+        if (!await _stillMine(db, key, c.entry.claimToken, now)) return { ok: false, reason: 'lost-claim', orderIds: [] };
+        await db.ref('sketches/' + pid).set(data);
+      }
+      if (!await _stillMine(db, key, c.entry.claimToken, now)) return { ok: false, reason: 'lost-claim', orderIds: [] };
+    } else {
+      upd['sketches/' + id] = sketchData;
+    }
+    // ⚠️ הכל או כלום — עדכון רב-נתיבי אחד
+    for (const [pid, ord] of list) upd['orders/' + pid] = ord;
     upd[base + 'state'] = 'done';
-    upd[base + 'orderIds'] = [id];
+    upd[base + 'orderIds'] = list.map(x => x[0]);
     upd[base + 'refNum'] = refNum;
     upd[base + 'clientMatch'] = { via: who.via, customerId: who.customerId || '', name: who.name || '',
                                   ...(who.candidates ? { candidates: who.candidates } : {}) };
     upd[base + 'sizeBytes'] = isText ? sketchData.length : bytes.length;
-    upd[base + 'oversize'] = !isText && bytes.length > WA_IMAGE_FLAG_BYTES() ? true : null;
+    upd[base + 'oversize'] = !isText && !isPdf && bytes.length > WA_IMAGE_FLAG_BYTES() ? true : null;
+    upd[base + 'reason'] = null;
     upd[base + 'downloadUrl'] = null;
     upd[base + 'claimedAt'] = null;
     upd[base + 'claimToken'] = null;
@@ -347,6 +399,14 @@ async function lgWaInboundProcess(db, key, opts) {
     upd[base + 'updatedAt'] = now;
     await db.ref().update(upd);
     //  מרכזן — תמונה לדוגמה (שיפור 1): "כזאת" שהגיע בזמן העיבוד / כיתוב כזה → התג בתור. לא זורק
+    if (isPdf) {
+      //  PDF = סקיצות: רק "N סקיצות נקלטו" (בלי הצעת צרופה ובלי "תמונה לדוגמה")
+      for (const [, ord] of list) {
+        try { await require('./_intake-ack').lgIntakeAckNote(db, ord, now); }
+        catch (e) { console.warn('wa-inbound: intake ack note failed', e && e.name); }
+      }
+      return { ok: true, reason: '', orderIds: list.map(x => x[0]) };
+    }
     if (!isText) await require('./_sample-suspect').lgSampleAfterOrder(db, key, entry, id, now);
     //  מרכזן (10/11): "N סקיצות נקלטו" + הצעת צרופה. מתגים כבויים → כלום; כשל → לא מפיל את הקליטה
     if (!isText) await _markazan(db, order, entry, now, o);
@@ -409,7 +469,8 @@ function _retryBlock(cur, t) {
   if (!cur) return { code: 'missing', message: 'הקליטה לא נמצאה' };
   if (cur.state === 'done') return { code: 'done', message: 'כבר נוצרה הזמנה ' + (cur.refNum || '') + ' מהקליטה הזו — לא נוצרת הזמנה נוספת' };
   if (cur.state === 'closed') return { code: 'closed', message: 'הקליטה סומנה כטופלה ידנית' };
-  if (cur.state === 'rejected') return { code: 'rejected', message: 'לא יעזור לנסות שוב: ' + (cur.reason || 'הקובץ נדחה') };
+  //  PDF שנדחה לפני 29/11 ("עדיין לא נתמך") — עכשיו יש קליטה, אז אפשר
+  if (cur.state === 'rejected' && !(cur.kind === 'pdf' && cur.reason === PDF_REASON)) return { code: 'rejected', message: 'לא יעזור לנסות שוב: ' + (cur.reason || 'הקובץ נדחה') };
   if (cur.state === 'received') return { code: 'queued', message: 'כבר ממתינה לעיבוד' };
   if (_fresh(cur, t)) return { code: 'processing', message: 'בעיבוד ממש עכשיו' };
   if (t - (cur.createdAt || t) > MAX_AGE_MS) return { code: 'expired', message: 'עברו 24 שעות — GREEN API כבר לא מחזיקה את הקובץ. לבקש מהלקוח לשלוח שוב.' };

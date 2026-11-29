@@ -14,7 +14,7 @@
  *   D. רשימת השולחים המורשים — חתומה על הפרויקט, כמו רשימת הלקוחות
  *      ביוצא. ריקה = אף אחד.
  *   E. רישום create-once, תפיסה ועיבוד — כפילות של GREEN API לא יוצרת
- *      שתי סקיצות, כשל לא משאיר חצי הזמנה, ו-PDF נרשם "לא נתמך".
+ *      שתי סקיצות, כשל לא משאיר חצי הזמנה, ו-PDF נקלט עמוד-עמוד.
  *   F. ה-webhook עצמו — token, מופע, 200 מהיר, 500 כשהרישום נכשל.
  *
  * Run: node scripts/test-wa-inbound.js
@@ -380,17 +380,61 @@ const markers = b => {
     check('E16 a file over the hard limit is rejected before it is read', db._data.waInbound.HUGE.state, 'rejected');
   }
 
-  // PDF: נרשם, נדחה בבירור, בלי הורדה
+  // PDF (בן, 29/11): נקלט כמו במייל — עמוד = סקיצה בתור
   {
+    const PDFBYTES = Buffer.from('%PDF-fake');
+    const pg = t => ({ bytes: Buffer.from(PHOTO), w: 10, h: 10, text: t || '' });
+    const pdfEntry = { ...pdf.entry, idMessage: 'PDF1', fileName: '‎⁨משה לוי⁩.pdf', caption: '‎⁨משה לוי⁩.pdf' };
     const db = seed();
-    const r = await inb.lgWaInboundRecord(db, { ...pdf.entry, idMessage: 'PDF1' }, NOW);
+    const r = await inb.lgWaInboundRecord(db, pdfEntry, NOW);
     const rec = db._data.waInbound.PDF1;
-    check('E17 a PDF is recorded as unsupported, not lost', [r.created, rec.state, rec.reason],
-          [true, 'rejected', 'PDF עדיין לא נתמך — לטפל ידנית ב-WhatsApp']);
-    check('E17 without keeping a download link', 'downloadUrl' in rec, false);
-    let fetched = false;
-    await inb.lgWaInboundProcess(db, 'PDF1', { fetchImpl: async () => { fetched = true; }, now: NOW + 1, by: 't' });
-    check('E17 and processing never downloads it', fetched, false);
+    check('E17 a PDF is recorded to be processed, like an image', [r.created, rec.state, rec.reason, rec.downloadUrl], [true, 'received', undefined, 'u']);
+    let got = null;
+    const res = await inb.lgWaInboundProcess(db, 'PDF1', { fetchImpl: okFetch(PDFBYTES), now: NOW + 1, by: 't',
+      pdfToJpegs: async (buf, op) => { got = { buf: buf.toString(), op }; return [pg(), pg()]; } });
+    check('E17 processing succeeds with one order per page', [res.ok, res.orderIds], [true, ['wa_PDF1_1', 'wa_PDF1_2']]);
+    check('E17 the downloaded PDF is what gets rendered, with a deadline', [got.buf, typeof got.op.deadline, got.op.maxPages > 0], ['%PDF-fake', 'number', true]);
+    const a = db._data.orders.wa_PDF1_1, b = db._data.orders.wa_PDF1_2;
+    check('E17 numbered like an email with pages', [a.orderNum, b.orderNum, a.waPage, b.waPage, a.waPages], ['L1042-1', 'L1042-2', 1, 2, 2]);
+    check('E17 the file name (without .pdf and direction marks) is the sketch name', [a.sketchName, b.sketchName], ['משה לוי', 'משה לוי']);
+    check('E17 each page is a JPEG sketch', [db._data.sketches.wa_PDF1_1.slice(0, 23), db._data.sketches.wa_PDF1_2.slice(0, 23)],
+          ['data:image/jpeg;base64,', 'data:image/jpeg;base64,']);
+    check('E17 same client, source, message as an image order', [a.source, a.customerId, a.waMessageId, a.stage, a.hasSketch],
+          ['whatsapp', '14201', 'PDF1', '', true]);
+    check('E17 the page is named in the file list', a.files.f0, { name: 'משה לוי.pdf · עמוד 1/2', type: 'image/jpeg' });
+    const done = db._data.waInbound.PDF1;
+    check('E17 the record is done, with both orders', [done.state, done.orderIds, done.downloadUrl], ['done', ['wa_PDF1_1', 'wa_PDF1_2'], undefined]);
+
+    // עמוד אחד — מספר בלי סיומת
+    const db1 = seed();
+    await inb.lgWaInboundRecord(db1, { ...pdfEntry, idMessage: 'PDF2' }, NOW);
+    await inb.lgWaInboundProcess(db1, 'PDF2', { fetchImpl: okFetch(PDFBYTES), now: NOW + 1, by: 't', pdfToJpegs: async () => [pg()] });
+    check('E17 a one-page PDF is a plain order number', db1._data.orders.wa_PDF2_1.orderNum, 'L1042');
+
+    // PDF פגום / מוגן — נדחה עם הסיבה, בלי הזמנה
+    const db2 = seed();
+    await inb.lgWaInboundRecord(db2, { ...pdfEntry, idMessage: 'PDF3' }, NOW);
+    const bad = async () => { const e = new Error('x'); e.name = 'PdfError'; e.reason = 'קובץ ה-PDF פגום ולא נפתח'; throw e; };
+    const r3 = await inb.lgWaInboundProcess(db2, 'PDF3', { fetchImpl: okFetch(PDFBYTES), now: NOW + 1, by: 't', pdfToJpegs: bad });
+    check('E17 a broken PDF is rejected with the reason, and no order', [r3.ok, db2._data.waInbound.PDF3.state, db2._data.waInbound.PDF3.reason, db2._data.orders],
+          [false, 'rejected', 'קובץ ה-PDF פגום ולא נפתח', undefined]);
+
+    // זמן נגמר — ננסה שוב (failed), לא נדחה לתמיד
+    const db3 = seed();
+    await inb.lgWaInboundRecord(db3, { ...pdfEntry, idMessage: 'PDF4' }, NOW);
+    const slow = async () => { const e = new Error('x'); e.name = 'PdfError'; e.reason = 'איטי'; e.timedOut = true; throw e; };
+    await inb.lgWaInboundProcess(db3, 'PDF4', { fetchImpl: okFetch(PDFBYTES), now: NOW + 1, by: 't', pdfToJpegs: slow });
+    check('E17 a PDF that ran out of time is tried again later', db3._data.waInbound.PDF4.state, 'failed');
+
+    // PDF שנדחה לפני שהקליטה נבנתה — "נסה שוב" מחזיר אותו לעיבוד
+    const db4 = seed();
+    db4._data.waInbound = { OLD: { ...pdfEntry, idMessage: 'OLD', state: 'rejected', reason: inb.PDF_REASON, attempts: 0, createdAt: NOW } };
+    delete db4._data.waInbound.OLD.downloadUrl;
+    const rt = await inb.lgWaInboundRetry(db4, 'OLD', 'ben', NOW + 10);
+    check('E17 an old "PDF not supported" can be retried now', [rt.ok, db4._data.waInbound.OLD.state], [true, 'received']);
+    const other2 = seed();
+    other2._data.waInbound = { X: { state: 'rejected', reason: 'הקובץ שהתקבל אינו תמונה', createdAt: NOW } };
+    check('E17 any other rejection still cannot', (await inb.lgWaInboundRetry(other2, 'X', 'ben', NOW + 10)).ok, false);
   }
 
   // אין downloadUrl → downloadFile של GREEN API
@@ -449,6 +493,15 @@ const markers = b => {
     check('F1 nothing is in the queue yet when the answer leaves', db._data.orders, undefined);
     await Promise.all(later);
     check('F1 and once waitUntil runs, the sketch is in the queue', !!(db._data.orders || {}).wa_BAE5F4886F6F2D05_1, true);
+  }
+  {
+    // PDF (29/11): מעובד מיד כמו תמונה — לא מחכה שמישהו יפתח את הקליטות
+    const db = seed(); const later = [];
+    const body = hook({ idMessage: 'PDFHOOK', messageData: { typeMessage: 'documentMessage',
+      fileMessageData: { downloadUrl: 'u', fileName: 'x.pdf', mimeType: 'application/pdf' } } });
+    const r = await call(req(body), { db, waitUntil: p => later.push(p), now: NOW, fetchImpl: okFetch(PHOTO) });
+    check('F1 a PDF webhook answers 200 and is handed to waitUntil too', [r.status, later.length], [200, 1]);
+    await Promise.all(later);
   }
   {
     const db = seed();

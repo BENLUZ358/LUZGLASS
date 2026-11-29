@@ -29,6 +29,9 @@ const { lgWaInboundParse, lgWaInboundRecord, lgWaInboundProcess, lgWaInboundKey 
 const AGENT_WEBHOOK_CHAIN_MS = 50 * 1000;
 // מרכזן (סקירה 10/11): סיווג הצרופה מוסיף לבקשה לכל היותר ~8ש׳; פחות מ-3ש׳ פנויות → לא מסווגים
 const WA_WEBHOOK_ATTACH_MS = 8 * 1000;
+// PDF (בן, 29/11): לא מתחילים עמוד חדש אחרי 30ש׳ מתחילת ה-webhook — נשאר מקום לכתיבות
+// בתוך ה-60. מה שלא הספיק → failed, וה-drain (קליטות) ממשיך עם תקציב משלו.
+const WA_WEBHOOK_PDF_MS = 30 * 1000;
 
 //  הסוד נבדק ב-_hook-token.js — משותף עם email-inbound. שם גם ההסבר למה
 //  "Bearer ", רווחים וסימני כיוון בלתי נראים לא נחשבים חלק מהסוד (15/10).
@@ -137,9 +140,10 @@ async function handleCustomerInbound(body, deps) {
     return { status: 500, body: { error: 'record failed' } };
   }
 
-  if (rec.created && (p.entry.kind === 'image' || p.entry.kind === 'text')) {
+  if (rec.created && ['image', 'text', 'pdf'].includes(p.entry.kind)) {
+    const pdfDeadline = p.entry.kind === 'pdf' ? { deadline: deps.startedAt + WA_WEBHOOK_PDF_MS } : {};
     deps.waitUntil(
-      lgWaInboundProcess(deps.db, rec.key, { by: 'webhook', fetchImpl: deps.fetchImpl, now: deps.now, attachMs: WA_WEBHOOK_ATTACH_MS })
+      lgWaInboundProcess(deps.db, rec.key, { by: 'webhook', fetchImpl: deps.fetchImpl, now: deps.now, attachMs: WA_WEBHOOK_ATTACH_MS, ...pdfDeadline })
         .catch(e => console.error('wa-inbound: process crashed', e && e.name)));
   }
   return { status: 200, body: { ok: true, recorded: rec.created } };

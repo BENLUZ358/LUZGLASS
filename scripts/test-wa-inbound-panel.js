@@ -91,8 +91,9 @@ const act = (db, body, over = {}) => drain.handleAdmin(body, { db, by: '05200000
     const db = seed();
     await inb.lgWaInboundRecord(db, entry('PDF', { kind: 'pdf', typeMessage: 'documentMessage', mimeType: 'application/pdf' }), NOW);
     const r = await act(db, { action: 'retry', key: 'PDF' });
-    check('G4 retrying an unsupported PDF is refused, with the reason', [r.ok, r.code, /PDF/.test(r.message)], [false, 'rejected', true]);
-    check('G4 and changes nothing', [rec(db, 'PDF').state, rec(db, 'PDF').audit], ['rejected', undefined]);
+    // 29/11: PDF נקלט — הוא כבר ממתין לעיבוד, אין מה לנסות שוב
+    check('G4 a new PDF is already waiting, so retry says so', [r.ok, r.code], [false, 'queued']);
+    check('G4 and changes nothing', [rec(db, 'PDF').state, rec(db, 'PDF').audit], ['received', undefined]);
 
     await inb.lgWaInboundRecord(db, entry('OLD'), NOW - 25 * 3600 * 1000);
     await inb.lgWaInboundProcess(db, 'OLD', { fetchImpl: badFetch(500), now: NOW - 25 * 3600 * 1000 + 1, by: 'bg' });
