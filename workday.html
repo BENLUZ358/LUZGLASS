@@ -3005,12 +3005,12 @@ function _chisumClientCardHtml(clientName, orders, reportId, track){
 const _lblGroups = {};   // clientKey → { clientName, orderIds, track } — נרשם ברינדור
 let _lbl = null;         // החלון הפתוח: { key, client, labels, orderIds, jobId, poll }
 
-// [{order, idxs}] — רק מה שמסומן שהגיע ועוד פתוח בדוח (מה שלא הגיע — אין מדבקה)
+// [{order, idxs}] — כל זכוכית שעוד פתוחה בדוח, מסומנת או לא (בן, 30/11: "אני מדפיס
+//  לפני שאני בודק מה נשבר"). זכוכית שנשברה — מורידים את המדבקה שלה בחלון (הסר).
 function _lblEntries(key){
   const g = _lblGroups[key]; if(!g) return [];
   return g.orderIds.map(id => allOrders.find(o => String(o.id) === id)).filter(Boolean).map(o => {
-    const marked = _markedIdxSet(String(o.id), g.track);
-    return { order: o, idxs: _pendingIdxsOf(o, g.track).filter(i => marked.has(i)) };
+    return { order: o, idxs: _pendingIdxsOf(o, g.track) };
   }).filter(e => e.idxs.length);
 }
 
@@ -3019,7 +3019,7 @@ function openLabelsModal(key, forCustomer){
   const entries = _lblEntries(key);
   const labels = lgLabelsForClient(entries);
   if(g.track === 'chisum' && !forCustomer) labels.forEach(l => { l.broken = true; });   // "שבר" — כל מדבקה מהחיסום (בן, 16/11)
-  if(!labels.length){ showToast('אין זכוכיות מסומנות שהגיעו. מדבקות של בדיקה שכבר נסגרה — בלוח ההדפסות'); return; }
+  if(!labels.length){ showToast('אין זכוכיות פתוחות בדוח הזה. מדבקות של בדיקה שכבר נסגרה — בלוח ההדפסות'); return; }
   _lblClose();
   _lbl = { key, client: g.clientName, labels, orderIds: entries.map(e => String(e.order.id)) };
   const ov = document.createElement('div');
