@@ -12,7 +12,8 @@
     { "source": "/api/print", "destination": "/api/wa-inbound?print=1" },
     { "source": "/api/glass", "destination": "/api/wa-inbound?glass=1" },
     { "source": "/api/agent-daily", "destination": "/api/wa-inbound?agent=daily" },
-    { "source": "/api/zgagi", "destination": "/api/wa-inbound?zgagi=1" }
+    { "source": "/api/zgagi", "destination": "/api/wa-inbound?zgagi=1" },
+    { "source": "/api/user-reset", "destination": "/api/wa-inbound?user=reset" }
   ],
   "crons": [
     { "path": "/api/agent-daily", "schedule": "0 13 * * *" }

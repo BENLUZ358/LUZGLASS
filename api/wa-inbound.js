@@ -176,6 +176,8 @@ module.exports = async function handler(req, res) {
   if (req.query && req.query.agent === 'daily') return require('./_agent-daily')(req, res);
   // זגאגי (בן, 1/11): קליטה / שלבים / ביטול — מאומת בתוך _zgagi-route (ZGAGI_LINK_TOKEN)
   if (req.query && req.query.zgagi === '1') return require('./_zgagi-route')(req, res);
+  // איפוס סיסמה ללקוח (בן, 30/11) — מנהל בלבד, מאומת בתוך _user-reset
+  if (req.query && req.query.user === 'reset') return require('./_user-reset')(req, res);
   try {
     if (!process.env.FIREBASE_SERVICE_ACCOUNT) { res.status(500).json({ error: 'server not configured' }); return; }
     const { waitUntil } = require('@vercel/functions');

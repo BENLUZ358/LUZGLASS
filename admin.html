@@ -6129,12 +6129,29 @@ function _renderUserList(users, elId){
           <button onclick="umToggleLabels('${u.id}','${lgJsStr(u.businessName||u.name)}',${!!u.wantsLabels})"
             title="${u.wantsLabels ? 'רוצה מדבקה על כל זכוכית אחרי חיסום — לחץ לביטול' : 'סמן: רוצה מדבקה על כל זכוכית אחרי חיסום'}"
             style="padding:4px 8px;background:${u.wantsLabels?'rgba(122,90,47,0.15)':'rgba(0,0,0,0.04)'};border:1px solid ${u.wantsLabels?'rgba(122,90,47,0.45)':'rgba(0,0,0,0.1)'};color:${u.wantsLabels?'#7a5a2f':'#aaa'};font-family:Heebo,sans-serif;font-size:12px;cursor:pointer;border-radius:4px;">🏷</button>
+          <button onclick="umResetPassword('${lgJsStr(u.phone||u.id)}','${lgJsStr(u.businessName||u.name)}')"
+            title="איפוס סיסמה — הסיסמה תהיה מספר הטלפון"
+            style="padding:4px 8px;background:rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.1);color:#555;font-family:Heebo,sans-serif;font-size:12px;cursor:pointer;border-radius:4px;">🔑 אפס</button>
         ` : ''}
         ${!u.isMainAdmin ? `<button onclick="umDeleteUser('${u.id}','${lgJsStr(u.name)}')"
           style="padding:4px 10px;background:rgba(192,57,43,0.08);border:1px solid rgba(192,57,43,0.2);color:#c0392b;font-family:Heebo,sans-serif;font-size:12px;cursor:pointer;border-radius:4px;">מחק</button>` : ''}
       </div>
     </div>`;
   }).join('');
+}
+
+//  איפוס סיסמה (בן, 30/11): הלקוח שכח / יש לו בעיה במשתמש → הסיסמה חוזרת להיות הטלפון
+async function umResetPassword(phone, name){
+  if(!confirm('לאפס את הסיסמה של ' + name + '?\n\nשם משתמש: ' + phone + '\nסיסמה חדשה: ' + phone)) return;
+  try {
+    const r = await _lgAuthPost('/api/user-reset', { phone });
+    const j = r && r.json ? await r.json() : r;
+    if(!j || !j.ok){ showToast('✗ לא אופס: ' + ((j && j.error) || 'שגיאה')); return; }
+    _umShowCredentials(name, j.username, j.username);
+  } catch(e){
+    console.error('umResetPassword:', e);
+    showToast('✗ לא אופס — בדוק חיבור');
+  }
 }
 
 async function umDeleteUser(id, name){
