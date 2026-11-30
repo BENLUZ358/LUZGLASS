@@ -282,8 +282,9 @@ body.sheet-open{overflow:hidden;}
 .rselno{font-size:18px;}
 .nrow{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid var(--border);} .nrow:last-child{border:0;}
 .nrow .t{flex:1;min-width:0;} .nrow .t b{font-size:17px;} .nrow .sm{min-height:44px;} .nrow.off{opacity:.45;}
-.rask{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;}
-.rask-box{background:var(--surface);color:var(--text);border-radius:12px;padding:20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;}
+.rask{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+/* בן 30/11: בטאבלט החלון היה ארוך מהמסך ולא נגלל — עכשיו כל הרקע נגלל, והחלון במרכז כשהוא קצר */
+.rask-box{background:var(--surface);color:var(--text);border-radius:12px;padding:20px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:10px;margin:auto;}
 .rask-q{font-size:18px;font-weight:700;margin:0;}
 .rlbl-list{max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line,rgba(0,0,0,.15));border-radius:8px;padding:4px;}
 .rlbl-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;font-size:16px;cursor:pointer;border-radius:6px;} .rlbl-list label:hover{background:rgba(0,0,0,.05);}
@@ -304,7 +305,7 @@ body.sheet-open{overflow:hidden;}
 .rrow .man{font-size:12px;color:var(--gold);font-weight:700;}
 .radd-btn{display:block;width:100%;min-height:44px;margin-top:10px;}
 .rbrk{width:100%;min-height:48px;margin-bottom:var(--space-3);border:2px solid #c0392b;background:#fdf2f1;color:#8e2a1f;font-weight:700;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;}
-.rask-box.wide{max-width:460px;max-height:90vh;overflow:auto;}
+.rask-box.wide{max-width:460px;}
 .rask-box form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
 .rask-box form label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);} .rask-box form label.wide{grid-column:1/-1;}
 .rask-box input:not([type=checkbox]),.rask-box select{min-height:44px;border:1px solid var(--border);border-radius:var(--radius);padding:0 8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;}
