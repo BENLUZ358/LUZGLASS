@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="LuzGlass">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>LuzGlass — אופטי-ווי</title>
+<title>LuzGlass — מאגר עבודה</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="lg-ui.css?v=20260807">
 <style>
@@ -191,6 +191,8 @@ body.sheet-open{overflow:hidden;}
 .hord header span{font-weight:var(--fw-bold);}
 .hord header .sk{color:var(--muted);}
 .hord header small{color:var(--muted);margin-inline-start:auto;}
+.hord header .hlbl{margin-inline-start:auto;min-height:40px;}
+.hlbl-all{margin:var(--space-2) 0;} .hlbl-all .sm{width:100%;min-height:48px;}
 .hit{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"dim nm pill" "cut cut cut" "x x x";align-items:center;gap:4px var(--space-2);padding:var(--space-2) 0;border-top:1px solid var(--border);font-size:var(--fs-sm);cursor:pointer;}
 .hit.on{background:rgba(201,162,39,.13);margin-inline:calc(-1 * var(--space-3));padding-inline:var(--space-3);}
 .hit .hdim{grid-area:dim;font-weight:var(--fw-black);white-space:nowrap;}
@@ -343,7 +345,7 @@ body.sheet-open{overflow:hidden;}
 <body>
 <header class="topbar">
   <a class="tb-btn" href="admin.html" aria-label="חזרה לאדמין"><span data-icon="arrow-right"></span></a>
-  <div class="tb-title">אופטי-ווי<small>חיפוש, מצב כל זכוכית, עבודת היום והאופטימיזציות — במקום אחד</small></div>
+  <div class="tb-title">מאגר עבודה<small>חיפוש, מצב כל זכוכית, עבודת היום והאופטימיזציות — במקום אחד</small></div>
 </header>
 
 <main class="wrap">
@@ -492,7 +494,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-paradox.js?v=20261116c"></script>
 <script src="opty-match.js?v=20261118a"></script>
 <script src="opty-shape.js?v=20261116d"></script>
-<script src="opty-layout.js?v=20261118a"></script>
+<script src="opty-layout.js?v=20261201a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
 <script src="opty-report.js?v=20261201c"></script>
 <script src="lg-qr.js?v=20261117"></script>
@@ -1043,6 +1045,37 @@ function jobSheet() {
     }).join('')}</tbody></table></section>`;
 }
 //  מדבקות → מרכז ההדפסות, בחלקים של עד 70 (לא נגמר במדבקת לוח)
+//  שליחת מדבקות אופטי-ווי למדפסת המדבקות (משותף ללוח ולחיפוש)
+async function optyLabelsSend(labels, name, orderIds) {
+  if (typeof lgOptyLoadGeos === 'function') await lgOptyLoadGeos(labels);
+  if (typeof lgLabelsSign === 'function') await lgLabelsSign(labels);
+  try { await document.fonts.load('700 64px Heebo', 'אבג 0123'); } catch (_) {}
+  const chunks = lgOptyChunks(labels, 70);
+  for (const part of chunks) {
+    const plain = part.map(l => { const o = {}; ['title', 'dims', 'sketchName', 'glass', 'orderNum', 'shape', 'job', 'withShape', 'marker', 'mat', 'pieces', 'qr'].forEach(k => { if (l[k] != null && l[k] !== '') o[k] = l[k]; }); return o; });
+    const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'labels', printer: 'labels', client: name, orderIds: orderIds || [], labels: plain, bitmaps: part.map(l => lgLabelRender(l).bitmap) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
+  }
+  return chunks.length;
+}
+//  🏷 מהחיפוש (בן, 1/12): זכוכית שלא במערכת — לפי לקוח / שם סקיצה / מספר הזמנה
+const HUB_LBL_MAX = 150;
+let hubLblBusy = false;
+async function hubLooseLabels(list, who) {
+  if (hubLblBusy) return;
+  const labels = lgOptyLooseLabels(JOBS, list, matLbl);
+  if (!labels.length) { st('אין מה להדפיס', 'bad'); return; }
+  if (labels.length > HUB_LBL_MAX) { st('יותר מ-' + HUB_LBL_MAX + ' מדבקות (' + labels.length + ') — צמצם את החיפוש', 'bad'); return; }
+  const names = [...new Set(list.map(p => p.name).filter(Boolean))];
+  if (!confirm('להדפיס ' + labels.length + ' מדבקות ל' + who + (names.length && names.length <= 3 ? ' (' + names.join(', ') + ')' : '') + '?')) return;
+  hubLblBusy = true; st('שולח ' + labels.length + ' מדבקות…');
+  try {
+    const n = await optyLabelsSend(labels, who + (names.length === 1 ? ' ' + names[0] : '') + ' · חיפוש', []);
+    st('✓ ' + labels.length + ' מדבקות נשלחו למדפסת המדבקות' + (n > 1 ? ' (ב-' + n + ' חלקים)' : ''), 'ok');
+  } catch (e) { console.error(e); st('✗ ההדפסה לא נשלחה: ' + (e.message || '') + ' — בדוק בלוח ההדפסות', 'bad'); }
+  finally { hubLblBusy = false; }
+}
 async function jobPrint(opts, job) {
   const rec = JOBS[job || JV.job], lk = linkedOf(rec.job), ours = {};
   Object.entries(lk).forEach(([sh, x]) => { const l = lgLabelsForClient([{ order: x.o, idxs: [x.idx] }])[0]; if (l) ours[sh] = l; });
@@ -1050,18 +1083,8 @@ async function jobPrint(opts, job) {
   if (!labels.length) { st('אין מה להדפיס', 'bad'); return; }
   st('שולח ' + labels.length + ' מדבקות…');
   try {
-    if (typeof lgOptyLoadGeos === 'function') await lgOptyLoadGeos(labels);
-    if (typeof lgLabelsSign === 'function') await lgLabelsSign(labels);   // ברקוד לכל זכוכית מחוברת (17/11)
-    try { await document.fonts.load('700 64px Heebo', 'אבג 0123'); } catch (_) {}
-    const chunks = lgOptyChunks(labels, 70);
-    for (const part of chunks) {
-      const plain = part.map(l => { const o = {}; ['title', 'dims', 'sketchName', 'glass', 'orderNum', 'shape', 'job', 'withShape', 'marker', 'mat', 'pieces', 'qr'].forEach(k => { if (l[k] != null && l[k] !== '') o[k] = l[k]; }); return o; });
-      const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'labels', printer: 'labels', client: 'אופטי-ווי ' + rec.job,
-        orderIds: [...new Set(Object.values(lk).map(x => String(x.o.id)))], labels: plain, bitmaps: part.map(l => lgLabelRender(l).bitmap) });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
-    }
-    st('✓ ' + labels.length + ' מדבקות נשלחו למדפסת המדבקות' + (chunks.length > 1 ? ' (ב-' + chunks.length + ' חלקים)' : ''), 'ok');
+    const n = await optyLabelsSend(labels, 'אופטי-ווי ' + rec.job, [...new Set(Object.values(lk).map(x => String(x.o.id)))]);   // ברקוד לכל זכוכית מחוברת (17/11)
+    st('✓ ' + labels.length + ' מדבקות נשלחו למדפסת המדבקות' + (n > 1 ? ' (ב-' + n + ' חלקים)' : ''), 'ok');
   } catch (e) { console.error(e); st('✗ ההדפסה לא נשלחה: ' + (e.message || ''), 'bad'); }
 }
 async function jobSetDay(day) {
@@ -2027,8 +2050,13 @@ function hubRender() {
       <small>${p.shape ? 'צורה ' + esc(p.shape) + ' · ' : ''}${esc(p.job)} · לוח ${p.sheetNo}/${p.total} · ${esc(dmy(p.day))} · ${esc(matLbl(JOBS[p.job]))}${p.note ? ' · ' + esc(p.note) : ''}</small></span>
       ${hubPill(p.st)}</button>`).join('')}`).join('')}</section>` : '';
   const looseBtn = res.loose.length ? `<p class="hlzmore"><button class="sm" type="button" data-hstate="loose">יש עוד ${res.counts.loose} זכוכיות באופטי-ווי שלא מחוברות להזמנה — הצג</button></p>` : '';
+  //  🏷 מדבקות (בן, 1/12) — לכל הזכוכיות של הלקוח בחיפוש (גם מה שלא מוצג), ולכולן יחד
+  HUB.lbl = lgHubGroupLoose(res.allLoose || res.loose);
+  const lblN = l => l.reduce((n, p) => n + (Number(p.qty) || 1), 0);
+  const lblOf = c => { const i = HUB.lbl.findIndex(x => x.client === c); return i < 0 ? '' : `<button class="sm hlbl" type="button" data-hlbl="${i}">🏷 מדבקות (${lblN(HUB.lbl[i].list)})</button>`; };
+  const lblAll = (qOn || hubFilterOn()) && HUB.lbl.length > 1 ? `<p class="hlbl-all"><button class="sm gold" type="button" data-hlbl="all">🏷 מדבקות לכל ה-${lblN(res.allLoose || res.loose)} שלא במערכת</button></p>` : '';
   //  בן, 24/11: בחיפוש — זכוכיות שלא במערכת מופיעות מיד אחרי ההזמנות, באותו כרטיס, עם "לא במערכת"
-  const looseCards = groups.map(g => `<article class="hord out"><header><b>${esc(g.client)}</b><span class="htag out">לא במערכת</span>
+  const looseCards = lblAll + groups.map(g => `<article class="hord out"><header><b>${esc(g.client)}</b><span class="htag out">לא במערכת</span>${lblOf(g.client)}
       <small>${esc(dmy(g.list[0].day))} · ${esc(matLbl(JOBS[g.list[0].job]))}</small></header>
       ${g.list.map(p => { const key = 'L|' + p.job + '|' + p.sheetNo + '|' + p.order, open = HUB.open.has(key);
         const cl = lgHubDayLine(p.day, p.st && (p.st.tone === 'cut' || p.st.tone === 'ready'), today);
@@ -2055,6 +2083,11 @@ $('pane-find').addEventListener('click', async e => {
   if (ch) { HUB.state = ch.dataset.hstate; const tt = HUB.state === 'loose' ? 'loose' : 'find'; document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tt))); tabMoreMark(tt); hubRender(); return; }
   if (e.target.closest('[data-fclear]')) { hubClearAll(); return; }
   const old = e.target.closest('[data-holder]'); if (old) { hubOlder(old); return; }
+  const lb = e.target.closest('[data-hlbl]');
+  if (lb) { const all = lb.dataset.hlbl === 'all', g = all ? null : (HUB.lbl || [])[Number(lb.dataset.hlbl)];
+    if (all) hubLooseLabels((HUB.lbl || []).flatMap(x => x.list), (HUB.lbl || []).length + ' לקוחות');
+    else if (g) hubLooseLabels(g.list, g.client);
+    return; }
   const h = e.target.closest('[data-ohit]');
   if (h) { const [job, n, order] = h.dataset.ohit.split('|'); showTab('jobs'); jobOpen(job, Number(n), Number(order)); return; }
   const oj = e.target.closest('[data-ojob]');

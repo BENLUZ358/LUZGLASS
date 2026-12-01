@@ -235,6 +235,21 @@ function lgOptyJobLabels(rec, linked, opts, matLabel) {
   return out;
 }
 
+//  מדבקות לזכוכית מהחיפוש שלא במערכת (בן, 1/12: "להדפיס מדבקות לפי לקוח / שם סקיצה, גם אם הוא לא בממשק").
+//  list = [{ job, pos }] מתוצאות החיפוש. כל יחידה בלוחות = מדבקה (כמות 2 = 2 מדבקות), בסדר הלוחות.
+function lgOptyLooseLabels(jobs, list, matLabelOf) {
+  const want = {}, out = [];
+  (list || []).forEach(p => { if (p && p.job) (want[p.job] = want[p.job] || new Set()).add(String(p.pos)); });
+  Object.keys(want).forEach(job => {
+    const rec = (jobs || {})[job]; if (!rec || !rec.sheets) return;
+    const ml = typeof matLabelOf === 'function' ? matLabelOf(rec) : '';
+    lgOptySheetSeq(rec.sheets).forEach(({ sheetNo, sheet }) => (sheet.pieces || []).forEach(p => {
+      if (!want[job].has(String(p.pos))) return;
+      lgOptyJobLabels(rec, {}, { sheet: sheetNo, order: p.order }, ml).forEach(l => out.push(l));
+    }));
+  });
+  return out;
+}
 //  חלוקה לעבודות הדפסה (עד 70 בתור) — חלק אף פעם לא נגמר במדבקת לוח (היא עוברת לחלק הבא)
 function lgOptyChunks(labels, max) {
   const out = []; let cur = [];
@@ -412,5 +427,5 @@ function lgOptyHours(units, model) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
+  module.exports = { lgOptyLooseLabels, lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
 }

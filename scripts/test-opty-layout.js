@@ -85,6 +85,12 @@ check('cut state: undone / none → null', [L.lgOptyCutState({ at: '2026-11-17',
   check('shapeless piece linked by position: our label, no drawing', [byPos[0].title, byPos[0].orderNum, byPos[0].qr, byPos[0].withShape, byPos[0].job], ['יצחק אביבי', 'L1309', 'HTTPS://X/AV/1309-1', false, 'M00337']);
   check('stamps: linked by position (no shape) → stamped; other position → none',
     L.lgOptyCutStamps([{ id: 'av', items: [{ optyJob: 'M00337', optyPos: 2 }, { optyJob: 'M00337', optyPos: 9 }] }], { M00337: two }), [{ orderId: 'av', key: '0', value: { at: '2026-11-17', job: 'M00337' } }]);
+  //  🏷 מהחיפוש — זכוכית שלא במערכת (בן, 1/12)
+  const lz = L.lgOptyLooseLabels({ M00337: two }, [{ job: 'M00337', pos: 3 }, { job: 'M00337', pos: 2 }], r => 'מט ' + r.mat);
+  check('loose labels: every physical unit (pos 3 on 2 sheets = 2), in sheet order, no markers', lz.map(l => l.sketchName), ['PHR#1', 'רון', 'רון']);
+  check('loose labels: OptyWay client, size, glass, shape', [lz[1].title, lz[1].dims, lz[1].glass, lz[1].shape, lz[1].withShape], ['נאור', '800 × 2150', 'מט 10S', '501', true]);
+  check('loose labels: linked piece still uses OptyWay data (no our-order lookup)', lz.find(l => l.sketchName === 'PHR#1').title, 'אגן ברזל');
+  check('loose labels: unknown job / empty → none', [L.lgOptyLooseLabels({}, [{ job: 'MX', pos: 1 }]).length, L.lgOptyLooseLabels({ M00337: two }, []).length], [0, 0]);
   const big = Array.from({ length: 75 }, (_, i) => (i === 69 ? { marker: 'לוח 2/2' } : { title: 'x' + i }));
   check('chunks of 70 never end on a marker', L.lgOptyChunks(big, 70).map(c => c.length), [69, 6]);
   check('chunk: marker as the last of 70 moves to the next', L.lgOptyChunks(Array.from({ length: 71 }, (_, i) => (i === 69 ? { marker: 'm' } : {})), 70).map(c => c.length), [69, 2]);
