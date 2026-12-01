@@ -112,6 +112,11 @@ const B = n => Array.from({ length: n }, () => BM);
     (await call({ action: 'create', kind: 'sheets', printer: 'a4', client: 'x', pages: ['AAAA'] })).status,
     (await call({ action: 'create', kind: 'sheets', printer: 'labels', client: 'x', pages: [JPG] })).status,
     (await call({ action: 'create', kind: 'labels', printer: 'a4', client: 'x', labels: L(1), bitmaps: B(1) })).status], [400, 400, 400, 400]);
+  const gd = await call({ action: 'create', kind: 'sheets', printer: 'a4', client: 'תעודת צבע 7', orderIds: [], pages: [JPG, JPG], duplex: true });
+  check('G1b a duplex sheets job keeps the flag', db._data.waMeta.printJobs[gd.body.id].duplex, true);
+  check('G1c without the flag — no duplex field', db._data.waMeta.printJobs[g1.body.id].duplex, undefined);
+  const gl = await call({ action: 'create', kind: 'labels', printer: 'labels', client: 'x', orderIds: [], labels: L(1), bitmaps: B(1), duplex: true });
+  check('G1d labels never get duplex', db._data.waMeta.printJobs[gl.body.id].duplex, undefined);
   check('G3 more than 12 pages refused', (await call({ action: 'create', kind: 'sheets', printer: 'a4', client: 'x', pages: Array(13).fill(JPG) })).status, 400);
   const gk = await tool({ action: 'agent-claim' });
   check('G4 the office PC gets it with printer a4 and the pages', gk.body.job && [gk.body.job.id, gk.body.job.printer, gk.body.job.bitmaps.length], [g1.body.id, 'a4', 2]);

@@ -278,6 +278,21 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   </body></html>`;
 }
 
+//  מקור + העתק לתעודה (בן, 1/12: "2 עותקים, אחד מקור ואחד העתק, על 2 צדדים").
+//  כל עותק מרופד לזוגי בעמוד ריק, כדי שההעתק יתחיל בדף נפרד בהדפסה דו-צדדית.
+function lgOptyNoteCopies(orig, copy, blank) {
+  const pad = a => (a.length % 2 ? a.concat([blank]) : a.slice());
+  return [pad(orig || []), pad(copy || [])].filter(a => a.length);
+}
+//  חלון הדפסה מהדפדפן: אותה תעודה פעמיים — השנייה עם "העתק", מדף חדש
+function lgOptyNoteHtmlWithCopy(html) {
+  const s = String(html), a = s.indexOf('<body>') + 6, b = s.lastIndexOf('</body>');
+  if (a < 6 || b < a) return s;
+  const body = s.slice(a, b);
+  const copy = body.replace('<b>מקור</b>', '<b>העתק</b>');
+  return s.slice(0, a) + body + '<div style="break-before:page;page-break-before:always"></div>' + copy + s.slice(b);
+}
+
 //  הדפסה ישר ל-Brother (בן, 26/11: "מהאייפון / אייפד — שיישאל ויישלח למדפסת הרגילה")
 //  מודל עמודים לציור על קנבס (A4): כותרת בכל עמוד, שורות עם פס כל שנייה, "דף i מ-N".
 //  per = כמה יחידות גובה בעמוד (שורה = 1). כותרת לקוח לא נשארת לבד בתחתית עמוד.
@@ -317,7 +332,7 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
+  module.exports = { lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

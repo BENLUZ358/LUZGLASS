@@ -54,7 +54,7 @@ const _b64 = s => typeof s === 'string' && s.length === BITMAP_B64 && /^[A-Za-z0
 function _view(id, j) {
   return { id, kind: j.kind, printer: j.printer, client: j.client || '', orderIds: j.orderIds || [],
     count: j.count || 0, state: j.state, createdAt: j.createdAt || 0, createdBy: j.createdBy || '',
-    attempts: j.attempts || 0, printedAt: j.printedAt || 0, error: j.error || '', reprintOf: j.reprintOf || '' };
+    attempts: j.attempts || 0, printedAt: j.printedAt || 0, error: j.error || '', reprintOf: j.reprintOf || '', duplex: !!j.duplex };
 }
 
 //  סוף עבודה: יוצאת מהתור והתמונות נמחקות (הדפסה חוזרת מציירת מחדש מהטקסט)
@@ -80,6 +80,8 @@ async function create(db, b, who, now) {
     labels: labels.map(_label), count: bitmaps.length, state: 'queued',
     createdAt: now, createdBy: _str(user.name || who, 60), attempts: 0,
     ...(b.reprintOf ? { reprintOf: _str(b.reprintOf, 40) } : {}),
+    //  הדפסה דו-צדדית (בן, 1/12: תעודות — מקור + העתק, על 2 צדדים)
+    ...(sheets && b.duplex === true ? { duplex: true } : {}),
   };
   await db.ref().update({ [JOBS + '/' + id]: job, [BLOBS + '/' + id]: bitmaps, [QUEUE + '/' + id]: { createdAt: now } });
   //  שמירה 90 יום — בזמן יצירה (אין cron פנוי)
@@ -140,7 +142,7 @@ async function claim(db, now) {
       await _finish(db, id);
       continue;
     }
-    return { status: 200, body: { ok: true, job: { id, printer: j.printer, bitmaps: list } } };
+    return { status: 200, body: { ok: true, job: { id, printer: j.printer, bitmaps: list, ...(j.duplex ? { duplex: true } : {}) } } };
   }
   return { status: 200, body: { ok: true, job: null } };
 }

@@ -493,7 +493,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261201a"></script>
+<script src="opty-report.js?v=20261201b"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1483,7 +1483,7 @@ function repPageJpegs(m) {
     T(m.head.company, R, y, 34, true, 'right'); T(m.head.id, M, y + 6, 19, false, 'left');
     y += 30; x.fillRect(M, y, W, 3);
     y += 50; T(m.head.title, PW / 2, y, 36, true); y += 36; T(m.head.sub, PW / 2, y, 22, false);
-    if (m.head.orig) T('מקור', M, y - 36, 21, true, 'left');
+    if (m.head.orig) T(m.head.copy ? 'העתק' : 'מקור', M, y - 36, 21, true, 'left');
     T(m.head.date, M, y, 21, false, 'left');
     if (m.head.to) { y += 40; T(m.head.to, R, y, 22, false, 'right'); }
     y += 38;
@@ -1506,25 +1506,41 @@ function repPageJpegs(m) {
     return c.toDataURL('image/jpeg', 0.4).split(',')[1];
   });
 }
+function repBlankJpeg() {
+  const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.5).split(',')[1];
+}
 async function repBrother(kind, no) {
   st('מכין למדפסת…');
   try {
     const j = repJob(kind, no); if (!j) throw new Error('הדוח לא נמצא');
     const m = lgOptyReportPrintModel(kind, j.rows, j.date, j.no, j.date);
     if (m.empty) { st('אין מה להדפיס כאן', 'bad'); return; }
-    const pages = repPageJpegs(m), name = m.head.sub + ' ' + j.no;
+    //  תעודה (בן, 1/12): מקור + העתק, על 2 צדדים. כל עותק מתחיל בדף חדש (עמוד ריק בסוף עותק אי-זוגי),
+    //  וכל עבודה נשלחת במספר זוגי של עמודים — כך גב הדף תמיד שייך לאותו עותק.
+    const isNote = !!m.head.orig, name = m.head.sub + ' ' + j.no;
+    const sets = isNote ? lgOptyNoteCopies(repPageJpegs(m), repPageJpegs(Object.assign({}, m, { head: Object.assign({}, m.head, { copy: true }) })), repBlankJpeg())
+      : [repPageJpegs(m)];
     let sent = 0, part = [], size = 0;
     const send = async () => {
       if (!part.length) return;
-      const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'sheets', printer: 'a4', client: name, orderIds: [], pages: part });
+      const res = await _lgAuthPost('/api/print', Object.assign({ action: 'create', kind: 'sheets', printer: 'a4', client: name + (isNote ? ' · מקור+העתק' : ''), orderIds: [], pages: part }, isNote ? { duplex: true } : {}));
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
       sent += part.length; part = []; size = 0;
     };
-    for (const p of pages) { if (part.length >= 12 || size + p.length > 3400000) await send(); part.push(p); size += p.length; }
+    for (const pages of sets) {
+      for (let i = 0; i < pages.length; i += isNote ? 2 : 1) {
+        const pair = isNote ? pages.slice(i, i + 2) : [pages[i]], add = pair.reduce((n, p) => n + p.length, 0);
+        if (part.length + pair.length > 12 || size + add > 3400000) await send();
+        part.push(...pair); size += add;
+      }
+      if (isNote) await send();   // עותק = עבודה משלו (או כמה), לא מתערבב עם השני
+    }
     await send();
     await repMarkNote(kind, no, j.date);
-    st('✓ ' + name + ' נשלח למדפסת Brother (' + sent + ' עמודים)', 'ok');
+    st('✓ ' + name + ' נשלח למדפסת Brother' + (isNote ? ' — מקור + העתק, דו-צדדי' : '') + ' (' + sent + ' עמודים)', 'ok');
   } catch (e) { console.error(e); st('✗ לא נשלח למדפסת: ' + (e.message || '') + ' — אפשר "פתח במסך"', 'bad'); }
 }
 //  החלון נפתח מיד (בתוך הלחיצה — אחרת הדפדפן חוסם)
@@ -1538,7 +1554,9 @@ async function repPrint(kind, no) {
   const bar = `<style>@media print{.lg-back{display:none!important}} .lg-back{position:sticky;top:0;z-index:9;display:flex;gap:8px;padding:8px;background:#1a1714;margin:0 0 8px}
     .lg-back button{flex:1;min-height:48px;font:700 17px Arial,sans-serif;border:0;border-radius:10px;background:#fff;color:#1a1714} .lg-back .p{background:#c9a227}</style>
     <div class="lg-back"><button type="button" onclick="try{window.close()}catch(e){};setTimeout(function(){location.href=${JSON.stringify(back).replace(/"/g, '&quot;')}},250)">→ חזור לדוחות</button><button type="button" class="p" onclick="window.print()">🖨 הדפס</button></div>`;
-  win.document.open(); win.document.write(lgOptyReportHtml(kind, j.rows, j.date, j.no, j.date).replace('<body>', '<body>' + bar)); win.document.close();
+  let html = lgOptyReportHtml(kind, j.rows, j.date, j.no, j.date);
+  if (!LG_REPORT_OF[kind]) html = lgOptyNoteHtmlWithCopy(html);   // תעודה: מקור + העתק (בן, 1/12)
+  win.document.open(); win.document.write(html.replace('<body>', '<body>' + bar)); win.document.close();
   win.focus(); setTimeout(() => { try { win.print(); } catch (_) {} }, 300);
   await repMarkNote(kind, no, j.date);
 }

@@ -122,4 +122,11 @@ check('PC5 paint label clients = only paint glass', R.lgOptyRepLabelClients(rows
 check('PC6 paint label: client, size, colour + thickness', R.lgOptyRepLabels(rows, ['P', 'ידני'], 'paint'), [
   { title: 'P', dims: '398 × 898', sketchName: 'פ', glass: 'צבע 7016 · 8 מ"מ' }, { title: 'ידני', dims: '650 × 650', sketchName: '', glass: 'צבע 040NWC · 8 מ"מ' }]);
 check('PC7 regular labels unchanged (no glass line)', R.lgOptyRepLabels(rows, ['P']).map(l => l.glass), [undefined]);
+//  מקור + העתק, דו-צדדי (בן, 1/12)
+check('DC1 1-page note: original+blank, copy+blank (copy on its own sheet)', R.lgOptyNoteCopies(['o1'], ['c1'], '_'), [['o1', '_'], ['c1', '_']]);
+check('DC2 2-page note: no padding', R.lgOptyNoteCopies(['o1', 'o2'], ['c1', 'c2'], '_'), [['o1', 'o2'], ['c1', 'c2']]);
+check('DC3 3-page note: padded to 4 each', R.lgOptyNoteCopies(['o1', 'o2', 'o3'], ['c1', 'c2', 'c3'], '_').map(a => a.length), [4, 4]);
+const nh = R.lgOptyNoteHtmlWithCopy(R.lgOptyReportHtml('paint', rows, '2026-11-24', 7));
+check('DC4 browser note: original then copy on a new page', [(nh.match(/<b>מקור<\/b>/g) || []).length, (nh.match(/<b>העתק<\/b>/g) || []).length, nh.indexOf('<b>מקור</b>') < nh.indexOf('break-before:page'), nh.indexOf('break-before:page') < nh.indexOf('<b>העתק</b>')], [1, 1, true, true]);
+check('DC5 body appears twice, html wrapper once', [(nh.match(/<body>/g) || []).length, (nh.match(/<table>/g) || []).length], [1, 2]);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
