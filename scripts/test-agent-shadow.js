@@ -60,6 +60,7 @@ const shadowCount = db => Object.keys((db._data.waMeta || {}).agentShadow || {})
           ['record', 'מה עם כהן?', PRIV, '0501234567', '', false, NOW]);
     check('parse: outgoingMessageReceived → human', sh.lgAgentShadowParse(payload('P2', textMd('x'), PRIV, PRIV, 'outgoingMessageReceived')).action, 'human');
     check('parse: outgoingAPIMessageReceived → ignore', sh.lgAgentShadowParse(payload('P3', textMd('x'), PRIV, PRIV, 'outgoingAPIMessageReceived')).action, 'ignore');
+    check('parse: business template text is logged (בן, 1/12 — אגן)', sh.lgAgentShadowParse(payload('P9', { typeMessage: 'templateMessage', templateMessage: { contentText: 'הזמנה 11650' } })).entry.text, 'הזמנה 11650');
     const img = sh.lgAgentShadowParse(payload('P4', { typeMessage: 'imageMessage', fileMessageData: { downloadUrl: 'https://x/y.jpg', mimeType: 'image/jpeg', caption: 'מידות' } }));
     check('parse: image → hasImage, caption as text, no downloadUrl', [img.entry.hasImage, img.entry.text, 'downloadUrl' in img.entry], [true, 'מידות', false]);
   }

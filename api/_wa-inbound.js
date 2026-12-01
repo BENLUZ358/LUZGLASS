@@ -91,6 +91,8 @@ function lgWaInboundParse(body) {
   if (!kind && !groupId) {
     const t = md.typeMessage === 'textMessage' ? (md.textMessageData || {}).textMessage
       : (md.typeMessage === 'extendedTextMessage' || md.typeMessage === 'quotedMessage') ? (md.extendedTextMessageData || {}).text
+      //  הודעה עסקית (בן, 1/12): אגן שולחים את הזמנת הבוקר כ-templateMessage — הטקסט ב-contentText
+      : md.typeMessage === 'templateMessage' ? (md.templateMessage || md.templateMessageData || {}).contentText
       : '';
     if (t && lgWaTextIsOrder(t)) { kind = 'text'; text = String(t).slice(0, 4000); }
     // טקסט חופשי (בן, 26/10) — נרשם רק אם הלקוח הוגדר; זה נבדק ב-webhook, כי כאן אין גישה למסד

@@ -38,6 +38,10 @@ const seed = () => fakeDb({
     check('…the text is kept on the record', p.entry.text.startsWith("הזמנת מראות מרכזת"), true);
     const e = inb.lgWaInboundParse(payload('T2', extMd(MSG)));
     check('the "extended" text shape (forwarded / long) is read too', e.entry && e.entry.kind, 'text');
+    //  אגן (בן, 1/12): ההזמנה של הבוקר מגיעה כהודעה עסקית (templateMessage) — הטקסט ב-contentText
+    const tp = inb.lgWaInboundParse(payload('T3', { typeMessage: 'templateMessage', templateMessage: { contentText: MSG, footer: 'אגן', buttons: [] } }));
+    check('a business "template" message with an order is recorded as text', [tp.action, tp.entry && tp.entry.kind, tp.entry && tp.entry.text.startsWith('הזמנת מראות')], ['record', 'text', true]);
+    check('a template without an order is still ignored', inb.lgWaInboundParse(payload('T4', { typeMessage: 'templateMessage', templateMessage: { contentText: 'בוקר טוב' } })).action, 'ignore');
     check('a normal chat message is ignored, like today', inb.lgWaInboundParse(payload('T3', textMd('מתי מוכן?'))).reason, 'not a sketch');
     check('a text order inside a group is ignored (private chat only)', inb.lgWaInboundParse(payload('T4', textMd(MSG), '120363000000@g.us')).reason, 'not a sketch');
     const img = inb.lgWaInboundParse(payload('T5', { typeMessage: 'imageMessage', fileMessageData: { downloadUrl: 'https://x/y.jpg', mimeType: 'image/jpeg' } }));

@@ -70,6 +70,7 @@ function lgAgentShadowParse(body) {
   if (tm === 'textMessage') text = (md.textMessageData || {}).textMessage;
   else if (tm === 'extendedTextMessage') text = ext.text;
   else if (tm === 'quotedMessage') { text = ext.text; quotedId = String(ext.stanzaId || ''); }
+  else if (tm === 'templateMessage') text = (md.templateMessage || md.templateMessageData || {}).contentText;   // אגן (בן, 1/12)
   else if (tm === 'imageMessage' || (tm === 'documentMessage' && String(f.mimeType || '').toLowerCase().startsWith('image/'))) {
     hasImage = true; text = f.caption;          // הכיתוב — בלי downloadUrl
   }
