@@ -493,7 +493,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261129d"></script>
+<script src="opty-report.js?v=20261201a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1198,6 +1198,7 @@ function repCard(b, big) {
       <button class="sm" type="button" data-rnotes="${esc(b.no)}">תעודות משלוח לדוח הזה ←</button></div></details>`;
   //  מדבקות לזכוכית שחזרה מהחיסום, לפי בחירת לקוח (בן, 29/11)
   const lbl = (s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '')
+    + (s.by.paint ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}" data-rkind="paint">🎨 מדבקות צבע</button>` : '')
     + `<button class="sm radd-btn" type="button" data-radd="${esc(b.no)}">+ הוסף זכוכית לדוח ${esc(b.no)}</button>`;
   return big
     ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${esc(b.no)}</span><span class="rok">יצא ✓</span></div>
@@ -1377,7 +1378,7 @@ $('pane-rep').addEventListener('click', async e => {
   const t = e.target;
   const v = t.closest('[data-rview]'); if (v) { REPV = v.dataset.rview; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); return; }
   if (t.closest('[data-rissue]')) { repIssue(); return; }
-  const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl); return; }
+  const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl, lb.dataset.rkind); return; }
   const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
   if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
@@ -1425,12 +1426,13 @@ function repAsk(kind, no) {
 }
 //  🏷 מדבקות לפי לקוח (בן, 29/11): "שלכל תעודה תהיה אופציה להדפיס לה מדבקות" — לזכוכית שחזרה מהחיסום.
 //  בוחרים לקוחות מהדוח → מדבקה לכל יחידה (שם לקוח, מידה, שם סקיצה) → מדפסת המדבקות. מהדוח עצמו, לא מההזמנות.
-function repLabelsAsk(no) {
+//  kind 'paint' (בן, 1/12): מדבקות צבע — צבע ועובי, מידה, שם לקוח
+function repLabelsAsk(no, kind) {
   const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
-  const cl = lgOptyRepLabelClients(repRowsOf(b));
-  if (!cl.length) { st('אין בדוח הזה זכוכית לחיסום', 'bad'); return; }
+  const paint = kind === 'paint', cl = lgOptyRepLabelClients(repRowsOf(b), kind);
+  if (!cl.length) { st(paint ? 'אין בדוח הזה זכוכית לצבע' : 'אין בדוח הזה זכוכית לחיסום', 'bad'); return; }
   const ov = document.createElement('div'); ov.className = 'rask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-  ov.innerHTML = `<div class="rask-box"><p class="rask-q">🏷 מדבקות · דוח ${esc(no)}</p><p class="note">סמן לקוחות. מדבקה לכל זכוכית: שם לקוח, מידה, שם סקיצה.</p>
+  ov.innerHTML = `<div class="rask-box"><p class="rask-q">${paint ? '🎨 מדבקות צבע' : '🏷 מדבקות'} · דוח ${esc(no)}</p><p class="note">סמן לקוחות. מדבקה לכל זכוכית: שם לקוח, מידה, ${paint ? 'סוג הצבע' : 'שם סקיצה'}.</p>
     <div class="rlbl-row"><button type="button" class="sm quiet" data-a="all">סמן הכל</button><button type="button" class="sm quiet" data-a="none">נקה</button></div>
     <div class="rlbl-list">${cl.map((c, i) => `<label><input type="checkbox" data-c="${i}"><span>${esc(c.client)}</span><span class="u">${c.units} זכוכיות</span></label>`).join('')}</div>
     <button type="button" class="sm gold" data-a="go" disabled>בחר לקוח</button>
@@ -1438,26 +1440,26 @@ function repLabelsAsk(no) {
   document.body.appendChild(ov);
   const boxes = [...ov.querySelectorAll('[data-c]')], go = ov.querySelector('[data-a="go"]');
   const chosen = () => boxes.filter(x => x.checked).map(x => cl[Number(x.dataset.c)].client);
-  const upd = () => { const n = lgOptyRepLabels(repRowsOf(b), chosen()).length; go.disabled = !n; go.textContent = n ? '🖨 הדפס ' + n + ' מדבקות' : 'בחר לקוח'; };
+  const upd = () => { const n = lgOptyRepLabels(repRowsOf(b), chosen(), kind).length; go.disabled = !n; go.textContent = n ? '🖨 הדפס ' + n + ' מדבקות' : 'בחר לקוח'; };
   ov.addEventListener('change', upd);
   ov.addEventListener('click', e => {
     const a = e.target.closest('[data-a]');
     if (!a) { if (e.target === ov) ov.remove(); return; }
     if (a.dataset.a === 'all' || a.dataset.a === 'none') { boxes.forEach(x => { x.checked = a.dataset.a === 'all'; }); upd(); return; }
-    if (a.dataset.a === 'go') { const c = chosen(); ov.remove(); repLabelsPrint(no, c); return; }
+    if (a.dataset.a === 'go') { const c = chosen(); ov.remove(); repLabelsPrint(no, c, kind); return; }
     ov.remove();
   });
   if (boxes[0]) boxes[0].focus();
 }
 let repLabelsBusy = false;
-async function repLabelsPrint(no, clients) {
+async function repLabelsPrint(no, clients, kind) {
   if (repLabelsBusy) return;
-  const b = repBatch(no), labels = b ? lgOptyRepLabels(repRowsOf(b), clients) : [];
+  const b = repBatch(no), labels = b ? lgOptyRepLabels(repRowsOf(b), clients, kind) : [];
   if (!labels.length) { st('אין מה להדפיס', 'bad'); return; }
   repLabelsBusy = true; st('שולח ' + labels.length + ' מדבקות…');
   try {
     try { await document.fonts.load('700 64px Heebo', 'אבג 0123'); } catch (_) {}
-    const chunks = lgOptyChunks(labels, 70), name = 'דוח ' + no + ' · ' + (clients.length === 1 ? clients[0] : clients.length + ' לקוחות');
+    const chunks = lgOptyChunks(labels, 70), name = (kind === 'paint' ? 'צבע · ' : '') + 'דוח ' + no + ' · ' + (clients.length === 1 ? clients[0] : clients.length + ' לקוחות');
     for (const part of chunks) {
       const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'labels', printer: 'labels', client: name, orderIds: [], labels: part, bitmaps: part.map(l => lgLabelRender(l).bitmap) });
       const d = await res.json().catch(() => ({}));

@@ -46,7 +46,7 @@ check('C1e like note 5900: OptyWay X 402 / Y 1452 → רוחב 1450, גובה 40
   1: { w: 402, h: 1452, qty: 1, note: 'חיסום' }, 2: { w: 622.1, h: 345.8, qty: 1, note: 'חיסום' }, 3: { w: 534, h: 535, grind: 2, qty: 1, note: 'חיסום' } } } }, 'd', {}, {}).map(r => [r.w, r.h]), [[1450, 400], [344, 620], [535, 534]]);
 check('C1f date on the page = next work day (Thu 26/11 → Sun 29/11)', [R.lgOptyReportOutDay('2026-11-23'), R.lgOptyReportOutDay('2026-11-26')], ['2026-11-24', '2026-11-29']);
 check('C1b area like the old note: 1850×712×2 = 2.63', R.lgOptyNoteRows([{ w: 1850, h: 712, qty: 2, mat: '08S', chisum: true }], 'chisum')[0].m2, 2.63);
-check('C1c paint item names carry the colour', R.lgOptyNoteRows(rows, 'paint').map(r => r.item), ['צבע 040NWC 8 מ"מ', 'צבע 7016 8 מ"מ']);
+check('C1c paint item names carry the colour (by client: P, then ידני)', R.lgOptyNoteRows(rows, 'paint').map(r => r.item), ['צבע 7016 8 מ"מ', 'צבע 040NWC 8 מ"מ']);
 check('C1d triplex item names', R.lgOptyNoteRows(rows, 'triplex').map(r => r.item), ['טריפלקס 8 מ"מ', 'טריפלקס 10 מ"מ']);
 const html = R.lgOptyReportHtml('chisum', rows, '2026-11-24', 5901);
 check('C2 note has no client names', /BathPlace|דרורית|ידני/.test(html), false);
@@ -111,4 +111,15 @@ check('M5 printed report shows small י only on the manual row', (mh.match(/clas
 const mp = R.lgOptyReportPrintModel('report', [{ src: 'broken', client: 'c', glass: 'g', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1, '2026-11-29');
 check('M6 Brother print line carries ש', mp.pages[0].filter(l => l.t === 'r').map(l => l.mk), ['שבר']);
 check('M7 notes (delivery) never carry the mark', R.lgOptyReportHtml('chisum', [{ src: 'manual', client: 'c', glass: '8 mm clear', w: 1, h: 2, qty: 1, chisum: true }], 'd', 1).includes('class="mk"'), false);
+//  צבע (בן, 1/12): שמות לקוחות בתעודת צבע + מדבקות צבע (צבע, מידה, לקוח)
+check('PC1 paint note rows carry the client, sorted by client', R.lgOptyNoteRows(rows, 'paint').map(r => [r.client, r.item]), [['P', 'צבע 7016 8 מ"מ'], ['ידני', 'צבע 040NWC 8 מ"מ']]);
+const ph = R.lgOptyReportHtml('paint', rows, '2026-11-24', 7);
+check('PC2 printed paint note has a client heading per client', [(ph.match(/<tr class="c">/g) || []).length, ph.includes('>P<'), ph.includes('>ידני<')], [2, true, true]);
+check('PC3 chisum note stays without client headings', (R.lgOptyReportHtml('chisum', rows, '2026-11-24', 7).match(/<tr class="c">/g) || []).length, 0);
+const ppm = R.lgOptyReportPrintModel('paint', rows, '2026-11-24', 7);
+check('PC4 Brother paint note: client line before its rows', ppm.pages[0].map(l => l.t === 'c' ? 'c:' + l.text : l.t), ['c:P', 'r', 'c:ידני', 'r', 't']);
+check('PC5 paint label clients = only paint glass', R.lgOptyRepLabelClients(rows, 'paint'), [{ client: 'P', units: 1 }, { client: 'ידני', units: 1 }]);
+check('PC6 paint label: client, size, colour + thickness', R.lgOptyRepLabels(rows, ['P', 'ידני'], 'paint'), [
+  { title: 'P', dims: '398 × 898', sketchName: 'פ', glass: 'צבע 7016 · 8 מ"מ' }, { title: 'ידני', dims: '650 × 650', sketchName: '', glass: 'צבע 040NWC · 8 מ"מ' }]);
+check('PC7 regular labels unchanged (no glass line)', R.lgOptyRepLabels(rows, ['P']).map(l => l.glass), [undefined]);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

@@ -118,18 +118,21 @@ function lgOptyReportFor(rows, kind) {
 
 //  מדבקות לזכוכית שחזרה מהחיסום (בן, 29/11): לפי הדוח, בלי קשר להזמנות במערכת — גם ללקוח שקיים רק באופטי-ווי.
 //  לקוחות בדוח: [{ client, units }] לפי סדר הלקוחות של הדוח
-function lgOptyRepLabelClients(rows) {
+//  kind: 'report' (חיסום, ברירת מחדל) | 'paint' — מדבקות צבע (בן, 1/12)
+function lgOptyRepLabelClients(rows, kind) {
   const by = {};
-  lgOptyReportFor(rows, 'report').forEach(r => { const c = r.client || 'בלי שם לקוח'; by[c] = (by[c] || 0) + (Number(r.qty) || 1); });
+  lgOptyReportFor(rows, kind === 'paint' ? 'paint' : 'report').forEach(r => { const c = r.client || 'בלי שם לקוח'; by[c] = (by[c] || 0) + (Number(r.qty) || 1); });
   return Object.keys(by).sort(lgOptyClientCmp).map(c => ({ client: c, units: by[c] }));
 }
 //  מדבקה לכל יחידה (כמות 3 = 3 מדבקות): שם לקוח, מידה, שם הסקיצה. המידה — הקטנה × הגדולה, כמו במדבקות שהודפסו ב-29/11
-function lgOptyRepLabels(rows, clients) {
-  const want = new Set(clients || []), out = [];
-  lgOptyReportFor(rows, 'report').forEach(r => {
+//  צבע (בן, 1/12): אותה מדבקה + שורה גדולה של הצבע והעובי ("צבע 7016 · 8 מ"מ")
+function lgOptyRepLabels(rows, clients, kind) {
+  const want = new Set(clients || []), out = [], paint = kind === 'paint';
+  lgOptyReportFor(rows, paint ? 'paint' : 'report').forEach(r => {
     const c = r.client || 'בלי שם לקוח'; if (!want.has(c)) return;
     const a = Math.round(Number(r.w) || 0), b = Math.round(Number(r.h) || 0);
     const l = { title: c, dims: Math.min(a, b) + ' × ' + Math.max(a, b), sketchName: String(r.name || '') };
+    if (paint) { const t = lgOptyReportThick(r.mat, r.glass); l.glass = 'צבע' + (r.paint && r.paint !== 'צבע' ? ' ' + r.paint : '') + (t ? ' · ' + t + ' מ"מ' : ''); }
     for (let i = 0, n = Math.max(1, Number(r.qty) || 1); i < n; i++) out.push(Object.assign({}, l));
   });
   return out;
@@ -214,9 +217,9 @@ function lgOptyNoteRows(rows, kind) {
   return lgOptyReportFor(rows, kind).map((r, i) => {
     const t = lgOptyReportThick(r.mat, r.glass);
     const what = kind === 'paint' ? 'צבע' + (r.paint && r.paint !== 'צבע' ? ' ' + r.paint : '') : kind === 'triplex' ? r.triplex || K.item : K.item;
-    return { i, t, code: kind === "paint" && r.paint !== "צבע" ? r.paint : "", item: what + ' ' + (t ? t + ' מ"מ' : (r.glass || '')), w: r.w, h: r.h, qty: r.qty,
+    return { i, t, client: r.client || 'בלי שם לקוח', code: kind === "paint" && r.paint !== "צבע" ? r.paint : "", item: what + ' ' + (t ? t + ' מ"מ' : (r.glass || '')), w: r.w, h: r.h, qty: r.qty,
       m2: Math.round((r.w * r.h * r.qty) / 10000) / 100 };
-  }).sort((a, b) => (parseFloat(a.t) || 99) - (parseFloat(b.t) || 99) || a.item.localeCompare(b.item) || a.w - b.w || a.i - b.i);
+  }).sort((a, b) => (kind === 'paint' ? lgOptyClientCmp(a.client, b.client) : 0) || (parseFloat(a.t) || 99) - (parseFloat(b.t) || 99) || a.item.localeCompare(b.item) || a.w - b.w || a.i - b.i);
 }
 
 const _repEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -242,7 +245,9 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   if (isNote) {
     const ns = lgOptyNoteRows(rows, kind), qty = ns.reduce((n, r) => n + r.qty, 0), m2 = ns.reduce((n, r) => n + r.m2, 0);
     cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th><th>שטח</th>';
-    body = ns.length ? `<tbody>${ns.map((r, i) => `<tr${i % 2 ? ' class="z"' : ''}><td class="g">${r.code ? e(r.item).replace(e(r.code), "<bdi dir=\"ltr\">" + e(r.code) + "</bdi>") : e(r.item)}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td><td>${r.m2.toFixed(2)}</td></tr>`).join('')}</tbody>
+    //  תעודת צבע (בן, 1/12): שם הלקוח מעל הזכוכית שלו — כדי לדעת למי כל צבע
+    const ch = (r, i) => kind === 'paint' && (!i || ns[i - 1].client !== r.client) ? `<tr class="c"><th colspan="5">${e(r.client)}</th></tr>` : '';
+    body = ns.length ? `<tbody>${ns.map((r, i) => ch(r, i) + `<tr${i % 2 ? ' class="z"' : ''}><td class="g">${r.code ? e(r.item).replace(e(r.code), "<bdi dir=\"ltr\">" + e(r.code) + "</bdi>") : e(r.item)}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td><td>${r.m2.toFixed(2)}</td></tr>`).join('')}</tbody>
       <tbody><tr class="t all"><td colspan="3">סה"כ</td><td>${qty}</td><td>${m2.toFixed(2)}</td></tr></tbody>` : '';
   } else {
     cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th>';
@@ -286,7 +291,7 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
   const lines = [];
   if (isNote) {
     const ns = lgOptyNoteRows(rows, kind);
-    ns.forEach((r, i) => lines.push({ t: 'r', z: i % 2 === 1, cells: [r.item, String(r.h), String(r.w), String(r.qty), r.m2.toFixed(2)] }));
+    ns.forEach((r, i) => { if (kind === 'paint' && (!i || ns[i - 1].client !== r.client)) lines.push({ t: 'c', text: r.client }); lines.push({ t: 'r', z: i % 2 === 1, cells: [r.item, String(r.h), String(r.w), String(r.qty), r.m2.toFixed(2)] }); });
     if (ns.length) lines.push({ t: 't', cells: ['סה"כ', '', '', String(ns.reduce((n, r) => n + r.qty, 0)), ns.reduce((n, r) => n + r.m2, 0).toFixed(2)] });
   } else {
     let zi = 0;
