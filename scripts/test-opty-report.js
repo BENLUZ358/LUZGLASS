@@ -129,4 +129,26 @@ check('DC3 3-page note: padded to 4 each', R.lgOptyNoteCopies(['o1', 'o2', 'o3']
 const nh = R.lgOptyNoteHtmlWithCopy(R.lgOptyReportHtml('paint', rows, '2026-11-24', 7));
 check('DC4 browser note: original then copy on a new page', [(nh.match(/<b>מקור<\/b>/g) || []).length, (nh.match(/<b>העתק<\/b>/g) || []).length, nh.indexOf('<b>מקור</b>') < nh.indexOf('break-before:page'), nh.indexOf('break-before:page') < nh.indexOf('<b>העתק</b>')], [1, 1, true, true]);
 check('DC5 body appears twice, html wrapper once', [(nh.match(/<body>/g) || []).length, (nh.match(/<table>/g) || []).length], [1, 2]);
+//  כבר רשומה (בן, 1/12 — דוח 5906)
+const NOW = Date.parse('2026-12-01T10:00:00');
+const BB = { 5906: { no: 5906, at: NOW - 3 * 864e5, date: '2026-11-28', rows: [
+    { key: 'M1_1', src: 'opty', client: 'ויקטורי גלאס', name: '250888', w: 600, h: 540, glass: '6 mm' },
+    { key: 'M1_2', src: 'opty', client: 'אלעד טנצר', name: 'קרית נטפים', w: 1378, h: 1535, glass: '8 mm' },
+    { key: 'M1_3', src: 'opty', client: 'BathPlace', name: 'דוד', w: 1900, h: 470, glass: '8 mm' },
+    { key: 'm_a', src: 'manual', client: 'המקום שי', name: '', w: 750, h: 2475, glass: '8 mm' }] },
+  5800: { no: 5800, at: NOW - 30 * 864e5, rows: [{ key: 'X', src: 'opty', client: 'סלע', name: '', w: 630, h: 1970 }] } };
+check('DU1 manual "ויקטורי" 540×600 → found in 5906', R.lgOptyRepDupes({ w: 540, h: 600, client: 'ויקטורי', name: '' }, [], BB, NOW).map(d => d.no), ['5906']);
+check('DU2 size within 5 mm, either way round', R.lgOptyRepDupes({ w: 1533, h: 1380, client: 'אלעד', name: '' }, [], BB, NOW).length, 1);
+check('DU3 same size, other client → no warning', R.lgOptyRepDupes({ w: 540, h: 600, client: 'רפאל', name: '' }, [], BB, NOW).length, 0);
+check('DU4 same client, other order name → no warning', R.lgOptyRepDupes({ w: 1900, h: 470, client: 'BathPlace', name: 'משה' }, [], BB, NOW).length, 0);
+check('DU5 "המקום לאמבט / שי" = "המקום שי"', R.lgOptyRepDupes({ w: 2472, h: 750, client: 'המקום לאמבט', name: 'שי' }, [], BB, NOW).length, 1);
+check('DU6 older than 14 days ignored', R.lgOptyRepDupes({ w: 630, h: 1970, client: 'סלע', name: '' }, [], BB, NOW).length, 0);
+check('DU7 "רפאלי" = "זכוכיות רפאל"', R.lgOptyDupSameClient({ client: 'רפאלי' }, { client: 'זכוכיות רפאל', name: 'דור' }), true);
+check('DU8 generic words do not match ("גלאס")', R.lgOptyDupSameClient({ client: 'S GLASS' }, { client: 'ויקטורי גלאס' }), false);
+const PEND = [{ key: 'b1', src: 'broken', client: 'המקום לאמבט', name: 'שי', w: 750, h: 2475 }, { key: 'm2', src: 'manual', client: 'המקום שי', name: '', w: 750, h: 2475 },
+  { key: 'o1', src: 'opty', client: 'א.ש.מקלחונים', name: '0771', w: 782, h: 1887 }, { key: 'o2', src: 'opty', client: 'א.ש.מקלחונים', name: '0771', w: 782, h: 1887 },
+  { key: 'o3', src: 'opty', client: 'אלעד טנצר', name: 'קרית נטפים', w: 1378, h: 1535 }];
+const PD = R.lgOptyRepPendingDupes(PEND, BB, NOW);
+check('DU9 before issuing: broken+manual Shai, Elad already in 5906; two real 0771 glasses not flagged', PD.map(d => d.row.key + ':' + d.reps.join(',') + ':' + d.inPend), ['b1:5906:1', 'm2:5906:1', 'o3:5906:0']);
+check('DU10 line text', R.lgOptyDupLine({ no: '5907', client: 'ויקטורי', name: '', w: 600, h: 540, src: 'manual' }), 'דוח 5907 · ויקטורי · 600×540 (ידני)');
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

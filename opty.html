@@ -294,6 +294,7 @@ body.sheet-open{overflow:hidden;}
 .radd form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin-top:var(--space-2);}
 .radd label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);}
 .radd label.wide{grid-column:1/-1;}
+.rrow .xt.dup{border-color:#c0392b;color:#8e2a1f;background:#fdf2f1;font-weight:700;}
 .rrow .xt{font-size:11px;border:1px solid var(--border);border-radius:999px;padding:0 6px;margin-inline-start:4px;white-space:nowrap;}
 .radd input,.radd select{min-height:44px;border:1px solid var(--border);border-radius:var(--radius);padding:0 8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;}
 .radd button{grid-column:1/-1;min-height:48px;}
@@ -493,7 +494,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261118a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261201b"></script>
+<script src="opty-report.js?v=20261201c"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1178,10 +1179,13 @@ function repRender() {
     : `<div class="rlbl">✓ הכל יצא</div><div class="rbig">אין זכוכיות חדשות</div><p class="note">אחרי קליטה מה-USB (לשונית "קליטה") הזכוכיות יופיעו כאן.</p>`;
   $('rPendSum').textContent = rows.length ? `ראה מה ממתין (${rows.length})` : '+ הוסף שורה ידנית';
   const tag = r => (r.triplex ? `<span class="xt">${esc(r.triplex)}</span>` : '') + (r.paint ? `<span class="xt">צבע${r.paint !== 'צבע' ? ' ' + esc(r.paint) : ''}</span>` : '') + (r.cnc ? '<span class="xt">CNC</span>' : '') + (r.chisum ? '<span class="xt">חיסום</span>' : '');
+  //  כבר רשומה (בן, 1/12): תג אדום על השורה בממתין
+  const dupOf = new Map(); lgOptyRepPendingDupes(rows, REPB, Date.now()).forEach(d => dupOf.set(d.row, d));
+  const dtag = r => { const d = dupOf.get(r); return d ? `<span class="xt dup">${d.reps.length ? 'כבר בדוח ' + esc(d.reps.join(', ')) : 'פעמיים כאן'}</span>` : ''; };
   const groups = {};
   rows.forEach(r => { const c = r.client || 'בלי שם לקוח'; (groups[c] = groups[c] || []).push(r); });
   $('rOut').innerHTML = Object.entries(groups).sort((x, y) => lgOptyClientCmp(x[0], y[0])).map(([c, rs]) => `<section class="rgrp"><h3>${esc(c)}</h3>${rs.map(r => `<div class="rrow${r.hidden ? ' off' : ''}">
-    <span class="rt">${r.src === 'manual' ? '<span class="man">ידני</span> ' : r.src === 'broken' ? '<span class="man">שבר</span> ' : ''}${esc(r.name || '')}${r.name ? ' · ' : ''}<bdi dir="ltr">${esc(r.glass)}</bdi> ·<span class="rd">${esc(r.w)} × ${esc(r.h)}</span>${r.qty > 1 ? ' · ' + r.qty + ' יח׳' : ''}${tag(r)}</span>
+    <span class="rt">${r.src === 'manual' ? '<span class="man">ידני</span> ' : r.src === 'broken' ? '<span class="man">שבר</span> ' : ''}${esc(r.name || '')}${r.name ? ' · ' : ''}<bdi dir="ltr">${esc(r.glass)}</bdi> ·<span class="rd">${esc(r.w)} × ${esc(r.h)}</span>${r.qty > 1 ? ' · ' + r.qty + ' יח׳' : ''}${tag(r)}${dtag(r)}</span>
     ${r.id ? `<button class="sm quiet" type="button" data-rdel="${esc(r.id)}" aria-label="מחק שורה">🗑</button>`
       : `<button class="sm quiet" type="button" data-rhide="${esc(r.key)}">${r.hidden ? 'החזר' : 'הורד'}</button>`}</div>`).join('')}</section>`).join('');
   //  הדוח האחרון + הקודמים
@@ -1246,6 +1250,15 @@ async function repAddRows(no, rows) {
   if (!t.committed || !v || !add.every(r => (v.keys || {})[r.key])) throw new Error('הדוח ' + no + ' לא נמצא');
   REPB[String(no)] = v;
 }
+//  כבר רשומה? (בן, 1/12 — דוח 5906). true = להמשיך
+function repDupOk(cands) {
+  const lines = [];
+  cands.forEach(c => lgOptyRepDupes(c, repPending(), REPB, Date.now()).forEach(d => lines.push(Math.round(c.w) + '×' + Math.round(c.h) + ' ← ' + lgOptyDupLine(d))));
+  if (!lines.length) return true;
+  const u = [...new Set(lines)];
+  return confirm('⚠ הזכוכית הזאת כבר רשומה:\n\n' + u.slice(0, 8).join('\n') + (u.length > 8 ? '\n…' : '')
+    + '\n\nאם זו אותה זכוכית — היא תיכנס פעמיים והמפעל יכתוב "לא התקבל".\nלהוסיף בכל זאת?');
+}
 const repDlg = html => { const ov = document.createElement('div'); ov.className = 'rask'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.innerHTML = html; document.body.appendChild(ov); return ov; };
 //  "+ הוסף זכוכית לדוח N" — מתחת למספר הדוח
 function repAddAsk(no) {
@@ -1273,6 +1286,7 @@ function repAddAsk(no) {
     const w = Math.round(Number(f.w.value)), h = Math.round(Number(f.h.value)), qty = Math.max(1, Math.round(Number(f.q.value) || 1));
     const m = { w, h, qty, glass: f.g.value, client: f.c.value.trim(), name: f.n.value.trim(), kind: f.k.value, color: f.k.value === 'paint' ? f.col.value.trim() : '' };
     if (!(w > 0 && h > 0) || !m.glass || !m.client) { st('צריך מידה, סוג זכוכית ושם לקוח', 'bad'); return; }
+    if (!repDupOk([m])) return;
     const id = repPendRef().child('manual').push().key, row = lgOptyReportRows({}, '', {}, { manual: { [id]: m } })[0];
     try { await repAddRows(no, [row]); st('✓ ' + w + '×' + h + ' נוסף לדוח ' + no, 'ok'); repRender();
       f.w.value = ''; f.h.value = ''; f.q.value = '1'; f.n.value = ''; f.w.focus(); }
@@ -1317,6 +1331,7 @@ function repBrokenAsk() {
     if (!sel.length) { st('לא סומן שום שבר', 'bad'); return; }
     if (sel.some(({ i }) => !gl(i))) { st('בחר סוג זכוכית לכל שבר שסימנת', 'bad'); return; }
     const to = ov.querySelector('[data-to]').value, glass = sel.map(({ i }) => gl(i));
+    if (!repDupOk(sel.map(({ x }) => ({ w: x.w, h: x.h, client: x.client, name: x.name || x.orderNum })))) return;
     ov.remove(); st('מוסיף…');
     try {
       if (to === 'pend') {
@@ -1343,7 +1358,12 @@ async function repIssue() {
   if (repIssuing) return;
   const rows = repPending(), s = lgOptyRepSummary(rows);
   if (!s.units) { st('אין זכוכיות שממתינות לדוח', 'bad'); return; }
-  if (!confirm('להוציא דוח ' + (REPSEQ + 1) + ' עם ' + s.units + ' זכוכיות?')) return;
+  const dups = lgOptyRepPendingDupes(rows, REPB, Date.now());
+  const dupTxt = dups.length ? '⚠ ' + dups.length + ' זכוכיות כבר רשומות (בדוח קודם או פעמיים כאן):\n'
+    + dups.slice(0, 8).map(d => '• ' + (d.row.client || 'בלי שם') + (d.row.name ? ' / ' + d.row.name : '') + ' ' + Math.round(d.row.w) + '×' + Math.round(d.row.h)
+      + (d.reps.length ? ' — כבר בדוח ' + d.reps.join(', ') : ' — פעמיים בממתין')).join('\n') + (dups.length > 8 ? '\n…' : '')
+    + '\nאפשר להוריד אותן מהממתין (מסומנות באדום).\n\n' : '';
+  if (!confirm(dupTxt + 'להוציא דוח ' + (REPSEQ + 1) + ' עם ' + s.units + ' זכוכיות?')) return;
   repIssuing = true; st('מוציא דוח…');
   try {
     const t = await _lgDb.ref('meta/optyReportSeq').transaction(c => (Number(c) || LG_REPORT_FIRST_NO - 1) + 1);
@@ -1368,6 +1388,7 @@ $('rForm').addEventListener('submit', async e => {
   const glass = $('rG').value.trim(), client = $('rC').value.trim(), name = $('rN').value.trim();
   if (!(w > 0 && h > 0) || !glass || !client) { st('צריך מידה, סוג זכוכית ושם לקוח', 'bad'); return; }
   const kind = $('rK').value, color = kind === 'paint' ? $('rColor').value.trim() : '';
+  if (!repDupOk([{ w, h, client, name }])) return;
   const id = repPendRef().child('manual').push().key;
   await repPendWrite('manual/' + id, { w, h, qty, glass, client, name, kind, color, at: Date.now(), by: _whoAmI() }, '✓ נוסף לממתין');
   $('rW').value = ''; $('rH').value = ''; $('rQ').value = '1'; $('rN').value = ''; $('rW').focus();

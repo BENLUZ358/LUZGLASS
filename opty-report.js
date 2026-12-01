@@ -151,6 +151,62 @@ function lgOptyPendingRows(jobs, mats, pend, batches, legacy) {
   return rows;
 }
 //  סיכום לכרטיס: יחידות, לקוחות, ולכל סוג תעודה — כמה יחידות (0 = אין תעודה כזאת)
+//  ─── זכוכית שכבר רשומה (בן, 1/12: דוח 5906 — ויקטורי ורפאל נכנסו אוטומטית וגם ביד ב-5907; השי 3 פעמים;
+//  אלעד טנצר בשני חיתוכים). אותה מידה (±5 מ"מ, בכל כיוון) + אותו לקוח (מילה משותפת בשם, בלי מילים כלליות).
+const LG_DUP_DAYS = 14, LG_DUP_MM = 5;
+const LG_DUP_SKIP = new Set(['גלאס', 'glass', 'זכוכית', 'זכוכיות', 'מקלחונים', 'מקלחוני', 'מקלחון', 'מראות', 'בעמ', 'ובניו', 'בע', 'מ']);
+function _lgDupWords(s) {
+  return String(s || '').toLowerCase().replace(/["'״׳.\-_/\\,()]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !LG_DUP_SKIP.has(w));
+}
+function lgOptyDupSameSize(a, b) {
+  const aw = Math.round(Number(a.w) || 0), ah = Math.round(Number(a.h) || 0), bw = Math.round(Number(b.w) || 0), bh = Math.round(Number(b.h) || 0);
+  if (!aw || !ah || !bw || !bh) return false;
+  const n = (x, y) => Math.abs(x - y) <= LG_DUP_MM;
+  return (n(aw, bw) && n(ah, bh)) || (n(aw, bh) && n(ah, bw));
+}
+//  "רפאל" = "רפאלי", "ויקטורי" = "ויקטורי גלאס", "המקום שי" = "המקום לאמבט / שי".
+//  לשתיהן יש שם הזמנה ושונה ("דוד" / "משה") → שתי הזמנות שונות של אותו לקוח, לא אותה זכוכית.
+const _lgDupW = (x, y) => x === y || (Math.min(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x)));
+function lgOptyDupSameClient(a, b) {
+  const A = _lgDupWords(a.client), B = _lgDupWords(b.client);
+  const At = _lgDupWords(a.client + ' ' + (a.name || '')), Bt = _lgDupWords(b.client + ' ' + (b.name || ''));
+  if (!(A.some(w => Bt.some(v => _lgDupW(w, v))) || B.some(w => At.some(v => _lgDupW(w, v))))) return false;
+  const na = String(a.name || '').trim().toLowerCase(), nb = String(b.name || '').trim().toLowerCase();
+  if (na && nb && !(na.includes(nb) || nb.includes(na))) return false;
+  return true;
+}
+//  row = זכוכית שעומדים להוסיף. pending = הממתין, batches = meta/optyRepBatches. now = לחלון של 14 יום.
+//  מחזיר [{ no ('' = ממתין), when, client, name, w, h, glass, src }] — בלי השורה עצמה (לפי key).
+function lgOptyRepDupes(row, pending, batches, now) {
+  const out = [], from = (Number(now) || Date.now()) - LG_DUP_DAYS * 86400000;
+  const hit = (r, no, when) => { if (!r || (row.key && r.key === row.key) || r.hidden) return;
+    if (lgOptyDupSameSize(row, r) && lgOptyDupSameClient(row, r))
+      out.push({ no: no ? String(no) : '', when: when || '', client: r.client || '', name: r.name || '', w: r.w, h: r.h, glass: r.glass || '', src: r.src || '' }); };
+  (pending || []).forEach(r => hit(r, '', ''));
+  Object.values(batches || {}).forEach(b => {
+    if (!b || !b.no || (Number(b.at) || 0) < from) return;
+    (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).forEach(r => hit(r, b.no, b.date || ''));
+  });
+  return out.sort((x, y) => (Number(y.no) || 1e9) - (Number(x.no) || 1e9));
+}
+//  לפני "הוצא דוח": שורות בממתין שכבר רשומות בדוח אחר, או כפולות בתוך הממתין כשאחת מהן ידנית / שבר
+//  (שתי זכוכיות אוטומטיות באותה מידה לאותו לקוח הן לרוב שתי זכוכיות אמיתיות באותה הזמנה).
+function lgOptyRepPendingDupes(pending, batches, now) {
+  const rows = (pending || []).filter(r => r && !r.hidden), out = [];
+  rows.forEach((r, i) => {
+    const inPend = rows.filter((o, j) => j !== i && (r.src !== 'opty' || o.src !== 'opty') && lgOptyDupSameSize(r, o) && lgOptyDupSameClient(r, o));
+    const inRep = lgOptyRepDupes(r, [], batches, now);
+    if (inPend.length && rows.indexOf(inPend[0]) < i && !inRep.length) return;   // זוג בממתין — פעם אחת
+    if (inPend.length || inRep.length) out.push({ row: r, inPend: inPend.length, reps: [...new Set(inRep.map(d => d.no))] });
+  });
+  return out;
+}
+//  שורת אזהרה קצרה לבן: "דוח 5907 · ויקטורי · 600×540 (ידני)"
+function lgOptyDupLine(d) {
+  return (d.no ? 'דוח ' + d.no : 'בממתין') + ' · ' + (d.client || 'בלי שם') + (d.name ? ' / ' + d.name : '') + ' · ' + Math.round(d.w) + '×' + Math.round(d.h)
+    + (d.src === 'manual' ? ' (ידני)' : d.src === 'broken' ? ' (שבר)' : '');
+}
+
 function lgOptyRepSummary(rows) {
   const live = (rows || []).filter(r => !r.hidden), u = rs => rs.reduce((n, r) => n + (Number(r.qty) || 1), 0);
   const by = {}; Object.keys(LG_REPORT_KINDS).forEach(k => { by[k] = u(lgOptyReportFor(live, k)); });
@@ -332,7 +388,7 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
+  module.exports = { lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }
