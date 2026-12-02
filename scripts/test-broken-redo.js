@@ -69,6 +69,7 @@ const send = csFn('sendAllToFactory');
   check('station list hides checked breaks', JSON.stringify(c.csRedoList().map(x => x.idx)), '[1]'); }
 check('send takes redo only from the station list', /const redo = csRedoList\(\)\.filter\(x ?=> ?x\.checked\)/.test(send), true);
 check('label: in an OptyWay report', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2, optyRepNo: '5907' }), 'בדוח 5907');
+check('label: pending is not a report number', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2, optyRepNo: 'pending' }), 'נבדק — ממתין לדוח');
 check('label: skip is not a report', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2, optyRepNo: 'skip' }), 'נבדק — להכניס לדוח');
 check('send does not stop when only redo pieces wait', /if\(!doneOrds\.length && !redo\.length\)/.test(send), true);
 check('send stamps redoReportNum', /redoReportNum/.test(send), true);

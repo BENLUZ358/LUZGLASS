@@ -528,6 +528,7 @@ function lgScanCollectLine(o) {
 function lgBrokenRedoLabel(v) {
   if (!v || !v.redoAt) return '';
   if (v.redoReportId) return 'בדוח ' + (v.redoReportNum || '');
+  if (v.optyRepNo === 'pending') return 'נבדק — ממתין לדוח';
   if (v.optyRepNo && v.optyRepNo !== 'skip') return 'בדוח ' + v.optyRepNo;
   return v.redoCheckedAt ? 'נבדק — להכניס לדוח' : 'בתחנת הבדיקה';
 }
