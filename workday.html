@@ -151,6 +151,16 @@
              background:var(--surface);border:1px solid;border-radius:10px;}
   .stv-grand-n{font-size:26px;font-weight:900;line-height:1;}
   .stv-grand-l{font-size:13px;color:var(--muted);font-weight:600;}
+  .pc-sw-row{display:flex;align-items:center;gap:6px;margin:8px 12px;flex-wrap:wrap;}
+  .pc-sw-l{font-size:12px;font-weight:700;color:var(--muted);}
+  .pc-sw{padding:6px 12px;border:1px solid rgba(0,0,0,0.15);border-radius:16px;background:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--text);}
+  .pc-sw.on{background:var(--text);color:#fff;border-color:var(--text);}
+  .pc-opty{margin:10px 12px 14px;border:2px dashed #94a3b8;border-radius:10px;background:#f8fafc;overflow:hidden;}
+  .pc-opty-t{padding:10px 14px;font-size:14px;font-weight:900;color:#475569;background:rgba(148,163,184,0.15);}
+  .pc-opty-e{padding:12px 14px;font-size:13px;color:var(--muted);}
+  .pc-row{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid rgba(148,163,184,0.3);}
+  .pc-tag{display:inline-block;margin-inline-start:6px;padding:2px 8px;border-radius:10px;background:#fee2e2;color:#b91c1c;font-size:11px;font-weight:800;}
+  .pc-act{padding:7px 12px;border:none;border-radius:6px;background:#475569;color:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:800;cursor:pointer;}
   .dlv-ord{padding:10px 14px;border-top:1px solid rgba(0,0,0,0.06);}
   .dlv-ord-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .dlv-name{font-size:17px;font-weight:900;color:var(--text);}
@@ -430,7 +440,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261126f"></script>
+  <script src="firebase-db.js?v=20261202p"></script>
   <script src="workday-remind.js?v=20261114"></script>
   <script src="order-attachments.js?v=20261112"></script>
   <script src="opty-shape.js?v=20261116d"></script>
@@ -440,6 +450,7 @@
   <script src="broken-print.js?v=20261119b"></script>
   <script src="items-edit.js?v=20261126c"></script>
   <script src="avivi-wrap.js?v=20261118b"></script>
+  <script src="paint-cnc-opty.js?v=20261202a"></script>
   <!-- wdReadyGroupKey — קיבוץ "מוכן" לפי לקוח, והזמנה ידנית גם לפי הנייד -->
   <script src="sq-new-order.js?v=20261113"></script>
 <!-- אייקוני SVG. עוקב אחרי הוספות DOM. -->
@@ -654,6 +665,8 @@
       <div class="available-section">
         <div class="avail-title">טריפלקס במפעל</div>
         <div class="avail-grid" id="triplexOrders"></div>
+        <div id="cncViewSw"></div>
+        <div id="cncOpty"></div>
       </div>
     </div>
 
@@ -4012,6 +4025,80 @@ function renderTriplexTab(){
     </div>`;
   }).join('') + cncHtml;
   if(typeof _renderPcOpty === 'function') _renderPcOpty('cnc');
+}
+
+
+// ── צבע / CNC: "רק במערכת" או "הכל (+ אופטי־ווי)" (בן, 2/12) ─────────────
+//  ברירת מחדל — רק מה שבמערכת. "הכל" מוסיף מתחת קטע בגבול מקווקו: זכוכיות שבדוחות האופטי-ווי
+//  רשומות צבע / CNC ואין להן מקבילה במערכת (lgOptyPaintCncRows, paint-cnc-opty.js).
+const _pcView = { paint: 'sys', cnc: 'sys' };
+try { Object.assign(_pcView, JSON.parse(localStorage.getItem('lgPcView') || '{}')); } catch(_) {}
+let _pcData = null, _pcLoading = false;
+const _PC_EL = { paint: { sw: 'paintViewSw', box: 'paintOpty' }, cnc: { sw: 'cncViewSw', box: 'cncOpty' } };
+function pcSetView(kind, v){
+  _pcView[kind] = v;
+  try { localStorage.setItem('lgPcView', JSON.stringify(_pcView)); } catch(_) {}
+  if(v === 'all') _pcData = null;      // טוען מחדש בכל פתיחה
+  _renderPcOpty(kind);
+}
+async function _pcLoad(){
+  if(_pcLoading) return;
+  _pcLoading = true;
+  try {
+    const db = firebase.database();
+    const [bs, ts] = await Promise.all([
+      db.ref('meta/optyRepBatches').orderByKey().limitToLast(25).once('value'),
+      db.ref('meta/optyPaintCnc').once('value')]);
+    const batches = bs.val() || {}, track = ts.val() || {};
+    const jobsNeeded = new Set();
+    (_wdAllFbOrders || []).forEach(o => (Array.isArray(o.items) ? o.items : Object.values(o.items || {}))
+      .forEach(it => { if(it && it.optyJob && it.optyShape) jobsNeeded.add(it.optyJob); }));
+    const jobs = {};
+    await Promise.all([...jobsNeeded].map(async j => {
+      jobs[j] = { pieces: (await db.ref('meta/optyJobs/' + j + '/pieces').once('value')).val() || {} }; }));
+    _pcData = { batches, track, jobs };
+  } catch(e) { console.error('paint/cnc opty load:', e); _pcData = { batches: {}, track: {}, jobs: {}, err: true }; }
+  _pcLoading = false;
+  _renderPcOpty('paint'); _renderPcOpty('cnc');
+}
+function _renderPcOpty(kind){
+  const ids = _PC_EL[kind];
+  const sw = document.getElementById(ids.sw), box = document.getElementById(ids.box);
+  if(!sw || !box) return;
+  const v = _pcView[kind], lbl = kind === 'cnc' ? 'CNC' : 'צבע';
+  const btn = (val, text) => `<button onclick="pcSetView('${kind}','${val}')" class="pc-sw${v===val?' on':''}">${text}</button>`;
+  sw.innerHTML = `<div class="pc-sw-row"><span class="pc-sw-l">${lbl}:</span>${btn('sys','רק במערכת')}${btn('all','הכל (+ אופטי־ווי)')}</div>`;
+  if(v !== 'all'){ box.innerHTML = ''; return; }
+  if(!_pcData){ box.innerHTML = `<div class="pc-opty"><div class="pc-opty-t">רק באופטי־ווי</div><div class="pc-opty-e">טוען…</div></div>`; _pcLoad(); return; }
+  const rows = lgOptyPaintCncRows({ batches: _pcData.batches, orders: _wdAllFbOrders, jobs: _pcData.jobs, kind, track: _pcData.track });
+  const tagTxt = kind === 'cnc' ? 'במערכת, המק"ט לא CNC' : 'במערכת, המק"ט לא צבע';
+  const list = rows.map(x => {
+    const r = x.row, q = Number(r.qty) > 1 ? ' ×' + Number(r.qty) : '';
+    const age = x.sentAt ? _paintDaysLabel(x.sentAt) : '';
+    return `<div class="pc-row">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:15px;font-weight:800">${lgEsc(r.client||'—')}${r.name?' · '+lgEsc(r.name):''}
+          ${x.mismatch ? `<span class="pc-tag">${tagTxt}</span>` : ''}</div>
+        <div style="font-size:16px;font-weight:900">${lgEsc(lgDimsText(r.w, r.h))}${q}
+          <span style="font-size:12px;font-weight:600;color:var(--muted)">${lgEsc(r.glass||'')}${kind==='paint'&&r.paint?' · '+lgEsc(r.paint):''} · דוח ${lgEsc(x.no)}</span></div>
+        ${age ? `<div style="font-size:12px;font-weight:700;color:#475569">${lgEsc(age)}</div>` : ''}
+      </div>
+      ${x.sentAt ? `<button class="pc-act" onclick="pcMark('${lgJsStr(x.key)}','backAt')">✓ חזר</button>`
+                 : `<button class="pc-act" onclick="pcMark('${lgJsStr(x.key)}','sentAt')">נשלח</button>`}
+    </div>`;
+  }).join('');
+  box.innerHTML = `<div class="pc-opty">
+    <div class="pc-opty-t">רק באופטי־ווי — ${rows.length} זכוכיות ${lbl}</div>
+    ${list || `<div class="pc-opty-e">אין זכוכיות ${lbl} שרק באופטי־ווי (14 ימים אחרונים)</div>`}
+  </div>`;
+}
+async function pcMark(key, field){
+  const at = Date.now();
+  try { await firebase.database().ref('meta/optyPaintCnc/' + key + '/' + field).set(at); }
+  catch(e){ showToast('⚠️ לא נשמר — בדוק חיבור'); return; }
+  if(_pcData){ (_pcData.track[key] = _pcData.track[key] || {})[field] = at; }
+  showToast(field === 'backAt' ? '✓ חזר' : 'נשלח');
+  _renderPcOpty('paint'); _renderPcOpty('cnc');
 }
 
 // ── CNC בתוך טאב הטריפלקס (בן, 2/12) ─────────────────────────────────────
