@@ -1211,9 +1211,10 @@ function lgNormalizeOrder(o) {
     total:         Number(o.total)|| 0,
     date:          o.date         || '',
     phone:         o.phone        || '',
-    items:         Array.isArray(o.items) ? o.items
+    //  CNC תמיד נוסע דרך מפעל החיסום (בן, 2/12) — כל המסכים בודקים it.chisum, ולכן הוא מסומן כאן
+    items:         (Array.isArray(o.items) ? o.items
                    : (o.items && typeof o.items === 'object') ? Object.values(o.items)
-                   : [],
+                   : []).map(it => (it && !it.chisum && lgItemIsCnc(it)) ? Object.assign({}, it, { chisum: true }) : it),
     panels:        o.panels       || [],
     notes:         o.notes        || '',
     // תת-שלב ויזואלי בתוך תור הסקיצות, לא שלב. מסומן כשמי שעובר על
@@ -1334,6 +1335,12 @@ function lgNormalizeOrder(o) {
     // פאנלים שנסגרו ב"סיום בדיקה" — ירדו מהרשימה ולא חוזרים אליה
     chisumClosedIdxs:   o.chisumClosedIdxs   ?? null,
     triplexClosedIdxs:  o.triplexClosedIdxs  ?? null,
+    //  צבע ו-CNC (בן, 2/12) — בלעדיהם כאן הסימונים נמחקים בכל טעינה
+    paintSentAt:        o.paintSentAt        || null,
+    paintBackAt:        o.paintBackAt        || null,
+    cncSentAt:          o.cncSentAt          || null,
+    cncArrivedIdxs:     o.cncArrivedIdxs     ?? null,
+    cncClosedIdxs:      o.cncClosedIdxs      ?? null,
     // שבר בחיסום (בן, 10/11) — גולמי, lgBrokenOpen מפענח. בלעדיו הנרמול היה מעלים
     // את השבור מכל מסך, והכרטיס בחיסום והתג בתחנת החשבוניות לא היו מופיעים.
     brokenChisum:       o.brokenChisum       ?? null,
@@ -1807,7 +1814,7 @@ function lgShiftIdxFields(order, removedIdxs) {
   const rm = (removedIdxs || []).map(Number).sort((a, b) => a - b);
   if (!rm.length || !order) return out;
   const moveTo = k => rm.includes(k) ? -1 : k - rm.filter(r => r < k).length;
-  ['wdDoneIdxs', 'chisumArrivedIdxs', 'chisumClosedIdxs', 'triplexArrivedIdxs', 'triplexClosedIdxs', 'brokenChisum', 'avWrap'].forEach(f => {
+  ['wdDoneIdxs', 'chisumArrivedIdxs', 'chisumClosedIdxs', 'triplexArrivedIdxs', 'triplexClosedIdxs', 'cncArrivedIdxs', 'cncClosedIdxs', 'brokenChisum', 'avWrap'].forEach(f => {
     const v = order[f];
     if (!v || typeof v !== 'object') return;
     const next = {};

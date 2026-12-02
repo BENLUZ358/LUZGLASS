@@ -42,7 +42,8 @@ vm.runInContext([
   bodyOf(WD, '_chisumIdxsOf'), bodyOf(WD, '_markedIdxSet'), bodyOf(WD, '_closedIdxSet'), bodyOf(WD, '_pendingIdxsOf'),
   bodyOf(WD, '_factoryDoneState'), bodyOf(WD, '_finishPlanOf'), bodyOf(WD, '_brokenHoldsOf'), bodyOf(WD, 'wdInChisumTab'),
   bodyOf(WD, '_daysSince'), bodyOf(WD, '_paintDaysLabel'), bodyOf(WD, '_cncOpenOrders'), bodyOf(WD, '_cncSectionHTML'),
-  bodyOf(WD, 'cncMarkBack'), bodyOf(WD, '_cncAdvance'),
+  bodyOf(WD, 'cncMarkBack'), (WD.includes('async function _cncMarkBack(') ? bodyOf(WD, '_cncMarkBack') : ''), bodyOf(WD, '_cncAdvance'),
+  (WD.match(/const _wdBusy = new Set\(\);/) || [''])[0], 'var setTimeout = f => 0;',
 ].join('\n') + '\nthis.T = { LG_TRACK, _factoryDoneState, _finishPlanOf, wdInChisumTab, _cncSectionHTML, cncMarkBack };', ctx);
 const T = ctx.T;
 const day = 86400000;
@@ -90,6 +91,13 @@ const day = 86400000;
   await T.cncMarkBack('e', 0);
   check('chisum part not back yet → no advance', log.locked, []);
 
+  // לחיצה כפולה מהירה — מקדם ושולח "מוכן" פעם אחת בלבד
+  log.locked = []; log.wa = [];
+  const dbl = { id: 'd', stage: 'chisum', chisumReportId: 'r3', items: [{ sku: '8SCNC' }] };
+  ctx.allOrders.push(dbl);
+  await Promise.all([T.cncMarkBack('d', 0), T.cncMarkBack('d', 0)]);
+  check('double tap → one advance, one message', [log.locked.length, log.wa.length], [1, 1]);
+  check('finish dialog lists orders waiting for CNC', /plan\.action === 'cnc'\)\s*waitingCnc\.push\(o\)/.test(WD) && /ממתינות ל-CNC/.test(WD), true);
   check('check station stamps cncSentAt', /if\(split\.cnc && split\.cnc\.length\) patch\.cncSentAt = Date\.now\(\);/.test(CS), true);
 
   if (failed) { console.error(`\n${failed} failed`); process.exit(1); }

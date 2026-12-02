@@ -124,7 +124,7 @@ const lgOkevChangeStaffText = (o, who, text) => 'שינוי בהזמנה ' + (o.
 
 // ── הודעות לשאול (תיקונים סופיים 3, 4): שם השלב כפי שאומרים אותו ──
 const OKEV_STAGE_NAME = { '': 'תור סקיצות', pending: 'תור סקיצות', chash: 'שרטוט', drafter: 'שרטוט', opty: 'OptyWay',
-  workday: 'ייצור', chisum: 'חיסום', graphic: 'גרפיקה', delivery: 'משלוח', done: 'מוכן לאיסוף', collected: 'נאסף' };
+  workday: 'ייצור', chisum: 'חיסום', paint: 'צבע', graphic: 'גרפיקה', delivery: 'משלוח', done: 'מוכן לאיסוף', collected: 'נאסף' };
 const lgOkevStageName = st => OKEV_STAGE_NAME[String(st == null ? '' : st)] || String(st);
 const _numSk = o => (o.orderNum || o.refNum || '') + (o.sketchName ? ' (' + o.sketchName + ')' : '');
 // "כהן ביקש לבטל את הזמנה L1001 (מטבח) — כבר בשלב ייצור" (spec §2: "ומעדכן את שאול")

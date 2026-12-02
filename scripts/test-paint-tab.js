@@ -36,7 +36,7 @@ vm.runInContext([
   bodyOf(DB, 'lgGlassLabelOf'), pick(DB, /const LG_DELIVERY_ACCOUNTS = .*;/), bodyOf(DB, 'lgNextStage'),
   pick(WD, /const LG_STAGE_VIEW = \{[\s\S]*?\n\};/), bodyOf(WD, '_stageTabHTML'), bodyOf(WD, '_renderStageTab'),
   bodyOf(WD, '_daysSince'), bodyOf(WD, '_paintDaysLabel'), bodyOf(WD, '_paintActHTML'), bodyOf(WD, 'markPaintSent'),
-  bodyOf(WD, 'completePaint'), bodyOf(WD, '_advanceFromStage'),
+  bodyOf(WD, 'completePaint'), bodyOf(WD, '_advanceFromStage'), (WD.match(/const _wdBusy = new Set\(\);/) || [''])[0],
 ].join('\n') + '\nthis.T = { _renderStageTab, markPaintSent, completePaint };', ctx);
 
 (async () => {
@@ -70,6 +70,11 @@ vm.runInContext([
   ctx.allOrders.push({ id: 'e', stage: 'paint', orderClient: 'אגן', customerId: '3150', items: [{ sku: '6CC' }] });
   await ctx.T.completePaint('e');
   check('delivery client → delivery, ready only to fixed number', [log.locked.pop(), log.wa.pop()], [['e', 'delivery'], [['e'], { onlyReadyTo: true }]]);
+
+  log.locked = []; log.wa = [];
+  ctx.allOrders.push({ id: 'f', stage: 'paint', orderClient: 'ש', items: [{ sku: '6CC' }] });
+  await Promise.all([ctx.T.completePaint('f'), ctx.T.completePaint('f')]);
+  check('double tap on חזר מצבע → one message', [log.locked.length, log.wa.length], [1, 1]);
 
   if (failed) { console.error(`\n${failed} failed`); process.exit(1); }
   console.log('\nall passed');

@@ -28,7 +28,7 @@ const STUCK_FACTOR = 2;
 const STUCK_MIN_DAYS = 2;
 const AGENT_STATS = 'waMeta/agentStats/stageDays';
 const LG_STAGE_PHASE = { '': 'pre', pending: 'pre', chash: 'pre', drafter: 'pre',
-                         opty: 'prod', workday: 'prod', chisum: 'prod', graphic: 'prod' };
+                         opty: 'prod', workday: 'prod', chisum: 'prod', paint: 'prod', graphic: 'prod' };
 
 const _n = v => (Number(v) > 0 ? Number(v) : 0);
 const _readyAt = o => Math.min(...[_n(o.readyAt), _n(o.deliveryAt)].filter(Boolean), Infinity);

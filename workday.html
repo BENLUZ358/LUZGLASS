@@ -3446,13 +3446,16 @@ async function markPaintSent(orderId){
   showToast('🎨 נשלח לצבע');
   renderAll();
 }
+const _wdBusy = new Set();   // לחיצה כפולה על "חזר" לא שולחת "מוכן" פעמיים
 async function completePaint(orderId){
   const o = allOrders.find(x => String(x.id) === String(orderId));
-  if(!o) return;
+  if(!o || _wdBusy.has('p' + o.id) || o.paintBackAt) return;
+  _wdBusy.add('p' + o.id);
   o.paintBackAt = Date.now();
   await updateOrder(String(orderId), { paintBackAt: o.paintBackAt });
   const nextSt = await _advanceFromStage(o);
   showToast(`✓ חזר מצבע — הועבר ל${lgStageToStatus(nextSt||'done')}`);
+  setTimeout(() => _wdBusy.delete('p' + o.id), 3000);
 }
 function renderDeliveryTab(){ _renderBrokenReturnBox(); _renderStageTab('delivery'); }
 
@@ -3769,7 +3772,7 @@ function wdTabForOrder(o){
   if(st === 'delivery') return lgAvIsAvivi(o) ? 'avivi' : 'delivery';
   if(st === 'graphic') return 'graphic';
   if(st === 'paint') return 'paint';
-  if(st === 'chisum') return inWork ? 'work' : (o.triplexReportId && !o.triplexArrived ? 'triplex' : 'chisum');
+  if(st === 'chisum') return inWork ? 'work' : ((o.triplexReportId && !o.triplexArrived) || !wdInChisumTab(o) ? 'triplex' : 'chisum');
   if(st === 'workday') return inWork ? 'work' : 'build';
   return 'build';
 }
@@ -4135,7 +4138,11 @@ function _cncSectionHTML(){
 //  "✓ חזר" על זכוכית CNC. אם זו האחרונה וכל השאר כבר חזר — ההזמנה ממשיכה.
 async function cncMarkBack(orderId, idx){
   const o = allOrders.find(x => String(x.id) === String(orderId));
-  if(!o) return;
+  if(!o || _wdBusy.has('c' + o.id)) return;
+  _wdBusy.add('c' + o.id);
+  try { await _cncMarkBack(o, idx); } finally { setTimeout(() => _wdBusy.delete('c' + o.id), 3000); }
+}
+async function _cncMarkBack(o, idx){
   const next = _markedIdxSet(String(o.id), 'cnc'); next.add(Number(idx));
   const obj = {}; next.forEach(i => { obj[i] = true; });
   o.cncArrivedIdxs = obj;
@@ -4438,7 +4445,7 @@ function resetChisumList(track){
   const chisumOrds = _ordersUnderCheck(_resetTrack);
   if(!chisumOrds.length){ showToast('אין הזמנות בבדיקה'); return; }
 
-  const doneOrds = [], partialOrds = [], waitingTriplex = [], unchangedOrds = [], waitPolish = [], brokenOrds = [], heldOrds = [];
+  const doneOrds = [], partialOrds = [], waitingTriplex = [], waitingCnc = [], unchangedOrds = [], waitPolish = [], brokenOrds = [], heldOrds = [];
 
   chisumOrds.forEach(o => {
     const st = _factoryDoneState(o);
@@ -4457,6 +4464,7 @@ function resetChisumList(track){
       o._heldIdxs = [...new Set([...lgBrokenOpen(o).map(b => b.idx), ...plan.newBroken])];
       if(plan.action === 'polish')        waitPolish.push(o);
       else if(plan.action === 'hold')     heldOrds.push(o);
+      else if(plan.action === 'cnc')      waitingCnc.push(o);
       else if(plan.action === 'triplex')  waitingTriplex.push(o);
       else if(o._broken.length)           brokenOrds.push(o);
       else                                doneOrds.push(o);
@@ -4468,6 +4476,7 @@ function resetChisumList(track){
     else if(st.done)                       doneOrds.push(o);
     else if(o._broken)                     brokenOrds.push(o);
     else if(!st.chisumMissing && st.triplexMissing) waitingTriplex.push(o);
+    else if(!st.chisumMissing && st.cncMissing)     waitingCnc.push(o);
     else if(st.marked)                     partialOrds.push(o);
     else                                   unchangedOrds.push(o);
   });
@@ -4526,6 +4535,10 @@ function resetChisumList(track){
         ${partialOrds.length?`<div style="padding:10px 14px;background:rgba(184,146,42,0.08);border:1px solid rgba(184,146,42,0.2);border-radius:6px;">
           <div style="font-size:12px;font-weight:700;color:var(--gold-text);margin-bottom:6px;">⚠️ ${partialOrds.length} סקיצות חלקיות — נשארות בחיסום עד שכל הפאנלים יחזרו</div>
           ${partialOrds.map(o=>`<div style="font-size:12px;color:#555;padding:2px 0;">${lgEsc(o.orderClient)} · ${lgEsc(o.orderNum||'')} — <strong style="color:var(--gold-text)">חסרים ${o._st.chisumMissing} מתוך ${o._st.chisumTotal}</strong></div>`).join('')}
+        </div>`:''}
+        ${waitingCnc.length?`<div style="padding:10px 14px;background:rgba(124,58,237,0.07);border:1px solid rgba(124,58,237,0.3);border-radius:6px;">
+          <div style="font-size:12px;font-weight:700;color:#7c3aed;margin-bottom:6px;">⚙ ${waitingCnc.length} סקיצות — ממתינות ל-CNC (נשארות בחיסום, בלי שבר ובלי הודעה)</div>
+          ${waitingCnc.map(o=>`<div style="font-size:12px;color:#555;padding:2px 0;">${lgEsc(o.orderClient)} · ${lgEsc(o.orderNum||'')} — <strong style="color:#7c3aed">${o._st.cncMissing} זכוכיות CNC עוד במפעל</strong>${o._broken&&o._broken.length?` · <span style="color:#c0392b">${o._broken.length} שבר</span>`:''}</div>`).join('')}
         </div>`:''}
         ${waitingTriplex.length?`<div style="padding:10px 14px;background:rgba(14,116,144,0.08);border:1px solid rgba(14,116,144,0.25);border-radius:6px;">
           <div style="font-size:12px;font-weight:700;color:#0e7490;margin-bottom:6px;">◪ ${waitingTriplex.length} סקיצות — כל החיסום חזר, ממתינות לטריפלקס</div>
