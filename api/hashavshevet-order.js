@@ -201,6 +201,17 @@ function lineText(n, w, h, seq, total) {
 //
 // hsLines ממפה מפתח פריט (אינדקס במערך, או המפתח ב-Firebase) למספר השורה
 // שלו בחשבשבת, ו-null לפריט שדולג — כדי ששליחה חוזרת תנקה מספר ישן.
+//  בדיקת מחיר מדף המחירונים (בן, 2/12): "לוודא שזה באמת שולח עם המחיר ששינינו".
+//  אותה הזמנה אמיתית של הלקוח (אותו שם → אותו מחירון, אותו כרטיס), אבל שורה אחת של
+//  מ"ר אחד מהמק"ט הנבדק ובלי frozenPrices — כלומר: במה תצא ההזמנה **הבאה**. רק ב-dryRun.
+function lgPriceTestOrder(order, sku) {
+  const o = Object.assign({}, order || {});
+  o.items = [{ sku: String(sku), name: String(sku), w: 1000, h: 1000, quantity: 1 }];
+  o.frozenPrices = null;
+  delete o.hashavshevet;
+  return o;
+}
+
 function buildLines(order, accountKey, reference, documentId, agent, globalPrices, clientPrices) {
   const cp    = (clientPrices || {})[lgPriceClientName(order)] || {};
   const gp    = globalPrices || {};
@@ -347,6 +358,8 @@ module.exports = async function handler(req, res) {
   const orderId = String(body.orderId || '').trim();
   const dryRun  = body.dryRun !== false;   // ברירת מחדל: לא שולחים. חייבים dryRun:false במפורש.
   const force   = body.force === true;
+  //  בדיקת מחיר (דף המחירונים) — רק בהרצה בלי שליחה; ר' lgPriceTestOrder
+  const priceTest = (body.priceTest && dryRun) ? String(body.priceTest.sku || '').trim() : '';
 
   if (!orderId) { res.status(400).json({ error: 'orderId חסר' }); return; }
 
@@ -358,15 +371,16 @@ module.exports = async function handler(req, res) {
       db.ref('prices').once('value'),
     ]);
 
-    const order = orderSnap.val();
-    if (!order) { res.status(404).json({ error: 'הזמנה לא נמצאה' }); return; }
+    const orderRaw = orderSnap.val();
+    if (!orderRaw) { res.status(404).json({ error: 'הזמנה לא נמצאה' }); return; }
+    const order = priceTest ? lgPriceTestOrder(orderRaw, priceTest) : orderRaw;
 
     // הזמנה פיקטיבית. התהליך כולו זהה — אותן בדיקות, אותה בקשה, אותו רישום
     // ואותה תשובה — רק שהקריאה לשרת של חשבשבת לא יוצאת. ר' _simulated למטה.
     const isTest = order.isTest === true;
 
     // ── אי-כפילות: לא פותחים את אותה הזמנה פעמיים בחשבשבת ──
-    if (order.hashavshevet && order.hashavshevet.sentAt && !force) {
+    if (order.hashavshevet && order.hashavshevet.sentAt && !force && !priceTest) {
       res.status(409).json({
         error: 'ההזמנה כבר נשלחה לחשבשבת',
         sentAt:    order.hashavshevet.sentAt,
@@ -599,5 +613,6 @@ module.exports = async function handler(req, res) {
 module.exports.pickAccountKey = pickAccountKey;
 module.exports.manualAccountError = manualAccountError;
 module.exports.buildLines = buildLines;
+module.exports.lgPriceTestOrder = lgPriceTestOrder;
 module.exports.clientPricesByName = clientPricesByName;
 module.exports.lgPriceClientName = lgPriceClientName;

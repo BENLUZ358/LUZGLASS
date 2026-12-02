@@ -499,7 +499,7 @@ label.msec-t{display:block;}
     <a class="unav-a" href="check-station.html"><span class="ic" data-icon="search"></span>תחנת בדיקה</a>
     <a class="unav-a" href="workday.html"><span class="ic" data-icon="factory"></span>יום עבודה</a>
     <div class="unav-sec unav-sec-set">⚙️ הגדרות</div>
-    <a class="unav-a unav-set" href="#" onclick="openPricing()"><span class="ic" data-icon="wallet"></span>מחירונים</a>
+    <a class="unav-a unav-set" href="pricelists.html"><span class="ic" data-icon="wallet"></span>מחירונים</a>
     <a class="unav-a unav-set" href="#" onclick="openDailySummary()"><span class="ic" data-icon="chart"></span>סיכום יום</a>
     <a class="unav-a unav-set" href="prints.html"><span class="ic" data-icon="printer"></span>הדפסות</a>
     <a class="unav-a unav-set" href="opty.html"><span class="ic" data-icon="ruler"></span>מאגר עבודה</a>
@@ -1046,7 +1046,11 @@ function modSaveSketchName(id, value){
 //  ברקוד הזכוכית (בן, 17/11): admin.html?go=<id> — לאן שההזמנה נמצאת עכשיו.
 //  בשלבי יום העבודה → workday.html (הלשונית שלה); אחרת → חלון ההזמנה כאן.
 var _lgGoId = (function(){ try { return new URLSearchParams(location.search).get('go') || ''; } catch(e){ return ''; } })();
+//  "⚙ קטלוג וסנכרון" מדף המחירונים (בן, 2/12) — admin.html?pricing=1 פותח את החלון הישן
+//  (קטלוג מק"טים, נתונים תפעוליים, סנכרון מחשבשבת). המחירים עצמם — pricelists.html.
+let _lgOpenPricingOnce = /[?&]pricing=1/.test(location.search);
 function _lgGoToOrderOnce(){
+  if(_lgOpenPricingOnce){ _lgOpenPricingOnce = false; try { history.replaceState(null, '', location.pathname); } catch(e){} openPricing(); }
   if(!_lgGoId || !orders.length) return;
   const id = _lgGoId; _lgGoId = '';
   try { history.replaceState(null, '', location.pathname); } catch(e){}
