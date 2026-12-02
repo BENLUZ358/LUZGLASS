@@ -52,6 +52,7 @@ vm.runInContext([
   check('paint tab shows the paint orders', /כהן/.test(h) && /לוי/.test(h), true);
   check('graphic order not in paint tab', /stv-client">x</.test(h), false);
   check('only paint glass listed (no 8 שקוף)', /8 שקוף/.test(h), false);
+  check('paint cards are open — the buttons are not hidden under פירוט', /<details class="stv-det" open>/.test(h), true);
   check('not sent yet → "נשלח לצבע" button', /markPaintSent\('a'\)/.test(h), true);
   check('sent 3 days ago → "בחוץ 3 ימים" + "חזר מצבע"', /בחוץ 3 ימים/.test(h) && /completePaint\('b'\)/.test(h), true);
 

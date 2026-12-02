@@ -154,7 +154,7 @@
   .pc-sw-row{display:flex;align-items:center;gap:6px;margin:8px 12px;flex-wrap:wrap;}
   .pc-sw-l{font-size:12px;font-weight:700;color:var(--muted);}
   .pc-sw{padding:6px 12px;border:1px solid rgba(0,0,0,0.15);border-radius:16px;background:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;color:var(--text);}
-  .pc-sw.on{background:var(--text);color:#fff;border-color:var(--text);}
+  .pc-sw.on{background:var(--text,#1a1714);color:#fff;border-color:var(--text,#1a1714);}
   .pc-opty{margin:10px 12px 14px;border:2px dashed #94a3b8;border-radius:10px;background:#f8fafc;overflow:hidden;}
   .pc-opty-t{padding:10px 14px;font-size:14px;font-weight:900;color:#475569;background:rgba(148,163,184,0.15);}
   .pc-opty-e{padding:12px 14px;font-size:13px;color:var(--muted);}
@@ -166,7 +166,7 @@
   .dlv-name{font-size:17px;font-weight:900;color:var(--text);}
   .dlv-sub{font-size:12px;color:var(--muted);font-weight:600;}
   .dlv-qty{margin-inline-start:auto;font-size:15px;font-weight:900;color:#2980b9;}
-  .dlv-sk{padding:5px 10px;border:none;border-radius:6px;background:var(--text);color:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+  .dlv-sk{padding:5px 10px;border:none;border-radius:6px;background:var(--text,#1a1714);color:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
   .dlv-nosk{font-size:11px;color:var(--muted);}
   .dlv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
   .dlv-chip{font-size:12px;padding:3px 8px;border-radius:12px;background:rgba(41,128,185,0.10);color:#1f5f8b;font-weight:600;}
@@ -3318,7 +3318,7 @@ function _stageTabHTML(cfg, cn, cOrds){
       </div>
       <span class="stv-chip" style="background:${cfg.chip};color:${cfg.accent}">${cfg.chipText}</span>
     </div>
-    <details class="stv-det">
+    <details class="stv-det"${cfg.stage==='paint'?' open':''}>
       <summary style="color:${cfg.accent}">פירוט</summary>
       ${ordersHtml}
     </details>
@@ -3415,6 +3415,8 @@ function _renderStageTab(key){
   el.querySelectorAll('details.stv-det').forEach(d =>
     d.addEventListener('toggle', () => { if(d.open) _hydrateStageSketches(d); }));
 
+  //  צבע: הכרטיסים פתוחים (הכפתורים "נשלח לצבע"/"חזר מצבע" בפנים) — הסקיצות נטענות מיד
+  if(cfg.stage==='paint') el.querySelectorAll('details.stv-det').forEach(d => _hydrateStageSketches(d));
   if(cfg.stage==='delivery'){
     el.querySelectorAll('button[data-ids]').forEach(btn =>
       btn.addEventListener('click', () => showClientDeliveryPrompt(btn.dataset.ids)));
