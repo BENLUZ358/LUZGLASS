@@ -729,6 +729,7 @@
 //  STATE
 // ═══════════════════════════════════════
 let allOrders = [];
+let _wdAllFbOrders = [];   // כל ההזמנות — לקופסאות השבר
 
 // טיוטת יום העבודה: [{ orderId, itemIdx, orderName, glass, type, w, h }]
 // הפונקציות שמנהלות אותה יושבות בתחתית הקובץ, אבל ההצהרה חייבת להיות כאן:
@@ -1043,6 +1044,8 @@ async function load(){
   if(_workdayUnsub) _workdayUnsub();
   // האזן ל-Firebase — stage==='workday' בלבד
   _workdayUnsub = listenAllOrders(function(fbOrders){
+    //  השבורים נלקחים מכל ההזמנות — גם מהזמנה שכבר נאספה או מוכנה (בן, 2/12: L1428 לא הופיע)
+    _wdAllFbOrders = fbOrders;
     // allOrders = opty + workday + chisum + graphic + delivery
     allOrders = fbOrders
       .filter(o => o.stage === 'opty' || o.stage === 'workday' || o.stage === 'chisum'
@@ -4619,7 +4622,7 @@ function _brokenItemText(o, idx){
 function _renderBrokenChisumBox(){
   const el = document.getElementById('brokenChisumBox'); if(!el) return;
   const rows = [];
-  allOrders.forEach(o => lgBrokenOpen(o).forEach(b => rows.push({ o, b })));
+  _wdAllFbOrders.forEach(o => lgBrokenOpen(o).forEach(b => rows.push({ o, b })));
   if(!rows.length){ el.innerHTML = ''; return; }
   el.innerHTML = `<div style="margin:12px 12px 0;padding:12px 14px;background:rgba(214,69,69,0.06);border:1px solid rgba(214,69,69,0.3);border-radius:8px;">
     <div style="font-size:14px;font-weight:900;color:#c0392b;margin-bottom:8px;">💥 פריטים שבורים — בייצור מחדש (${rows.length})</div>
@@ -4641,7 +4644,7 @@ function _renderBrokenChisumBox(){
 function _renderBrokenReturnBox(){
   const el = document.getElementById('brokenReturnBox'); if(!el) return;
   const rows = [];
-  allOrders.forEach(o => lgBrokenReturnedUndelivered(o).forEach(b => rows.push({ o, b })));
+  _wdAllFbOrders.forEach(o => lgBrokenReturnedUndelivered(o).forEach(b => rows.push({ o, b })));
   if(!rows.length){ el.innerHTML = ''; return; }
   el.innerHTML = `<div style="margin:12px 12px 0;padding:12px 14px;background:rgba(41,128,185,0.07);border:1px solid rgba(41,128,185,0.3);border-radius:8px;">
     <div style="font-size:14px;font-weight:900;color:#2980b9;margin-bottom:8px;">🔁 פריטים שחזרו מחיסום — להובלה (${rows.length})</div>

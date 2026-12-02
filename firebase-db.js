@@ -528,7 +528,8 @@ function lgScanCollectLine(o) {
 function lgBrokenRedoLabel(v) {
   if (!v || !v.redoAt) return '';
   if (v.redoReportId) return 'בדוח ' + (v.redoReportNum || '');
-  return v.redoCheckedAt ? 'נבדק — יוצא בדוח הבא' : 'בתחנת הבדיקה';
+  if (v.optyRepNo && v.optyRepNo !== 'skip') return 'בדוח ' + v.optyRepNo;
+  return v.redoCheckedAt ? 'נבדק — להכניס לדוח' : 'בתחנת הבדיקה';
 }
 //  האם הזמנה עם שבר פתוח נשארת בחיסום ב"סיום בדיקה". לקוח הובלות ממשיך עם
 //  השאר (הכלל מ-10/11); לקוח איסוף או חשבונית חלקית מחכה; וגם הובלות מחכה

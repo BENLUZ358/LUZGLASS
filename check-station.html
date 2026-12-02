@@ -787,7 +787,8 @@ function csOrderRowHtml(o){
 
 // ── 💥 שבר (בן, 19/11) ── זכוכית שבורה שנשלחה מהחיסום. לא הזמנה בתור: רק
 //  זכוכית אחת, נבדקת כאן ב"✓ נבדק" ויוצאת בדוח החיסום הבא מסומנת "שבר".
-function csRedoList(){ return lgBrokenRedoQueue(window._allCsOrders || []); }
+//  שבר שנבדק יורד מהתחנה ולא יוצא בדוח שלה — בן מכניס אותו ביד לדוח (בן, 2/12)
+function csRedoList(){ return lgBrokenRedoQueue(window._allCsOrders || []).filter(x => !x.checked); }
 function csRedoSectionHtml(){
   const all = csRedoList();
   const list = activeTab === 'done' ? all.filter(x => x.checked) : all.filter(x => !x.checked);
@@ -810,7 +811,7 @@ function csRedoSectionHtml(){
 }
 async function csRedoToggle(orderId, idx, on){
   try { await updateOrder(String(orderId), { ['brokenChisum/' + idx + '/redoCheckedAt']: on ? Date.now() : null });
-        toast(on ? '✓ נבדק — עבר ל"הושלמו"' : 'הוחזר לבדיקה'); }
+        toast(on ? '✓ נבדק — ירד מהתחנה. מכניסים אותו לדוח ביד' : 'הוחזר לבדיקה'); }
   catch(e){ console.error('csRedoToggle:', e); toast('⚠️ לא נשמר — בדוק חיבור'); }
 }
 
@@ -1270,7 +1271,7 @@ async function sendAllToFactory(){
   try {
   const doneOrds = orders.filter(isDone);
   //  שבר חוזר (בן, 19/11): זכוכיות שבורות שנבדקו יוצאות באותו דוח, מסומנות "שבר"
-  const redo = lgBrokenRedoQueue(window._allCsOrders || []).filter(x => x.checked)
+  const redo = csRedoList().filter(x => x.checked)   // ריק: שבר שנבדק כבר לא יוצא בדוח התחנה (בן, 2/12)
     .map(x => ({ ...x, track: ((x.order.brokenChisum || {})[x.idx] || {}).track === 'triplex' ? 'triplex' : 'chisum' }));
   if(!doneOrds.length && !redo.length){
     toast('אין הזמנות שהושלמו');

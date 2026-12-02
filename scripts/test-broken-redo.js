@@ -36,7 +36,7 @@ check('queue: no orders', ctx.lgBrokenRedoQueue(null).length, 0);
 
 check('label none', ctx.lgBrokenRedoLabel({ at: 1 }), '');
 check('label at station', ctx.lgBrokenRedoLabel({ redoAt: 1 }), 'בתחנת הבדיקה');
-check('label checked', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2 }), 'נבדק — יוצא בדוח הבא');
+check('label checked', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2 }), 'נבדק — להכניס לדוח');
 check('label in report', ctx.lgBrokenRedoLabel({ redoAt: 1, redoReportId: 'x', redoReportNum: '62' }), 'בדוח 62');
 
 const H = x => ctx.lgBrokenHolds({ openIdxs: [2], factoryIdxs: [0, 1, 2], isDelivery: true, partialInvoice: false, ...x });
@@ -63,7 +63,13 @@ check('broken box shows the redo state', /lgBrokenRedoLabel\(/.test(fn('_renderB
 const CS = fs.readFileSync(path.join(ROOT, 'check-station.html'), 'utf8');
 const csFn = name => (CS.match(new RegExp('function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n\\}\\r?\\n')) || [''])[0];
 const send = csFn('sendAllToFactory');
-check('send collects checked redo pieces', /lgBrokenRedoQueue\([^)]*\)\.filter\(x ?=> ?x\.checked\)/.test(send), true);
+//  בן 2/12: שבר שנבדק יורד מהתחנה ולא יוצא בדוח התחנה — מכניסים אותו ביד
+{ const vm = require('vm'); const c = { window: { _allCsOrders: [{ id: 'a', brokenChisum: { 0: { redoAt: 1, redoCheckedAt: 2 }, 1: { redoAt: 1 } } }] } };
+  c.lgBrokenRedoQueue = ctx.lgBrokenRedoQueue; vm.createContext(c); vm.runInContext(csFn('csRedoList'), c);
+  check('station list hides checked breaks', JSON.stringify(c.csRedoList().map(x => x.idx)), '[1]'); }
+check('send takes redo only from the station list', /const redo = csRedoList\(\)\.filter\(x ?=> ?x\.checked\)/.test(send), true);
+check('label: in an OptyWay report', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2, optyRepNo: '5907' }), 'בדוח 5907');
+check('label: skip is not a report', ctx.lgBrokenRedoLabel({ redoAt: 1, redoCheckedAt: 2, optyRepNo: 'skip' }), 'נבדק — להכניס לדוח');
 check('send does not stop when only redo pieces wait', /if\(!doneOrds\.length && !redo\.length\)/.test(send), true);
 check('send stamps redoReportNum', /redoReportNum/.test(send), true);
 check('report prints "שבר"', /💥 שבר/.test(csFn('_csReportSection')), true);
