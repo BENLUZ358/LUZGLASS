@@ -12,6 +12,7 @@ const parts = [
   SRC.match(/function _lgItemIsTriplex[\s\S]*?\n}/),
   SRC.match(/function _lgItemIsLaminatedTriplex[\s\S]*?\n}/),
   SRC.match(/function _lgItemHasSurfaceWork[\s\S]*?\n}/),
+  SRC.match(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/),
   SRC.match(/function lgNextStage[\s\S]*?\n}/),
 ];
 check('helpers found', parts.every(Boolean), true);

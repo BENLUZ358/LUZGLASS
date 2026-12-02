@@ -126,6 +126,7 @@ const LG_STAGE_TO_STATUS = {
   'workday':   'ירד לביצוע',
   'chisum':    'נשלח לחיסום',
   'graphic':   'בגרפיקה',
+  'paint':     'בצבע',
   'delivery':  'ממתין להובלה',
   'done':      'מוכן לאיסוף',
   'collected': 'נאסף'
@@ -145,6 +146,7 @@ const LG_STATUS_TO_STAGE = {
   'בתחנת בדיקה':     'chisum',
   'חזר מחיסום':      'chisum',
   'בגרפיקה':         'graphic',
+  'בצבע':            'paint',
   'ממתין להובלה':    'delivery',
   'מוכן לאיסוף':     'done',
   'נאסף':            'collected'
@@ -194,6 +196,42 @@ function _lgItemIsLaminatedTriplex(item) {
 function _lgItemHasSurfaceWork(item) {
   return _lgItemHasGraphic(item) || _lgItemHasChalavi(item);
 }
+
+// ── PAINT-CNC START (בן, 2/12)
+//  צבע — נשלח לחיסום, חוזר, ואז נשלח למפעל אחר לצביעה. שלב משלו (paint) אחרי חיסום.
+//  CNC — נשלח למפעל החיסום ונשאר שם כמה ימים. מסלול משלו כמו טריפלקס; לא שבר אוטומטי.
+//  "גלגל סי אן סי" הוא ליטוש, לא CNC.
+const LG_PAINT_SKUS = ['6CC', '8CMHC'];
+const LG_CNC_SKUS   = ['8CCNC', '8SCNC'];
+function lgItemIsPaint(item) {
+  if (!item) return false;
+  if (LG_PAINT_SKUS.includes(String(item.sku || '').toUpperCase().trim())) return true;
+  return (item.name || item.glassFullName || '').includes('צבע');
+}
+function lgItemIsCnc(item) {
+  if (!item) return false;
+  if (LG_CNC_SKUS.includes(String(item.sku || '').toUpperCase().trim())) return true;
+  const n = item.name || item.glassFullName || '';
+  if (n.includes('גלגל')) return false;
+  return /CNC/i.test(n) || n.includes('סי אן סי');
+}
+//  נוסע למפעל: מסומן חיסום, או CNC (תמיד דרך מפעל החיסום — בן, 2/12)
+function lgItemGoesToFactory(item) {
+  return !!(item && (item.chisum || lgItemIsCnc(item)));
+}
+//  סיכום כמויות לפי סוג זכוכית (הובלות). כמות ריקה = 1. מהגדול לקטן.
+function lgQtyByGlass(items, skuCatalogMap) {
+  const m = new Map();
+  (items || []).forEach(it => {
+    if (!it) return;
+    const label = (typeof lgGlassLabelOf === 'function' && lgGlassLabelOf(it, skuCatalogMap))
+      || (it.glass && it.mm ? it.mm + ' ' + it.glass : '') || it.name || '—';
+    const q = Number(it.quantity) > 0 ? Number(it.quantity) : 1;
+    m.set(label, (m.get(label) || 0) + q);
+  });
+  return [...m].map(([label, qty]) => ({ label, qty })).sort((a, b) => b.qty - a.qty);
+}
+// ── PAINT-CNC END
 
 // ─── סוג הזכוכית של פריט, לתצוגה ולסינון ───────────────────────────────
 //
@@ -415,14 +453,19 @@ function _lgItemIsMirror(item) {
 // שני התהליכים מתבצעים באותו מפעל אבל הם עבודות שונות, ולכן הדוח הפיזי
 // שנוסע לשם חייב להיות מופרד — אחרת במפעל לא יודעים מה לשלוח לאן.
 // מראות וטריפלקס לא-מחוסם לא נוסעים כלל: הם נחתכים אצלנו ומוכנים מיד.
+//  cnc — תת-קבוצה של chisum: נוסע בדוח החיסום (התחנה מדפיסה אותו), אבל ביום
+//  העבודה הוא במסלול משלו, כי חוזר אחרי כמה ימים (בן, 2/12).
 function lgSplitFactoryItems(items) {
-  const chisum = [], triplex = [];
+  const chisum = [], triplex = [], cnc = [];
   (items || []).forEach((item, idx) => {
-    if (!item || !item.chisum) return;
-    if (_lgItemIsMirror(item)) return;
-    (_lgItemIsLaminatedTriplex(item) ? triplex : chisum).push({ item, idx });
+    if (!lgItemGoesToFactory(item)) return;
+    const isCnc = lgItemIsCnc(item);
+    if (!isCnc && _lgItemIsMirror(item)) return;
+    if (_lgItemIsLaminatedTriplex(item)) { triplex.push({ item, idx }); return; }
+    chisum.push({ item, idx });
+    if (isCnc) cnc.push({ item, idx });
   });
-  return { chisum, triplex };
+  return { chisum, triplex, cnc };
 }
 
 // ─── מה יום העבודה עוד לא עשה בהזמנה ──────────────────────────────────
@@ -448,7 +491,7 @@ function lgWorkdayLeft(order, extraDone) {
   const polish = [], factory = [];
   items.forEach((it, i) => {
     if (!it || done.has(i)) return;
-    (it.chisum ? factory : polish).push(i);
+    (lgItemGoesToFactory(it) ? factory : polish).push(i);
   });
   return { polish, factory, tracked, done: [...done].sort((a, b) => a - b) };
 }
@@ -467,7 +510,7 @@ function lgIdxsObj(idxs) {
 //  לקוחות הובלות בלי משתמש בניהול המשתמשים (אין להם כפתור 🚚) — לפי מפתח
 //  הכרטיס בחשבשבת. בסיום יום עבודה / בדיקה הם עוברים להובלות, בלי הודעת
 //  "מוכן לאיסוף". (בן, 9/11: פלג מקלחונים — ההזמנות מגיעות במייל.)
-const LG_DELIVERY_ACCOUNTS = ['07'];   // פלג מקלחונים
+const LG_DELIVERY_ACCOUNTS = ['07', '3150'];   // פלג מקלחונים; אגן ברזל (בן, 2/12)
 
 // ── שבר בחיסום (בן, 10/11) ──
 //  לקוח הובלות: פריט שלא חזר מהמפעל כשלוחצים "סיום בדיקה" = שבור, לא משנה אם
@@ -563,7 +606,9 @@ function lgFinishPlan(x) {
   const newBroken = (x.chisumMissing || []).slice();
   const open = [...new Set([...(x.openIdxs || []), ...newBroken])];
   let action = 'advance';
-  if ((x.triplexMissing || 0) > 0) action = 'triplex';
+  //  CNC שעוד בחוץ — ההזמנה מחכה, לעולם לא שבר אוטומטי (בן, 2/12)
+  if ((x.cncMissing || 0) > 0) action = 'cnc';
+  else if ((x.triplexMissing || 0) > 0) action = 'triplex';
   else if (lgBrokenHolds({ openIdxs: open, factoryIdxs: x.factoryIdxs, isDelivery: x.isDelivery, partialInvoice: x.partialInvoice })) action = 'hold';
   else if (x.waitsPolish) action = 'polish';
   return { newBroken, action };
@@ -573,7 +618,8 @@ function lgNextStage(order, isDelivery) {
   // טריפלקס רגיל אינו מסומן chisum מלכתחילה, ולכן הוא כבר לא נכנס לכאן —
   // הוא נחתך אצלנו ומוכן אחרי יום העבודה, כמו מראה. רק טריפלקס מחוסם נוסע
   // למפעל, ושם הוא גם מודבק וחוזר אחרי ימים.
-  const hasChisum  = items.some(i => !!i.chisum);
+  const hasChisum  = items.some(i => lgItemGoesToFactory(i));
+  const hasPaint   = items.some(i => lgItemIsPaint(i));
   // עבודת פנים = גרפיקה או חלבי. אותו שלב, אותה תחנה, ולכן שם אחד.
   const hasGraphic = items.some(i => _lgItemHasSurfaceWork(i));
   // OR בין שני המקורות — לא מאפשרים ל-false מה-cache לדרוס deliveryClient=true על ההזמנה
@@ -584,9 +630,14 @@ function lgNextStage(order, isDelivery) {
   switch (order.stage || '') {
     case 'workday':
       if (hasChisum)  return 'chisum';
+      if (hasPaint)   return 'paint';
       if (hasGraphic) return 'graphic';
       return finalStage;
     case 'chisum':
+      if (hasPaint)   return 'paint';
+      if (hasGraphic) return 'graphic';
+      return finalStage;
+    case 'paint':
       if (hasGraphic) return 'graphic';
       return finalStage;
     case 'graphic':

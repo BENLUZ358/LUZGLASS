@@ -56,6 +56,7 @@ const WD_OPT = ['_finishPlanOf', '_todayPolishIdxs', '_finishPlan', '_waitsForPo
 
 const STAGE_MAP = (DB.match(/const LG_STAGE_TO_STATUS = \{[\s\S]*?\n\};/) || [''])[0];
 const DELIV_LIST = (DB.match(/const LG_DELIVERY_ACCOUNTS = .*;/) || [""])[0];
+const PAINT_CNC = (DB.match(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/) || [''])[0];
 
 // עולם חדש לכל תרחיש: הזמנות, workDay, ורישום של כל מה שיצא החוצה
 function world(orders, opts = {}) {
@@ -101,7 +102,7 @@ function world(orders, opts = {}) {
     firebase: { database: () => ({ ref: () => ({ set: () => Promise.resolve() }) }) },
   };
   vm.createContext(ctx);
-  vm.runInContext(STAGE_MAP + '\n' + DELIV_LIST, ctx);
+  vm.runInContext(STAGE_MAP + '\n' + DELIV_LIST + '\n' + PAINT_CNC, ctx);
   [...DB_FNS.map(n => grab(DB, n)), ...DB_OPT.map(n => grab(DB, n, true)),
    ...WD_FNS.map(n => grab(WD, n)), ...WD_OPT.map(n => grab(WD, n, true))]
     .forEach(src => src && vm.runInContext(src, ctx));

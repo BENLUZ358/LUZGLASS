@@ -31,7 +31,7 @@ const lgAttOf = (db, id) => require('./_order-attachments').lgAttOf(db, id);
 //  לקוח הובלות בלי משתמש בניהול המשתמשים (אין לו 🚚) — לפי מפתח הכרטיס.
 //  ⚠️ העתק של LG_DELIVERY_ACCOUNTS ב-firebase-db.js (שם הוא מעביר להובלות בסיום יום
 //  עבודה); test-invoice-deliver.js נכשל אם הם נפרדים. (בן, 10/11: פלג קיבל חשבונית בלי השורה)
-const LG_DELIVERY_ACCOUNTS = ['07'];   // פלג מקלחונים
+const LG_DELIVERY_ACCOUNTS = ['07', '3150'];   // פלג מקלחונים; אגן ברזל (בן, 2/12)
 async function lgIsDeliveryInvoice(db, orders, accountKey) {
   if (orders.some(o => o && o.deliveryClient)) return true;
   if (accountKey && LG_DELIVERY_ACCOUNTS.includes(String(accountKey))) return true;
