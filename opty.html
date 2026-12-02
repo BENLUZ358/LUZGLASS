@@ -1563,20 +1563,21 @@ async function repBrother(kind, no) {
     if (m.empty) { st('אין מה להדפיס כאן', 'bad'); return; }
     //  תעודה (בן, 1/12): מקור + העתק, על 2 צדדים. כל עותק מתחיל בדף חדש (עמוד ריק בסוף עותק אי-זוגי),
     //  וכל עבודה נשלחת במספר זוגי של עמודים — כך גב הדף תמיד שייך לאותו עותק.
+    //  דוח (חיסום / טריפלקס) — גם הוא על 2 צדדים, עותק אחד (בן, 2/12).
     const isNote = !!m.head.orig, name = m.head.sub + ' ' + j.no;
     const sets = isNote ? lgOptyNoteCopies(repPageJpegs(m), repPageJpegs(Object.assign({}, m, { head: Object.assign({}, m.head, { copy: true }) })), repBlankJpeg())
       : [repPageJpegs(m)];
     let sent = 0, part = [], size = 0;
     const send = async () => {
       if (!part.length) return;
-      const res = await _lgAuthPost('/api/print', Object.assign({ action: 'create', kind: 'sheets', printer: 'a4', client: name + (isNote ? ' · מקור+העתק' : ''), orderIds: [], pages: part }, isNote ? { duplex: true } : {}));
+      const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'sheets', printer: 'a4', client: name + (isNote ? ' · מקור+העתק' : ''), orderIds: [], pages: part, duplex: true });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
       sent += part.length; part = []; size = 0;
     };
     for (const pages of sets) {
-      for (let i = 0; i < pages.length; i += isNote ? 2 : 1) {
-        const pair = isNote ? pages.slice(i, i + 2) : [pages[i]], add = pair.reduce((n, p) => n + p.length, 0);
+      for (let i = 0; i < pages.length; i += 2) {
+        const pair = pages.slice(i, i + 2), add = pair.reduce((n, p) => n + p.length, 0);
         if (part.length + pair.length > 12 || size + add > 3400000) await send();
         part.push(...pair); size += add;
       }
@@ -1584,7 +1585,7 @@ async function repBrother(kind, no) {
     }
     await send();
     await repMarkNote(kind, no, j.date);
-    st('✓ ' + name + ' נשלח למדפסת Brother' + (isNote ? ' — מקור + העתק, דו-צדדי' : '') + ' (' + sent + ' עמודים)', 'ok');
+    st('✓ ' + name + ' נשלח למדפסת Brother' + (isNote ? ' — מקור + העתק, דו-צדדי' : ' — דו-צדדי') + ' (' + sent + ' עמודים)', 'ok');
   } catch (e) { console.error(e); st('✗ לא נשלח למדפסת: ' + (e.message || '') + ' — אפשר "פתח במסך"', 'bad'); }
 }
 //  החלון נפתח מיד (בתוך הלחיצה — אחרת הדפדפן חוסם)
