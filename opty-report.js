@@ -387,8 +387,33 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
   return { head, cols, pages, empty: !lines.length };
 }
 
+//  ─── הסרת זכוכית מדוח שכבר יצא (בן, 2/12: "בכל שלב אני יכול להסיר פריטים") ───
+//  mode 'back' = חוזרת לממתין ותצא בדוח הבא · 'del' = יורדת לגמרי.
+//  אופטי-ווי: back מוחק את keys[key] (ואז lgOptyPendingRows מחזיר אותה), del משאיר את המפתח — לא תחזור.
+//  ידני/שבר: back מחזיר שורה ידנית לממתין (pend), del פשוט מוחק. כל הסרה נרשמת ב-removed (מי, מתי, לאן).
+//  מחזיר עותק חדש של הדוח, את השורה שהוסרה, ואת השורה לממתין (או null). שורה שלא נמצאה → row null, הדוח כמו שהוא.
+function lgOptyBatchRemove(batch, key, mode, meta) {
+  const b = JSON.parse(JSON.stringify(batch || {})), m = meta || {};
+  const rows = (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).filter(Boolean);
+  const i = rows.findIndex(r => r.key === key);
+  if (i < 0) return { batch: batch, row: null, pend: null };
+  const row = rows.splice(i, 1)[0];
+  b.rows = rows; b.keys = b.keys || {};
+  const back = mode === 'back';
+  if (back || row.src !== 'opty') delete b.keys[key];
+  let pend = null;
+  if (back && row.src !== 'opty') {
+    const kind = row.triplex ? 'triplex' : row.cnc ? 'cnc' : row.paint ? 'paint' : 'chisum';
+    pend = { w: row.w, h: row.h, qty: Number(row.qty) || 1, glass: row.glass || '', client: row.client || '', name: row.name || '', kind,
+      color: row.paint && row.paint !== 'צבע' ? row.paint : '', at: m.at || Date.now(), by: m.by || '' };
+    if (row.src === 'broken') Object.assign(pend, { src: 'broken', orderId: row.orderId || '', idx: row.idx != null ? row.idx : '' });
+  }
+  b.removed = Object.assign({}, b.removed, { [m.id || ('r' + (m.at || Date.now()))]: { row, mode: back ? 'back' : 'del', at: m.at || Date.now(), by: m.by || '' } });
+  return { batch: b, row, pend };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
+  module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

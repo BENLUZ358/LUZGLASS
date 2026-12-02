@@ -496,7 +496,7 @@ body.sheet-open{overflow:hidden;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261201a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261201c"></script>
+<script src="opty-report.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1226,7 +1226,8 @@ function repCard(b, big) {
   //  מדבקות לזכוכית שחזרה מהחיסום, לפי בחירת לקוח (בן, 29/11)
   const lbl = (s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '')
     + (s.by.paint ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}" data-rkind="paint">🎨 מדבקות צבע</button>` : '')
-    + `<button class="sm radd-btn" type="button" data-radd="${esc(b.no)}">+ הוסף זכוכית לדוח ${esc(b.no)}</button>`;
+    + `<button class="sm radd-btn" type="button" data-radd="${esc(b.no)}">+ הוסף זכוכית לדוח ${esc(b.no)}</button>`
+    + (s.units ? `<button class="sm radd-btn" type="button" data-rrm="${esc(b.no)}">− הסר זכוכית מדוח ${esc(b.no)}</button>` : '');
   return big
     ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${esc(b.no)}</span><span class="rok">יצא ✓</span></div>
         <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`
@@ -1316,6 +1317,58 @@ function repAddAsk(no) {
     catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
   });
   f.w.focus();
+}
+//  "− הסר זכוכית מדוח N" (בן, 2/12): גם מדוח שכבר יצא — חוזרת לממתין או יורדת לגמרי. התעודות נבנות מהדוח, אז יורדת גם מהן
+async function repRemove(no, key, mode) {
+  const meta = { at: Date.now(), by: _whoAmI(), id: 'rm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) };
+  let res = null;
+  const t = await repBatchRef(no).transaction(c => { if (!c) return c; const x = lgOptyBatchRemove(c, key, mode, meta); if (!x.row) return; res = x; return x.batch; });
+  if (!t.committed || !res) throw new Error('השורה כבר לא בדוח');
+  REPB[String(no)] = t.snapshot.val();
+  if (res.pend) await _lgDb.ref('meta/optyRepPending/manual/' + meta.id).set(res.pend);
+  if (res.row.src === 'broken' && res.row.orderId && res.row.idx !== '' && res.row.idx != null)
+    await _lgDb.ref('orders/' + res.row.orderId + '/brokenChisum/' + res.row.idx + '/optyRepNo').set(mode === 'back' ? 'pending' : 'skip').catch(e => console.error(e));
+  const r = await repPendRef().once('value').catch(() => null); if (r) REPP = r.val() || {};
+  return res.row;
+}
+function repRmAsk(no) {
+  const ov = repDlg('<div class="rask-box wide"></div>'), box = ov.querySelector('.rask-box');
+  const draw = () => {
+    const b = repBatch(no); if (!b) { ov.remove(); st('הדוח לא נמצא', 'bad'); return; }
+    const rows = repRowsOf(b), printed = REP_NOTE_KINDS.filter(k => (b.notes || {})[k]).map(k => LG_REPORT_KINDS[k].he);
+    const groups = {}; rows.forEach(x => { const c = x.client || 'בלי שם לקוח'; (groups[c] = groups[c] || []).push(x); });
+    box.innerHTML = `<p class="rask-q">− הסר זכוכית מדוח ${esc(no)}</p>
+      ${printed.length ? `<p class="note">⚠ תעודת ${esc(printed.join(', '))} כבר הודפסה — אחרי הסרה צריך להדפיס אותה שוב (אותו מספר).</p>` : ''}
+      <input class="sm" type="search" data-q placeholder="חפש לקוח, שם או מידה" aria-label="חיפוש בדוח">
+      <div data-list>${rows.length ? Object.entries(groups).sort((x, y) => lgOptyClientCmp(x[0], y[0])).map(([c, rs]) => `<section class="rgrp"><h3>${esc(c)}</h3>${rs.map(x => `<div class="rrow" data-txt="${esc((c + ' ' + (x.name || '') + ' ' + x.w + 'x' + x.h + ' ' + x.h + 'x' + x.w).toLowerCase())}">
+        <span class="rt">${x.src === 'manual' ? '<span class="man">ידני</span> ' : x.src === 'broken' ? '<span class="man">שבר</span> ' : ''}${esc(x.name || '')}${x.name ? ' · ' : ''}<bdi dir="ltr">${esc(x.glass)}</bdi> ·<span class="rd">${esc(x.w)} × ${esc(x.h)}</span>${x.qty > 1 ? ' · ' + x.qty + ' יח׳' : ''}</span>
+        <button class="sm quiet" type="button" data-k="${esc(x.key)}">הסר</button></div>`).join('')}</section>`).join('') : '<p class="note">אין זכוכיות בדוח הזה</p>'}</div>
+      <button type="button" class="sm quiet" data-a="no">סגור</button>`;
+    const q = box.querySelector('[data-q]');
+    q.addEventListener('input', () => { const v = q.value.trim().toLowerCase().replace(/[×*]/g, 'x').replace(/\s+/g, ' ');
+      box.querySelectorAll('[data-txt]').forEach(el => { el.style.display = v && !el.dataset.txt.includes(v) ? 'none' : ''; }); });
+  };
+  const ask = x => {
+    box.innerHTML = `<p class="rask-q">להסיר מדוח ${esc(no)}?</p>
+      <p class="note"><b>${esc(x.client || '')}</b>${x.name ? ' · ' + esc(x.name) : ''} · <bdi dir="ltr">${esc(x.glass)}</bdi> · <b dir="ltr">${esc(x.w)} × ${esc(x.h)}</b>${x.qty > 1 ? ' · ' + x.qty + ' יח׳' : ''}</p>
+      <button type="button" class="sm gold" data-m="back">↩ החזר לממתין — תצא בדוח הבא</button>
+      <button type="button" class="sm" data-m="del">🗑 הורד לגמרי — לא תצא בשום דוח</button>
+      <button type="button" class="sm quiet" data-a="list">ביטול</button>`;
+    box.dataset.key = x.key;
+  };
+  draw();
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a="no"]')) { ov.remove(); repRender(); return; }
+    if (e.target.closest('[data-a="list"]')) { draw(); return; }
+    const k = e.target.closest('[data-k]');
+    if (k) { const x = repRowsOf(repBatch(no)).find(y => y.key === k.dataset.k); if (x) ask(x); return; }
+    const m = e.target.closest('[data-m]'); if (!m) return;
+    box.querySelectorAll('button').forEach(bt => { bt.disabled = true; });
+    try { const row = await repRemove(no, box.dataset.key, m.dataset.m);
+      st('✓ ' + row.w + '×' + row.h + ' הוסר מדוח ' + no + (m.dataset.m === 'back' ? ' — חזר לממתין' : ''), 'ok'); }
+    catch (er) { console.error(er); st('✗ לא הוסר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
+    draw(); repRender();
+  });
 }
 //  💥 שברים שנבדקו בתחנת הבדיקה → לדוח (בן, 29/11). שואל לאיזה דוח; מסומן על השבר (optyRepNo) כדי שלא ייכנס פעמיים
 let REPBRK = [];
@@ -1424,6 +1477,7 @@ $('pane-rep').addEventListener('click', async e => {
   if (t.closest('[data-rissue]')) { repIssue(); return; }
   const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl, lb.dataset.rkind); return; }
   const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
+  const rm = t.closest('[data-rrm]'); if (rm) { repRmAsk(rm.dataset.rrm); return; }
   if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
   const go = t.closest('[data-rnotes]'); if (go) { $('rFind').value = ''; REPSEL = go.dataset.rnotes; REPV = 'notes'; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); window.scrollTo(0, 0); return; }

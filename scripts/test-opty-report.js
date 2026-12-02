@@ -151,4 +151,25 @@ const PEND = [{ key: 'b1', src: 'broken', client: 'המקום לאמבט', name:
 const PD = R.lgOptyRepPendingDupes(PEND, BB, NOW);
 check('DU9 before issuing: broken+manual Shai, Elad already in 5906; two real 0771 glasses not flagged', PD.map(d => d.row.key + ':' + d.reps.join(',') + ':' + d.inPend), ['b1:5906:1', 'm2:5906:1', 'o3:5906:0']);
 check('DU10 line text', R.lgOptyDupLine({ no: '5907', client: 'ויקטורי', name: '', w: 600, h: 540, src: 'manual' }), 'דוח 5907 · ויקטורי · 600×540 (ידני)');
+//  הסרה מדוח שיצא (בן, 2/12)
+const RB = { no: 5909, rows: [
+  { key: 'M9_1', src: 'opty', client: 'א', name: 'x', w: 500, h: 600, glass: '8 mm clear', chisum: true },
+  { key: 'm_z', src: 'manual', client: 'טום גלאס', name: 'משה לוי', w: 452, h: 2000, glass: '8 mm extra clear', qty: 2, chisum: true },
+  { key: 'b_o1_0', src: 'broken', orderId: 'o1', idx: 0, client: 'ב', name: 'L1', w: 300, h: 300, glass: '8 mm clear', chisum: true },
+  { key: 'm_p', src: 'manual', client: 'צ', name: '', w: 400, h: 400, glass: '8 mm clear', chisum: true, paint: '7016' }],
+  keys: { M9_1: true, m_z: true, b_o1_0: true, m_p: true }, notes: { chisum: { at: 1 } } };
+const meta = { at: 99, by: 'ben', id: 'x1' };
+const r1 = R.lgOptyBatchRemove(RB, 'M9_1', 'back', meta);
+check('RM1 opty back: row out, key out → returns to pending; original untouched', [r1.batch.rows.length, r1.batch.keys.M9_1, r1.pend, RB.rows.length, r1.batch.removed.x1.mode], [3, undefined, null, 4, 'back']);
+check('RM1b pending really shows it again', R.lgOptyPendingRows({ M9: { job: 'M9', day: '2026-12-02', mat: '08S', matName: '8 mm clear', pieces: { 1: { client: 'א', name: 'x', w: 600, h: 500, qty: 1, note: 'חיסום' } } } }, {}, {}, { 5909: r1.batch }, {}).map(r => r.key), ['M9_1']);
+const r2 = R.lgOptyBatchRemove(RB, 'M9_1', 'del', meta);
+check('RM2 opty del: row out, key stays → not back in pending', [r2.batch.rows.length, r2.batch.keys.M9_1, R.lgOptyPendingRows({ M9: { job: 'M9', day: '2026-12-02', mat: '08S', matName: '8 mm clear', pieces: { 1: { client: 'א', w: 600, h: 500, qty: 1, note: 'חיסום' } } } }, {}, {}, { 5909: r2.batch }, {}).length], [3, true, 0]);
+const r3 = R.lgOptyBatchRemove(RB, 'm_z', 'back', meta);
+check('RM3 manual back → pending manual row with same data', [r3.batch.keys.m_z, r3.pend], [undefined, { w: 452, h: 2000, qty: 2, glass: '8 mm extra clear', client: 'טום גלאס', name: 'משה לוי', kind: 'chisum', color: '', at: 99, by: 'ben' }]);
+const r4 = R.lgOptyBatchRemove(RB, 'b_o1_0', 'back', meta);
+check('RM4 broken back keeps order link', [r4.pend.src, r4.pend.orderId, r4.pend.idx], ['broken', 'o1', 0]);
+check('RM5 paint keeps colour', R.lgOptyBatchRemove(RB, 'm_p', 'back', meta).pend.color, '7016');
+check('RM6 manual del → nothing to pending', R.lgOptyBatchRemove(RB, 'm_z', 'del', meta).pend, null);
+check('RM7 unknown key → unchanged', [R.lgOptyBatchRemove(RB, 'nope', 'del', meta).row, R.lgOptyBatchRemove(RB, 'nope', 'del', meta).batch === RB], [null, true]);
+check('RM8 rows stored as object (Firebase) also work', R.lgOptyBatchRemove({ rows: { 0: RB.rows[0], 1: RB.rows[1] }, keys: {} }, 'm_z', 'del', meta).batch.rows.map(r => r.key), ['M9_1']);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
