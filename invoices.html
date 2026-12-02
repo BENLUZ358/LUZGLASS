@@ -505,10 +505,10 @@ function brokenTag(o) {
   if (open) return `<span class="ord-broken">${open === 1 ? 'פריט שבור' : open + ' פריטים שבורים'} — עוד בחיסום</span>`;
   return o.brokenChisum ? '<span class="ord-broken back">פריט שבור חזר</span>' : '';
 }
-//  מחיר לתיקון בחשבשבת (בן, 2/12) — hsCorrections מסוג price שעוד לא סומנו "בוצע"
+//  לא המחירים המקוריים (בן, 2/12) — hsCorrections מסוג pricelist שעוד לא סומן "בוצע" ב"תיקון הזמנות"
 function priceTag(o) {
-  const n = Object.values(o.hsCorrections || {}).filter(c => c && c.type === 'price' && !c.done).length;
-  return n ? `<span class="ord-broken">⚠ לשנות מחיר בחשבשבת (${n === 1 ? 'שורה אחת' : n + ' שורות'})</span>` : '';
+  const on = Object.values(o.hsCorrections || {}).some(c => c && c.type === 'pricelist' && !c.done);
+  return on ? '<span class="ord-broken">⚠ לא המחירים המקוריים — לתקן בחשבשבת</span>' : '';
 }
 function renderOrders() {
   const g = selKey && groupOf(selKey);
