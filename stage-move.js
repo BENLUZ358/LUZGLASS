@@ -10,6 +10,7 @@ const LG_STAGE_STRIP = [
   { st: 'opty',      he: 'אופטי-ווי', of: ['opty'] },
   { st: 'workday',   he: 'יום עבודה', of: ['workday'] },
   { st: 'chisum',    he: 'חיסום',     of: ['chisum'] },
+  { st: 'paint',     he: 'צבע',       of: ['paint'] },
   { st: 'graphic',   he: 'גרפיקה',    of: ['graphic'] },
   { st: 'delivery',  he: 'הובלה',     of: ['delivery'] },
   { st: 'done',      he: 'מוכן',      of: ['done'] },

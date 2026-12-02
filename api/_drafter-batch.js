@@ -171,7 +171,7 @@ async function lgDrafterDone(db, { by, now, n } = {}) {
 //  (2) מי עכשיו בשלב opty ("בנה יום עבודה"), (3) מי דולג ולמה. קורא רק names/items מהקובץ (לא את ה-base64).
 //  קובץ ישן בלי items (לפני 11/11) — לא משווים את הרשימות (אין מה להשוות), רק בודקים שהוא קיים.
 //  → { kind:'info'|'ask', text, ok, total, inOpty, issues:[{ id, orderNum, client, reason }] }
-const BEYOND_OPTY = ['workday', 'chisum', 'graphic', 'delivery', 'done', 'collected'];
+const BEYOND_OPTY = ['workday', 'chisum', 'paint', 'graphic', 'delivery', 'done', 'collected'];
 async function lgDrafterSyncCheck(db, n) {
   const b = (await db.ref(BATCHES + '/' + n).once('value')).val() || {};
   const names = (await db.ref('waMeta/drafterPdf/' + n + '/names').once('value')).val();

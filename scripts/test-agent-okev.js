@@ -22,7 +22,7 @@ check('canChange בלי stage', lgOkevCanChange({}), true);
 check('status table', OKEV_STATUS_TEXT, {
   '': 'קיבלנו, ההזמנה בבדיקה', pending: 'קיבלנו, ההזמנה בבדיקה',
   chash: 'ההזמנה בהכנה', drafter: 'ההזמנה בהכנה', opty: 'ההזמנה בהכנה',
-  workday: 'ההזמנה בייצור', chisum: 'ההזמנה בחיסום', graphic: 'ההזמנה בגרפיקה',
+  workday: 'ההזמנה בייצור', chisum: 'ההזמנה בחיסום', paint: 'ההזמנה בצבע', graphic: 'ההזמנה בגרפיקה',
   delivery: 'מוכן, יוצא אליך במשלוח', done: 'מוכן, אפשר לבוא לאסוף', collected: 'ההזמנה כבר נאספה',
 });
 

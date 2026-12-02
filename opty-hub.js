@@ -48,6 +48,7 @@ const LG_HUB_STAGE = {
   collected: { label: 'נאסף', tone: 'ready' },
   done: { label: 'מוכן לאיסוף', tone: 'ready' },
   delivery: { label: 'מוכן · ממתין להובלה', tone: 'ready' },
+  paint: { label: 'בצבע', tone: 'cut' },
   graphic: { label: 'בגרפיקה', tone: 'cut' },
   chisum: { label: 'בחיסום / תחנת בדיקה', tone: 'cut' },
 };

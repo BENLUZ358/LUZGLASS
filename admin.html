@@ -598,6 +598,7 @@ const ST=[
   {id:'מחכה ל-OptyWay',  c:'#e67e22'},
   {id:'ירד לביצוע',      c:'#2980b9'},
   {id:'נשלח לחיסום',     c:'#8e44ad'},
+  {id:'בצבע',            c:'#c2410c', label:'🎨 צבע'},
   {id:'בגרפיקה',         c:'#27ae60', label:'🖼 גרפיקה'},
   {id:'ממתין להובלה',    c:'#2980b9', label:'🚚 הובלות'},
   {id:'מוכן לאיסוף',     c:'#b8922a'},
@@ -1036,7 +1037,7 @@ function _lgGoToOrderOnce(){
   try { history.replaceState(null, '', location.pathname); } catch(e){}
   const o = orders.find(x => String(x.id) === String(id));
   if(!o){ showToast('⚠️ ההזמנה לא נמצאה — אולי נמחקה'); return; }
-  if(['opty','workday','chisum','graphic','delivery'].includes(o.stage || '')){
+  if(['opty','workday','chisum','paint','graphic','delivery'].includes(o.stage || '')){
     location.href = 'workday.html?go=' + encodeURIComponent(id); return;
   }
   openMod(id);
@@ -1116,7 +1117,7 @@ function openMod(id) {
     // בנה אפשרויות לפי NEXT map — קדימה ואחורה
     const STATUS_LIST = [
       'ממתין לאישור','אצל שרטט','מחכה ל-OptyWay',
-      'ירד לביצוע','נשלח לחיסום','בגרפיקה','ממתין להובלה','מוכן לאיסוף','נאסף'
+      'ירד לביצוע','נשלח לחיסום','בצבע','בגרפיקה','ממתין להובלה','מוכן לאיסוף','נאסף'
     ];
     sel.innerHTML = STATUS_LIST.map(s =>
       `<option value="${s}" ${s === o.status ? 'selected' : ''}>${s}</option>`
@@ -1157,6 +1158,9 @@ function openMod(id) {
       } else if(nxtStage === 'delivery'){
         advBtn.textContent = '🚚 העבר להובלה';
         advBtn.style.background = '#2980b9';
+      } else if(nxtStage === 'paint'){
+        advBtn.textContent = '🎨 העבר לצבע';
+        advBtn.style.background = '#c2410c';
       } else if(nxtStage === 'graphic'){
         advBtn.textContent = '🖼 העבר לגרפיקה';
         advBtn.style.background = '#27ae60';
@@ -2138,7 +2142,7 @@ function renderAll(){
 
 function renderStats(){
   const f=filtered();
-  const inP=f.filter(o=>['ירד לביצוע','נשלח לחיסום','חזר מחיסום','בגרפיקה','ממתין להובלה'].includes(o.status)).length;
+  const inP=f.filter(o=>['ירד לביצוע','נשלח לחיסום','חזר מחיסום','בצבע','בגרפיקה','ממתין להובלה'].includes(o.status)).length;
   // תור סקיצות ושרטט (בן, 06/10) — במקום כרטיסי הסכום ומוכן-לאיסוף.
   // על כל ההזמנות ולא על המסונן: אלה קיצורי דרך, לא סיכום של הסינון.
   const inQ=orders.filter(o=>!o.stage && !o.isSample && !o.sqDeletedAt).length;

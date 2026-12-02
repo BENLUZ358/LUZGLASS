@@ -494,6 +494,10 @@
       <span data-icon="layers"></span> טריפלקס
       <span class="cnt" id="cnt-triplex" style="background:#0e7490">0</span>
     </div>
+    <div class="phase-tab" id="tab-paint" role="tab" tabindex="0" aria-selected="false" onclick="setTab('paint')">
+      <span>🎨</span> צבע
+      <span class="cnt" id="cnt-paint" style="background:#c2410c">0</span>
+    </div>
     <div class="phase-tab" id="tab-graphic" role="tab" tabindex="0" aria-selected="false" onclick="setTab('graphic')">
       <span data-icon="image"></span> גרפיקה
       <span class="cnt" id="cnt-graphic" style="background:#27ae60">0</span>
@@ -640,6 +644,16 @@
       <div class="available-section">
         <div class="avail-title">טריפלקס במפעל</div>
         <div class="avail-grid" id="triplexOrders"></div>
+      </div>
+    </div>
+
+    <!-- TAB: PAINT (בן, 2/12) — חזר מחיסום → נשלח לצבע → חזר מצבע → מוכן -->
+    <div id="view-paint" style="display:none">
+      <div class="available-section">
+        <div class="avail-title">🎨 צבע</div>
+        <div id="paintViewSw"></div>
+        <div id="paintOrders"></div>
+        <div id="paintOpty"></div>
       </div>
     </div>
 
@@ -1046,10 +1060,10 @@ async function load(){
   _workdayUnsub = listenAllOrders(function(fbOrders){
     //  השבורים נלקחים מכל ההזמנות — גם מהזמנה שכבר נאספה או מוכנה (בן, 2/12: L1428 לא הופיע)
     _wdAllFbOrders = fbOrders;
-    // allOrders = opty + workday + chisum + graphic + delivery
+    // allOrders = opty + workday + chisum + paint + graphic + delivery
     allOrders = fbOrders
       .filter(o => o.stage === 'opty' || o.stage === 'workday' || o.stage === 'chisum'
-                || o.stage === 'graphic' || o.stage === 'delivery')
+                || o.stage === 'paint' || o.stage === 'graphic' || o.stage === 'delivery')
       .map(o => ({
         ...o,
         id: o.id,
@@ -1432,7 +1446,7 @@ document.addEventListener('keydown', e => {
 });
 function setTab(tab){
   currentTab = tab;
-  ['build','work','chisum','triplex','graphic','delivery','avivi'].forEach(t=>{
+  ['build','work','chisum','triplex','paint','graphic','delivery','avivi'].forEach(t=>{
     const vEl = document.getElementById('view-'+t);
     const tEl = document.getElementById('tab-'+t);
     if(vEl) vEl.style.display = t===tab?'block':'none';
@@ -1441,10 +1455,10 @@ function setTab(tab){
   const fb = document.getElementById('filterBar');
   if(fb) fb.style.display = tab==='build'?'flex':'none';
   const finishBtn = document.getElementById('finishBtn');
-  const hideFinish = ['build','chisum','triplex','graphic','delivery','avivi'];
+  const hideFinish = ['build','chisum','triplex','paint','graphic','delivery','avivi'];
   if(finishBtn) finishBtn.style.display = hideFinish.includes(tab) ? 'none' : '';
   const stb = document.getElementById('sumTypeBar');
-  const hideSumBar = ['chisum','triplex','graphic','delivery','avivi'];
+  const hideSumBar = ['chisum','triplex','paint','graphic','delivery','avivi'];
   if(stb) stb.style.display = hideSumBar.includes(tab) ? 'none' : 'flex';
   renderAll();
 }
@@ -1469,6 +1483,7 @@ function renderAll(){
   renderWorkCols(); renderWorkActive();
   renderChisumTab();
   renderTriplexTab();
+  renderPaintTab();
   renderGraphicTab();
   renderDeliveryTab();
   renderAviviTab();
@@ -3199,6 +3214,15 @@ const LG_STAGE_VIEW = {
     itemsOf: o => { const g=(o.items||[]).filter(it=>!!it.graphic); return g.length ? g : (o.items||[]); },
     bullet: '🖼',
   },
+  //  צבע (בן, 2/12): רק זכוכיות הצבע. "נשלח לצבע" ואז "חזר מצבע" — לכל ההזמנה יחד.
+  paint: {
+    stage:'paint', elId:'paintOrders',
+    accent:'#c2410c', tint:'rgba(194,65,12,0.04)', chip:'rgba(194,65,12,0.10)',
+    chipText:'🎨 צבע', emptyIcon:'🎨', emptyText:'אין הזמנות בצבע כרגע',
+    unit:'זכוכיות צבע', showGrandTotal:false,
+    itemsOf: o => { const p=(o.items||[]).filter(it=>lgItemIsPaint(it)); return p.length ? p : (o.items||[]); },
+    bullet: '🎨',
+  },
   delivery: {
     stage:'delivery', elId:'deliveryOrders',
     accent:'#2980b9', tint:'rgba(41,128,185,0.04)', chip:'rgba(41,128,185,0.10)',
@@ -3229,7 +3253,7 @@ function _stageTabHTML(cfg, cn, cOrds){
       ? (()=>{ const ns=lgNextStage(o,_isDeliveryClient(o.orderClient, o.phone, o.customerId));
                return `<button class="stv-act" style="background:${ns==='delivery'?'#2980b9':'#27ae60'}"
                  onclick="completeGraphic('${lgEsc(String(o.id))}')">${ns==='delivery'?'🚚 העבר להובלה':'✅ גרפיקה הושלמה — מוכן לאיסוף'}</button>`; })()
-      : '';
+      : cfg.stage==='paint' ? _paintActHTML(o) : '';
     return `<div class="stv-ord">
       <div class="stv-ord-top">
         <span class="stv-ord-num">${lgEsc(o.orderNum||o.sketchName||o.type||'—')}</span>
@@ -3309,11 +3333,49 @@ function _renderStageTab(key){
 }
 
 function renderGraphicTab(){ _renderStageTab('graphic'); }
+function renderPaintTab(){ _renderStageTab('paint'); if(typeof _renderPcOpty==='function') _renderPcOpty('paint'); }
+
+//  צבע: לפני שנשלח — "נשלח לצבע"; אחרי — כמה ימים בחוץ ו"חזר מצבע"
+function _paintDaysLabel(ts){
+  const d = _daysSince(ts);
+  if(d === null) return '';
+  return d <= 0 ? 'נשלח היום' : d === 1 ? 'בחוץ יום אחד' : `בחוץ ${d} ימים`;
+}
+function _paintActHTML(o){
+  const id = lgEsc(String(o.id));
+  if(!o.paintSentAt){
+    return `<button class="stv-act" style="background:#c2410c" onclick="markPaintSent('${id}')">🎨 נשלח לצבע</button>`;
+  }
+  return `<div class="stv-paint-age" style="font-size:13px;font-weight:700;color:#c2410c;margin:6px 0">${lgEsc(_paintDaysLabel(o.paintSentAt))}</div>
+    <button class="stv-act" style="background:#27ae60" onclick="completePaint('${id}')">✓ חזר מצבע</button>`;
+}
+async function markPaintSent(orderId){
+  const o = allOrders.find(x => String(x.id) === String(orderId));
+  if(!o) return;
+  o.paintSentAt = Date.now();
+  await updateOrder(String(orderId), { paintSentAt: o.paintSentAt });
+  showToast('🎨 נשלח לצבע');
+  renderAll();
+}
+async function completePaint(orderId){
+  const o = allOrders.find(x => String(x.id) === String(orderId));
+  if(!o) return;
+  o.paintBackAt = Date.now();
+  await updateOrder(String(orderId), { paintBackAt: o.paintBackAt });
+  const nextSt = await _advanceFromStage(o);
+  showToast(`✓ חזר מצבע — הועבר ל${lgStageToStatus(nextSt||'done')}`);
+}
 function renderDeliveryTab(){ _renderBrokenReturnBox(); _renderStageTab('delivery'); }
 
 async function completeGraphic(orderId){
   const o = allOrders.find(x => String(x.id) === String(orderId));
   if(!o) return;
+  const nextSt = await _advanceFromStage(o);
+  showToast(`✓ גרפיקה הושלמה — הועבר ל${lgStageToStatus(nextSt||'done')}`);
+}
+//  מעבר מגרפיקה / מצבע לשלב הבא: נעילת מחיר, ו"מוכן" רק כשמגיעים ל-done/delivery
+async function _advanceFromStage(o){
+  const orderId = String(o.id);
   const nextSt = lgNextStage(o, _isDeliveryClient(o.orderClient, o.phone, o.customerId));
   if(nextSt === 'done'){
     setTimeout(() => _waSendReadyGrouped([String(o.id)]), 1200);
@@ -3324,7 +3386,7 @@ async function completeGraphic(orderId){
   } else {
     await updateStage(String(orderId), nextSt || 'done');
   }
-  showToast(`✓ גרפיקה הושלמה — הועבר ל${lgStageToStatus(nextSt||'done')}`);
+  return nextSt;
 }
 
 // ═══════════════════════════════════════
@@ -3611,12 +3673,13 @@ function _avHandlePendingScan(){
 }
 // ── ברקוד הזכוכית (בן, 17/11): workday.html?go=<id> — הלשונית שההזמנה נמצאת בה, ההזמנה מודגשת ──
 var _wdGoId = (() => { try { return new URLSearchParams(location.search).get('go') || null; } catch(_) { return null; } })();
-const _WD_TAB_NAME = { build:'בנה יום עבודה', work:'יום עבודה פעיל', chisum:'חיסום', triplex:'טריפלקס', graphic:'גרפיקה', delivery:'הובלות', avivi:'אביבי' };
+const _WD_TAB_NAME = { build:'בנה יום עבודה', work:'יום עבודה פעיל', chisum:'חיסום', triplex:'טריפלקס', paint:'צבע', graphic:'גרפיקה', delivery:'הובלות', avivi:'אביבי' };
 function wdTabForOrder(o){
   const st = o.stage || '', id = String(o.id);
   const inWork = workDay.inWork.map(String).includes(id);
   if(st === 'delivery') return lgAvIsAvivi(o) ? 'avivi' : 'delivery';
   if(st === 'graphic') return 'graphic';
+  if(st === 'paint') return 'paint';
   if(st === 'chisum') return inWork ? 'work' : (o.triplexReportId && !o.triplexArrived ? 'triplex' : 'chisum');
   if(st === 'workday') return inWork ? 'work' : 'build';
   return 'build';
@@ -4461,6 +4524,9 @@ function updateCounts(){
   _factoryBadge('chisum',  'cnt-chisum');
   _factoryBadge('triplex', 'cnt-triplex');
 
+
+  const pcEl = document.getElementById('cnt-paint');
+  if(pcEl) pcEl.textContent = allOrders.filter(o => (o.stage||'') === 'paint').length;
 
   // cnt-graphic: הזמנות בשלב גרפיקה
   const graphicCount = allOrders.filter(o => (o.stage||'') === 'graphic').length;

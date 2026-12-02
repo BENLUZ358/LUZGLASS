@@ -22,7 +22,7 @@ function lgHealthCheck(d, now) {
     else if (okText) ok.push(okText);
   };
   const STAGES = { '': 'תור סקיצות', pending: 'תור סקיצות', chash: 'אצל שרטט', drafter: 'אצל שרטט', opty: 'מחכה ל-OptyWay',
-    workday: 'ירד לביצוע', chisum: 'נשלח לחיסום', graphic: 'בגרפיקה', delivery: 'ממתין להובלה', done: 'מוכן לאיסוף', collected: 'נאסף' };
+    workday: 'ירד לביצוע', chisum: 'נשלח לחיסום', paint: 'בצבע', graphic: 'בגרפיקה', delivery: 'ממתין להובלה', done: 'מוכן לאיסוף', collected: 'נאסף' };
 
   // ── רשומות ──
   add('low', 'רשומות ריקות בלי מספר הזמנה (לא מוצגות בשום מקום)',
@@ -63,7 +63,7 @@ function lgHealthCheck(d, now) {
   add('mid', 'פריט בלי מק"ט', noSku, 'לכל הפריטים יש מק"ט');
   add('mid', 'פריט בלי מידות', noSize, 'לכל הפריטים יש מידות');
   add('low', 'מק"ט שאין לו מחיר כללי (יישלח לחשבשבת ב-0)', [...noPrice], 'לכל המק"טים בהזמנות יש מחיר כללי');
-  const past = ['opty', 'workday', 'chisum', 'graphic', 'delivery', 'done'];
+  const past = ['opty', 'workday', 'chisum', 'paint', 'graphic', 'delivery', 'done'];
   add('mid', 'עברה את השרטט בלי פריטים', os.filter(o => past.includes(o.stage) && !arr(o.items).length).map(label), null);
   add('mid', 'מחיר נעול בלי סכום סופי', os.filter(o => o.pricesLockedAt && !(Number(o.totalFinal) > 0)).map(label), null);
 
