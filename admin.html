@@ -441,7 +441,8 @@ label.msec-t{display:block;}
   <script src="lg-sketch-editor.js?v=20261019"></script>
   <!-- אייקוני SVG. עוקב אחרי הוספות DOM, כי רוב הממשק כאן נבנה מ-JS. -->
   <script src="lg-icons.js?v=20261103"></script>
-  <script src="wa-inbound-panel.js"></script>
+  <script src="pricelist-ask.js?v=20261202a"></script>
+  <script src="wa-inbound-panel.js?v=20261202a"></script>
   <script src="agents-dash.js?v=20261111c"></script>
   <script src="sq-assign.js?v=20261023h"></script>
   <script src="sq-new-order.js?v=20261113"></script>
@@ -2477,6 +2478,74 @@ function createClientPriceList(){
   _priceSave({ clientKeys: { [k]: name }, clients: Object.keys(list).length ? { [k]: list } : {},
                note: 'מחירון חדש · ' + name + (from==='global' ? ' (מהכללי)' : from.startsWith('c:') ? ' (הועתק מ־' + _priceClientName(from.slice(2)) + ')' : '') },
              'נוצר מחירון ל־' + name);
+}
+
+// ── "ללקוח הזה אין מחירון" (בן, 2/12) — pricelist-ask.js ─────────────────
+//  נקרא מקליטות אחרי קישור מספר / מייל / קבוצה ללקוח (wa-inbound-panel.js).
+//  חבר = המחירון מחשבשבת (prices/hsLists) נכתב כמחירון הלקוח, דרך _priceSave —
+//  הזמנות פתוחות נשארות במחיר שלהן, כמו בכל שינוי מחיר. "בלי מחירון" = prices/noListOk.
+async function lgPriceListAsk(cid){
+  try {
+    if(typeof lgPriceListNeedsAsk !== 'function' || !cid) return;
+    const k = String(cid);
+    const P = (_pricesRaw && _pricesRaw.hsLists) ? _pricesRaw : ((await _lgDb.ref('prices').once('value')).val() || {});
+    if(!lgPriceListNeedsAsk(k, P)) return;
+    const lists = P.hsLists || {};
+    if(!Object.keys(lists).length) return;
+    const acc  = hashavshevetAccountsMap[k] || {};
+    const name = String(acc.name || k).trim();
+    const sug  = lgPriceListSuggest(name, lists);
+    const all  = Object.entries(lists).sort((a,b) => String(a[1].name).localeCompare(String(b[1].name), 'he'));
+    const meta = P.hsListsMeta || {};
+    const old = document.getElementById('plAsk'); if(old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'plAsk';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
+    const btn = 'min-height:44px;padding:0 14px;border-radius:8px;font-family:Heebo,sans-serif;font-size:15px;font-weight:700;cursor:pointer;';
+    const when = meta.fileDate ? ' מ־' + meta.fileDate.split('-').reverse().slice(0, 2).join('/') : '';
+    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-labelledby="plAskT" dir="rtl" style="background:var(--surface);color:var(--text);border-radius:12px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-family:Heebo,sans-serif">'
+      + '<h3 id="plAskT" style="margin:0 0 6px;font-size:18px">💲 ללקוח הזה אין מחירון</h3>'
+      + '<p style="margin:0 0 12px;font-size:14px;line-height:1.5"><b>' + lgEsc(name) + '</b> (כרטיס ' + lgEsc(k) + '). בלי מחירון ההזמנות שלו יישלחו לחשבשבת <b>במחיר הכללי</b>.</p>'
+      + (sug.length
+          ? '<div style="font-size:13px;color:var(--muted);margin-bottom:6px">מחירון מחשבשבת שמתאים לשם:</div>'
+            + sug.map((x, i) => '<label style="display:flex;gap:8px;align-items:center;min-height:40px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;cursor:pointer">'
+              + '<input type="radio" name="plPick" value="' + lgEsc(x.no) + '"' + (i ? '' : ' checked') + '><span><b>' + lgEsc(x.name) + '</b> · מחירון ' + lgEsc(x.no) + ' · ' + x.n + ' מק"טים</span></label>').join('')
+          : '<div style="font-size:13px;color:var(--muted);margin-bottom:6px">לא מצאתי מחירון בשם דומה. אפשר לבחור מהרשימה:</div>')
+      + '<label style="display:block;font-size:13px;color:var(--muted);margin:8px 0 4px" for="plOther">' + (sug.length ? 'או מחירון אחר:' : 'מחירון מחשבשבת:') + '</label>'
+      + '<select id="plOther" style="width:100%;min-height:44px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:Heebo,sans-serif;font-size:14px">'
+      + '<option value="">' + (sug.length ? '— לפי הסימון למעלה —' : '— בחר מחירון —') + '</option>'
+      + all.map(([no, L]) => '<option value="' + lgEsc(no) + '">' + lgEsc(L.name) + ' · ' + lgEsc(no) + ' (' + L.n + ')</option>').join('') + '</select>'
+      + '<div style="display:grid;gap:8px;margin-top:14px">'
+      + '<button type="button" data-pl="go" style="' + btn + 'border:0;background:var(--gold);color:var(--on-gold)">✓ חבר את המחירון</button>'
+      + '<button type="button" data-pl="none" style="' + btn + 'border:1px solid var(--border);background:var(--bg);color:var(--text)">בלי מחירון — מחיר כללי (לא לשאול שוב)</button>'
+      + '<button type="button" data-pl="later" style="' + btn + 'border:0;background:none;color:var(--muted);font-weight:500">אחר כך</button></div>'
+      + '<p style="margin:10px 0 0;font-size:12px;color:var(--muted)">המחירונים מהקובץ של חשבשבת' + lgEsc(when) + '. אחרי החיבור אפשר לשנות מחירים ב"מחירון מק״טים" ← לקוחות.</p></div>';
+    document.body.appendChild(ov);
+    const close = () => ov.remove();
+    ov.addEventListener('keydown', e => { if(e.key === 'Escape') close(); });
+    ov.addEventListener('click', async e => {
+      if(e.target === ov){ close(); return; }
+      const b = e.target.closest('[data-pl]'); if(!b) return;
+      if(b.dataset.pl === 'later'){ close(); return; }
+      if(b.dataset.pl === 'none'){
+        try { await _lgDb.ref('prices/noListOk/' + k).set({ at: Date.now(), name }); showToast('✓ ' + name + ' — מחיר כללי'); }
+        catch(er){ console.error(er); showToast('⚠️ לא נשמר'); }
+        close(); return;
+      }
+      const other = ov.querySelector('#plOther').value, r = ov.querySelector('input[name=plPick]:checked');
+      const no = other || (r && r.value);
+      if(!no){ showToast('בחר מחירון'); return; }
+      const L = lists[no]; if(!L){ showToast('המחירון לא נמצא'); return; }
+      b.disabled = true;
+      const a = lgPriceListAttach(k, name, no, L, Date.now());
+      const plan = await _priceSave(a.change, 'מחירון ' + L.name + ' חובר ל־' + name);
+      if(plan){
+        try { await _lgDb.ref('prices/clientPriceList/' + k).set(a.map); await _lgDb.ref('prices/noListOk/' + k).remove(); } catch(er){ console.error(er); }
+        close();
+      } else b.disabled = false;
+    });
+    setTimeout(() => { const f = ov.querySelector('[data-pl="go"]'); if(f) f.focus(); }, 30);
+  } catch(e){ console.error('lgPriceListAsk:', e); }
 }
 
 function deleteClientPriceList(k){

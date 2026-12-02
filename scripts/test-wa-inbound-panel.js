@@ -417,7 +417,7 @@ const act = (db, body, over = {}) => drain.handleAdmin(body, { db, by: '05200000
     check('M1 the panel listens to emailInbound', /ref\(\s*['"`]emailInbound['"`]\s*\)/.test(P), true);
     check('M1 and loads the sketch only through the sketch layer', /\.sketch\b|files\.f0/.test(P), false);
     const A = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
-    check('M2 admin.html loads the panel', /<script src="wa-inbound-panel\.js"><\/script>/.test(A), true);
+    check('M2 admin.html loads the panel', /<script src="wa-inbound-panel\.js(\?v=\w+)?"><\/script>/.test(A), true);
     check('M2 and the queue has the intake button', /id="waInBtn"/.test(A), true);
     check('M2 the panel has a tab per channel', [/data-tab="whatsapp"/.test(A), /data-tab="email"/.test(A)], [true, true]);
     check('M2 the customer picker sits outside the live-refreshed list', A.indexOf('id="waInPick"') > A.indexOf('id="waInList"></div>'), true);

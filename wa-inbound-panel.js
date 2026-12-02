@@ -454,6 +454,11 @@ if (typeof document !== 'undefined') (function () {
     if (action === 'unlink' && !confirm('לנתק את הקבוצה? תמונות חדשות ממנה לא ייכנסו לתור.')) return;
     const r = await post({ action: action === 'link' ? 'link-group' : 'unlink-group', key, customerId: customerId || '' });
     if (!r.ok) alert(r.message || 'הפעולה לא בוצעה');
+    else if (action === 'link') askPriceList(customerId);
+  }
+  //  אחרי קישור: לכרטיס אין מחירון? → חלון "ללקוח הזה אין מחירון" (admin.html, בן 2/12)
+  function askPriceList(customerId) {
+    if (customerId && typeof window.lgPriceListAsk === 'function') window.lgPriceListAsk(customerId);
   }
   //  "＋ הוסף" — בן מקליד מספר / כתובת, ואז אותו בורר לקוח כמו "קשר ללקוח"
   function addByHand(kind) {
@@ -469,6 +474,7 @@ if (typeof document !== 'undefined') (function () {
     if (!name) return;
     const r = await post({ action: name, key, customerId: customerId || '', manual: manual === true });
     if (!r.ok) alert(r.message || 'הפעולה לא בוצעה');
+    else if (action === 'link') askPriceList(customerId);
   }
   async function emailAct(key, action, customerId, manual) {
     if (action === 'unlink' && !confirm('לנתק את הכתובת? מיילים חדשים ממנה לא ייכנסו לתור, והיא לא תקבל יותר הודעות.')) return;
@@ -476,6 +482,7 @@ if (typeof document !== 'undefined') (function () {
     if (!name) return;
     const r = await post({ channel: 'email', action: name, key, customerId: customerId || '', manual: manual === true });
     if (!r.ok) alert(r.message || 'הפעולה לא בוצעה');
+    else if (action === 'link') askPriceList(customerId);
   }
   async function textAct(key, action, customerId) {
     if (action === 'remove' && !confirm('להפסיק לפתוח הזמנות מטקסט ללקוח הזה?')) return;
