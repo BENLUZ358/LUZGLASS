@@ -82,7 +82,7 @@ const call = async (db, body) => {
     const F = fs.readFileSync(path.join(__dirname, '..', 'firebase-db.js'), 'utf8');
     assert.ok(/nextStage === 'done' \|\| nextStage === 'delivery'\) && typeof _lgAuthPost/.test(F));
     const W = fs.readFileSync(path.join(__dirname, '..', 'workday.html'), 'utf8');
-    assert.strictEqual((W.match(/onlyReadyTo: true \}\)/g) || []).length, 3);
+    assert.strictEqual((W.match(/onlyReadyTo: true \}\)/g) || []).length, 4);   // 2/12: +1 צבע/CNC (_advanceFromStage)
   });
   console.log(fail ? fail + ' FAILED' : 'all passed (' + pass + ')'); process.exit(fail ? 1 : 0);
 })();

@@ -31,6 +31,7 @@ const parts = [
   SRC.match(/function _lgItemHasSurfaceWork[\s\S]*?\n}/),
   SRC.match(/function _lgItemIsMirror[\s\S]*?\n}/),
   SRC.match(/function lgSplitFactoryItems[\s\S]*?\n}/),
+  SRC.match(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/),   // lgItemGoesToFactory / lgItemIsCnc (2/12)
 ];
 if (parts.some(p => !p)) {
   console.error('FAIL  could not extract the split helpers from firebase-db.js');
@@ -151,10 +152,10 @@ const TRACKS = (workday.match(/const LG_TRACK = \{[\s\S]*?\n\};/) || [''])[0];
 check('workday declares both tracks in one place',
       /chisum:[\s\S]*triplex:/.test(TRACKS), true);
 for (const field of ['idxsField', 'flagField', 'reportId', 'idxsOf']) {
-  check(`both tracks declare ${field}`, (TRACKS.match(new RegExp(field + ':', 'g')) || []).length, 2);
+  check(`all three tracks declare ${field}`, (TRACKS.match(new RegExp(field + ':', 'g')) || []).length, 3);   // chisum, triplex, cnc (2/12)
 }
-check('both resolve their panels through lgSplitFactoryItems',
-      (TRACKS.match(/lgSplitFactoryItems\(/g) || []).length, 2);
+check('all three resolve their panels through lgSplitFactoryItems',
+      (TRACKS.match(/lgSplitFactoryItems\(/g) || []).length, 3);
 
 {
   /* A writer that ignored its track would mark the chisum field from the

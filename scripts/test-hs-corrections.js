@@ -25,6 +25,7 @@ const ctx = {
 vm.createContext(ctx);
 const pick = re => { const m = FB.match(re); if (!m) { console.error('FAIL  could not find ' + re); process.exit(1); } return m[0]; };
 vm.runInContext([
+  pick(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/),   // lgItemIsCnc — the normaliser marks CNC as chisum (2/12)
   pick(/function _lgClean[\s\S]*?\n}/),
   pick(/function lgNormalizeOrder[\s\S]*?\n}/),
   pick(/function lgPriceClientName[\s\S]*?\n}/),

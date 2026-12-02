@@ -360,6 +360,19 @@ function unavClose(){document.getElementById('unavSidebar').classList.remove('mo
 .mit-geo{flex:1 0 100%;display:flex;justify-content:center;}
 .mit-geo:empty{display:none;}
 .mit-geo svg{height:150px;max-width:100%;color:var(--text);}
+.mit-brk-btn{min-height:44px;padding:0 10px;border:1px solid rgba(192,57,43,0.45);border-radius:6px;background:rgba(192,57,43,0.07);color:#c0392b;font-size:13px;font-weight:800;cursor:pointer;}
+.mit-brk{background:rgba(192,57,43,0.12);color:#c0392b;font-weight:800;}
+#bbOv{position:fixed;inset:0;background:rgba(26,23,20,0.6);z-index:700;display:none;align-items:center;justify-content:center;padding:16px;}
+#bbOv .bb-box{background:var(--surface,#fff);color:var(--text,#1a1714);border-radius:12px;max-width:440px;width:100%;box-sizing:border-box;padding:18px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,0.35);direction:rtl;}
+#bbOv .bb-t{margin:0 0 8px;font-size:19px;font-weight:900;color:#c0392b;}
+#bbOv .bb-head{font-size:15px;font-weight:800;}
+#bbOv .bb-item{font-size:14px;margin:2px 0 12px;}
+#bbOv .bb-sub{font-size:13px;font-weight:800;margin-bottom:4px;}
+#bbOv .bb-list{list-style:none;margin:0 0 14px;padding:0;font-size:13.5px;line-height:1.7;}
+#bbOv .bb-btns{display:flex;gap:8px;flex-wrap:wrap;}
+#bbOv .bb-btns button{min-height:44px;padding:0 14px;border-radius:8px;font-size:14px;font-weight:800;cursor:pointer;border:1px solid var(--border,#ccc);background:var(--surface,#fff);color:var(--text,#1a1714);}
+#bbOv .bb-yes{background:#c0392b !important;color:#fff !important;border-color:#c0392b !important;margin-inline-start:auto;}
+#bbOv .bb-yes:disabled{opacity:0.6;}
 .mit-lbl-sh{min-height:44px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);font-size:13px;font-weight:700;cursor:pointer;}
 .mit-lbl-all{font-size:12px;padding:4px 10px;min-height:36px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;}
 .mit-d{color:var(--muted);white-space:nowrap;}
@@ -455,6 +468,7 @@ label.msec-t{display:block;}
   <script src="opty-layout.js?v=20261202a"></script>
   <script src="order-eta.js?v=20261117a"></script>
   <script src="stage-move.js?v=20261202c"></script>
+  <script src="board-broken.js?v=20261202a"></script>
   <script src="order-labels.js?v=20261117"></script>
 </head>
 <body>
@@ -1335,6 +1349,8 @@ async function modInvPrint(key, btn){
 
 function _modItemsHtml(items){
   if(!items || !items.length) return '<div class="mit-empty">אין פריטים</div>';
+  const _bo = typeof orders !== 'undefined' && typeof eid !== 'undefined' && orders.find(x => String(x.id) === String(eid));
+  const _bk = _bo && typeof lgBoardCanBreak === 'function' && lgBoardCanBreak(_bo);
   return items.map((i, idx) => `
     <div class="mit">
       <span class="mit-n">${lgEsc(i.name||'פריט')}</span>
@@ -1346,8 +1362,49 @@ function _modItemsHtml(items){
       ${(() => { const c = typeof lgOptyCutState === 'function' && lgOptyCutState(i.optyCut, lgOptyTodayIso()); return c ? `<span class="mit-t ${c.cut ? 'mit-cut' : 'mit-tocut'}">${lgEsc(c.label)}</span>` : ''; })()}
       ${i.w && i.h ? `<button type="button" class="mit-lbl" title="הדפס מדבקה" aria-label="הדפס מדבקה לפריט ${idx+1}" onclick="modLabel(${idx})">🏷</button>` : ''}
       ${i.optyShape && i.w && i.h ? `<button type="button" class="mit-lbl-sh" title="מדבקה עם ציור הצורה" aria-label="הדפס מדבקה עם הצורה לפריט ${idx+1}" onclick="modLabel(${idx}, true)">🏷 עם צורה</button>` : ''}
+      ${!_bk ? '' : lgBoardBrokenOpen(_bo, idx)
+        ? '<span class="mit-t mit-brk">💥 כבר בשבר</span>'
+        : `<button type="button" class="mit-brk-btn" title="הגדר כשבר — לתחנת הבדיקה" aria-label="הגדר את פריט ${idx+1} כשבר" onclick="modBrokenAsk(${idx})">💥 שבר</button>`}
       ${i.optyShape ? `<div class="mit-geo" data-shape="${lgEsc(i.optyShape)}"></div>` : ''}
     </div>`).join('') + (setTimeout(_modFillGeos, 0), '');
+}
+// ── 💥 שבר מחלון ההזמנה (בן, 2/12) — board-broken.js ──
+//  הגדר פריט כשבר → חלון שאומר מה יקרה → brokenChisum/<פריט> עם redoAt → תחנת הבדיקה
+function modBrokenAsk(idx){
+  const o = orders.find(x => String(x.id) === String(eid)); if(!o) return;
+  let ov = document.getElementById('bbOv');
+  if(!ov){
+    ov = document.createElement('div'); ov.id = 'bbOv';
+    ov.addEventListener('click', e => { if(e.target === ov) modBrokenClose(); });
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = lgBoardBrokenDialogHtml(o, idx);
+  ov.style.display = 'flex';
+  const y = document.getElementById('bbYes'); if(y) y.focus();
+}
+function modBrokenClose(){ const ov = document.getElementById('bbOv'); if(ov){ ov.style.display = 'none'; ov.innerHTML = ''; } }
+function modBrokenSketch(){
+  const img = document.querySelector('#mbody img[data-sketch-for]');
+  if(img && img.src) previewSketchSrc(img.src); else showToast('אין סקיצה להזמנה הזו');
+}
+async function modBrokenDo(idx){
+  const o = orders.find(x => String(x.id) === String(eid)); if(!o) return;
+  const btn = document.getElementById('bbYes');
+  if(!btn || btn.disabled) return;
+  if(lgBoardBrokenOpen(o, idx)){ modBrokenClose(); showToast('הפריט כבר רשום כשבר'); return; }
+  btn.disabled = true; btn.textContent = 'שומר…';
+  try {
+    await updateOrder(String(o.id), lgBoardBrokenPatch(o, idx, Date.now()));
+    modBrokenClose();
+    showToast('💥 נרשם שבר — עבר לתחנת הבדיקה');
+    const fresh = orders.find(x => String(x.id) === String(o.id));
+    const el = document.getElementById('itemsPreview');
+    if(fresh && el && String(eid) === String(o.id)) el.innerHTML = _modItemsHtml(fresh.items || []);
+  } catch(e){
+    console.error('modBrokenDo:', e);
+    btn.disabled = false; btn.textContent = '💥 כן, שבר';
+    showToast('⚠️ לא נשמר — בדוק חיבור');
+  }
 }
 //  ציור הצורה מאופטי-ווי מתחת לפריט — meta/optyGeo/<מספר>, נטען פעם אחת לכל צורה
 const _modGeo = {};

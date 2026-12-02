@@ -49,6 +49,7 @@ function makeCtx(orders, opts) {
     document: { getElementById: id => (id === 'fClient' ? { value: opts.client || '' } : null) },
   });
   vm.runInContext([
+    DB.match(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/)[0],   // lgItemGoesToFactory (2/12)
     bodyOf(DB, 'lgGlassLabelOf'), bodyOf(DB, 'lgIdxsObj'), bodyOf(DB, 'lgArrivedIdxs'), bodyOf(DB, 'lgWorkdayLeft'),
     bodyOf(WD, 'glassMatches'), bodyOf(WD, '_wdBuildable'), bodyOf(WD, '_wdUnavailIdxs'),
     constOf(WD, 'WD_OPTY_DEFAULTS'),

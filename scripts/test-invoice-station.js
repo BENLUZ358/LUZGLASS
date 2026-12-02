@@ -50,6 +50,7 @@ const pick = re => {
   return m[0];
 };
 vm.runInContext([
+  pick(/\/\/ ── PAINT-CNC START[\s\S]*?\/\/ ── PAINT-CNC END/),   // lgItemIsCnc — the normaliser marks CNC as chisum (2/12)
   pick(/function _lgClean[\s\S]*?\n}/),
   pick(/function lgNormalizeOrder[\s\S]*?\n}/),
   pick(/\/\/ ─── 9א\.[\s\S]*?\nasync function lgMarkInvoiced[\s\S]*?\n}/),

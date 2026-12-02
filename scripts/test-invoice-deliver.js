@@ -532,6 +532,8 @@ async function test(name, fn) { await fn(); passed++; console.log('ok ' + name);
   });
   await test('delivery line: pickup customer (not isDelivery) — no line', async () => {
     const db = delivDb('14201', { '0500000000': { customerId: '14201', phone: '0500000000' } });
+    Object.values(db._data.waGroups).forEach(g => { g.customerId = '14201'; });   // 3150 = הובלות מ-2/12
+    Object.values(db._data.waMeta.emailSenders).forEach(g => { g.customerId = '14201'; });
     await D.lgInvoiceDeliver(db, 'k1', { now: NOW, drain: noDrain });
     assert.equal(Object.values(db._data.waOutbox)[0].deliveryTomorrow, false);
   });
