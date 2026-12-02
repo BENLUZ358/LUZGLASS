@@ -119,6 +119,10 @@ check('names: all 54 OptyWay glass types get Hebrew words', (() => {
 // ── Task 9: work estimate ──
 {
   const geos = { 274378: geoOf('274378') };
+  //  כותרת דף הלוח (בן, 2/12) — הדוגמה מהתמונה: M00519 לוח 1, 08C
+  const he = L.lgOptySheetHead({ L: 3300, H: 2140, pieces: [{ w: 500, h: 1992 }, { w: 379, h: 1992 }, { w: 379, h: 1992 }, { w: 1992, h: 680 }, { w: 1992, h: 702 }, { w: 2002, h: 722.1 }] }, '08C');
+  check('sheet head: waste like OptyWay (0.36 m², 5.06%)', [he.wasteM2, Math.abs(he.wastePct - 5.06) < 0.05, he.pieces, he.thick], [0.36, true, 6, '8']);
+  check('sheet head: laminated thickness, empty sheet', [L.lgOptySheetHead({ L: 10, H: 10 }, '03+3S').thick, L.lgOptySheetHead(null, '').wastePct], ['3+3', 0]);
   const st0 = L.lgOptySheetStats(sh[0], geos);
   check('sheet stats: pieces, m² (placed sizes), features from the shape', [st0.pieces, st0.m2, st0.features], [4, 3.08, S.lgOptyFeatures(geos[274378]).length]);
   check('sheet stats: no drawings → 0 features', L.lgOptySheetStats(sh[0], {}).features, 0);

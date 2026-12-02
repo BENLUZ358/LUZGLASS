@@ -364,6 +364,17 @@ function lgOptySheetStats(sheet, geos) {
   if (sheet.feat != null && !Object.keys(gs).length) features = Number(sheet.feat) || 0;   // נספר בקליטה (קבצי ה-.dat)
   return { pieces: (sheet.pieces || []).length, m2: Math.round(m2 * 100) / 100, features };
 }
+//  כותרת דף הלוח בעברית (בן, 2/12: "ככה אני רוצה שייראה הדפים של האופטימיזציה — רק בעברית").
+//  פחת = שטח הלוח פחות שטח הזכוכיות (כמו באופטי-ווי: 3300×2140 → 0.36 מ"ר, 5.06%). עובי מקוד החומר (08C → 8, 03+3S → 3+3).
+function lgOptySheetHead(sheet, matCode) {
+  const s = sheet || {}, L = Number(s.L) || 0, H = Number(s.H) || 0;
+  const sheetM2 = L * H / 1e6, used = (s.pieces || []).reduce((a, p) => a + (Number(p.w) || 0) * (Number(p.h) || 0) / 1e6, 0);
+  const waste = Math.max(0, sheetM2 - used);
+  const m = /^0*(\d+)(?:\+0*(\d+))?/.exec(String(matCode || ''));
+  return { L, H, pieces: (s.pieces || []).length, sheetM2: Math.round(sheetM2 * 100) / 100, usedM2: Math.round(used * 100) / 100,
+    wasteM2: Math.round(waste * 100) / 100, wastePct: sheetM2 ? Math.round(waste / sheetM2 * 10000) / 100 : 0,
+    thick: m ? (m[2] ? m[1] + '+' + m[2] : m[1]) : '' };
+}
 function lgOptyUnits(st, model) {
   const w = (model && model.weights) || LG_OPTY_W0, s = st || {};
   return Math.round(((w.sheet || 0) * (s.sheets == null ? 1 : s.sheets) + (w.piece || 0) * (s.pieces || 0)
@@ -427,5 +438,5 @@ function lgOptyHours(units, model) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyLooseLabels, lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
+  module.exports = { lgOptySheetHead, lgOptyLooseLabels, lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
 }

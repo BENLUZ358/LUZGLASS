@@ -520,7 +520,7 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="opty-paradox.js?v=20261116c"></script>
 <script src="opty-match.js?v=20261118a"></script>
 <script src="opty-shape.js?v=20261116d"></script>
-<script src="opty-layout.js?v=20261201a"></script>
+<script src="opty-layout.js?v=20261202a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
 <script src="opty-report.js?v=20261202c"></script>
 <script src="lg-qr.js?v=20261117"></script>
@@ -1852,7 +1852,7 @@ function sheetsPrintPlan(jobs) {
     seq.forEach(x => { const g = groups[groups.length - 1]; if (g && g.sheet === x.sheet) g.to = x.sheetNo; else groups.push({ sheet: x.sheet, from: x.sheetNo, to: x.sheetNo, total: x.total }); });
     const pcs = seq.reduce((n, x) => n + x.sheet.pieces.length, 0);
     return { job: rec.job, head: `${rec.job} · ${matLbl(rec)} · יום עבודה ${dmy(rec.day)} · ${seq.length} לוחות · ${pcs} זכוכיות`,
-      blocks: groups.map(g => { const n = g.to - g.from + 1; return { sheet: g.sheet, info,
+      blocks: groups.map(g => { const n = g.to - g.from + 1; return { sheet: g.sheet, info, rec, from: g.from, to: g.to, total: g.total, n,
         title: `${rec.job} · ${n > 1 ? 'לוחות ' + g.from + '–' + g.to + '/' + g.total + ' (×' + n + ')' : 'לוח ' + g.from + '/' + g.total} · ${matLbl(rec)} · ${Math.round(g.sheet.L)}×${Math.round(g.sheet.H)} · ${g.sheet.pieces.length} זכוכיות`,
         rows: g.sheet.pieces.map(p => { const r = info[p.pos] || {}, x = lkOf(lk, p);
           return [String(p.order), p.shape || '—', x ? x.o.orderClient : r.client || '', x ? x.o.sketchName : r.name || '', Math.round(r.w || p.w) + '×' + Math.round(r.h || p.h)]; }) }; }) };
@@ -1879,14 +1879,18 @@ async function renderSheetPages(plan) {
     for (const b of j.blocks) {
       const c = document.createElement('canvas'); c.width = PW; c.height = PH; pages.push(c);
       x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, PW, PH);
-      txt(j.head, 26, M + 14, false);
-      txt(b.title, 34, M + 60, true);
-      const top = M + 100, h = PH - M - 50 - top;
+      const hd = sheetHeadDraw(x, b, PW, M, pages.length);
+      const top = hd + 56, h = PH - M - 110 - top;
       const sc = Math.min(W / b.sheet.L, h / b.sheet.H), dw = b.sheet.L * sc, dh = b.sheet.H * sc;
-      const dx = M + (W - dw) / 2, dy = top + (h - dh) / 2;
+      const dx = M + (W - dw) / 2, dy = top;
+      //  מעל הציור (כמו באופטי-ווי): עבודה · מידת לוח × חזרות, ומספר הלוח בצד
+      x.fillStyle = '#000'; x.textBaseline = 'alphabetic'; x.font = '700 34px Heebo, Arial, sans-serif';
+      x.direction = 'ltr'; x.textAlign = 'left'; x.fillText(`${b.rec.job}   ${Math.round(b.sheet.L)} × ${Math.round(b.sheet.H)} × ${b.n}`, dx, dy - 14);
+      x.textAlign = 'right'; x.fillText(b.n > 1 ? `${b.from}–${b.to}/${b.total}` : `${b.from}/${b.total}`, dx + dw, dy - 14);
       const img = await _svgImg(lgOptyLayoutSvg(b.sheet, b.info, GEOS, { bold: true }));
       x.drawImage(img, dx, dy, dw, dh);
       x.strokeStyle = '#000'; x.lineWidth = 4; x.strokeRect(dx, dy, dw, dh);
+      x.font = '700 44px Heebo, Arial, sans-serif'; x.textAlign = 'center'; x.direction = 'ltr'; x.fillText(String(b.rec.mat || ''), PW / 2, dy + dh + 56);
     }
     out.push({ job: j.job, pages: pages.map((c, i) => {
       x = c.getContext('2d'); txt(j.job + ' · עמוד ' + (i + 1) + '/' + pages.length, 22, PH - 26, false);
@@ -1894,6 +1898,30 @@ async function renderSheetPages(plan) {
     }) });
   }
   return out;
+}
+//  כותרת הדף בעברית, בסידור של אופטי-ווי (בן, 2/12): מימין "הזמנת עבודה" ו"חומר", משמאל "פרטי הלוח". מחזיר איפה נגמרה.
+function sheetHeadDraw(x, b, PW, M, pageNo) {
+  const hd = lgOptySheetHead(b.sheet, b.rec.mat), W = PW - 2 * M, R = PW - M, colW = (W - 40) / 2, LR = M + colW;
+  const now = new Date(), p2 = n => String(n).padStart(2, '0');
+  const font = (px, bold) => { x.font = (bold ? '700 ' : '400 ') + px + 'px Heebo, Arial, sans-serif'; };
+  const at = (t, px, xx, yy, align, bold) => { font(px, bold); x.fillStyle = '#000'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.textAlign = align; x.fillText(String(t == null ? '' : t), xx, yy); };
+  //  שורה עליונה
+  at('הדפסת אופטימיזציה', 32, R, M + 20, 'right', true);
+  at('מאגר עבודה · LuzGlass', 22, PW / 2, M + 22, 'center');
+  at(`הודפס ${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}`, 22, M, M + 22, 'left');
+  x.fillStyle = '#000'; x.fillRect(M, M + 46, W, 2);
+  const bar = (title, xr, w, y) => { x.fillStyle = '#c8c8c8'; x.fillRect(xr - w, y, w, 40); at(title, 26, xr - 12, y + 21, 'right', true); return y + 52; };
+  const rows = (list, xr, y) => { list.forEach(([k, v]) => { at(k, 23, xr - 12, y + 14, 'right'); at(v, 23, xr - 250, y + 14, 'right', true); y += 36; }); return y; };
+  const day = String(b.rec.day || '').split('-').reverse().join('/');
+  const cut = b.rec.marks && b.rec.marks[b.from];
+  let yR = bar('הזמנת עבודה', R, colW, M + 66);
+  yR = rows([['מספר עבודה', b.rec.job], ['יום עבודה', day], ['יחידות', 'מ"מ · מ"ר'], ['מצב', cut ? 'נחתך' : 'לחיתוך']], R, yR);
+  yR = bar('חומר', R, colW, yR + 10);
+  yR = rows([['קוד חומר', b.rec.mat || ''], ['תיאור', (matLbl(b.rec).split(' · ')[1] || b.rec.matName || '')], ['עובי', hd.thick ? hd.thick + ' מ"מ' : '']], R, yR);
+  let yL = bar('פרטי הלוח', LR, colW, M + 66);
+  yL = rows([['אורך (X)', Math.round(hd.L) + ' מ"מ'], ['רוחב (Y)', Math.round(hd.H) + ' מ"מ'], ['לוח', b.n > 1 ? b.from + '–' + b.to + ' מתוך ' + b.total : b.from + ' מתוך ' + b.total],
+    ['חזרות', String(b.n)], ['זכוכיות', String(hd.pieces)], ['שטח זכוכית', hd.usedM2 + ' מ"ר'], ['פחת כולל', hd.wasteM2 + ' מ"ר'], ['פחת באחוזים', hd.wastePct + '%']], LR, yL);
+  return Math.max(yR, yL);
 }
 //  ישר ל-Brother (בן, 17/11): עמודים → תור ההדפסות (printer a4) → הכלי במחשב במשרד. עבודה לכל אופטימיזציה.
 async function printSheets(jobs) {
