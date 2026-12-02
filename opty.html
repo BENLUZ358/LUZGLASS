@@ -521,7 +521,7 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261201a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261202a"></script>
+<script src="opty-report.js?v=20261202b"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1201,6 +1201,8 @@ const repRowsOf = b => (b && Array.isArray(b.rows) ? b.rows : Object.values((b &
 const repWhen = b => { if (b && b.legacy && b.legacy.day) return 'ישן · חיתוך ' + b.legacy.day.slice(8, 10) + '/' + b.legacy.day.slice(5, 7); const d = new Date(Number(b.at) || 0), t = lgOptyTodayIso(), y = lgOptyTodayIso(Date.now() - 86400000), iso = b.date || lgOptyTodayIso(Number(b.at));
   return (iso === t ? 'היום' : iso === y ? 'אתמול' : iso.slice(8, 10) + '/' + iso.slice(5, 7)) + (b.at && !b.legacy ? ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') : ''); };
 const REP_NOTE_KINDS = ['chisum', 'paint', 'cnc', 'triplex'];
+//  טריפלקס — בזוגות (בן, 2/12)
+const repUnits = (k, u) => k === 'triplex' ? _repNoteQty('triplex', u) + ' זוגות' : u + ' יח׳';
 //  שבב לכל תעודה שיש בדוח: כהה = הודפסה ✓, מסגרת = עוד לא
 function repChips(b) {
   const s = lgOptyRepSummary(repRowsOf(b)), n = b.notes || {};
@@ -1254,7 +1256,7 @@ function repCard(b, big) {
   const pb = (attrs, t) => `<button class="sm rb-print" type="button" ${attrs}>${t}</button>`;
   const print = pb(`data-rprint="report" data-rno="${no}"`, '🖨 דוח חיסום לפי לקוח')
     + (s.by.triplex ? pb(`data-rprint="report-triplex" data-rno="${no}"`, '🖨 דוח טריפלקס לפי לקוח') : '')
-    + REP_NOTE_KINDS.filter(k => s.by[k]).map(k => pb(`data-rprint="${k}" data-rno="${no}"`, `🖨 תעודת ${esc(LG_REPORT_KINDS[k].he)} ${no} (${s.by[k]} יח׳)`)).join('');
+    + REP_NOTE_KINDS.filter(k => s.by[k]).map(k => pb(`data-rprint="${k}" data-rno="${no}"`, `🖨 תעודת ${esc(LG_REPORT_KINDS[k].he)} ${no} (${repUnits(k, s.by[k])})`)).join('');
   const lbl = (s.by.chisum ? `<button class="sm rb-lbl" type="button" data-rlbl="${no}">🏷 מדבקות לפי לקוח</button>` : '')
     + (s.by.paint ? `<button class="sm rb-lbl" type="button" data-rlbl="${no}" data-rkind="paint">🎨 מדבקות צבע</button>` : '');
   const edit = `<button class="sm rb-edit" type="button" data-radd="${no}">+ הוסף זכוכית לדוח ${no}</button>`
@@ -1281,7 +1283,7 @@ function repRenderNotes() {
   const row = k => {
     const u = s.by[k], done = n[k], no = lgOptyBatchNoteNo(b, k);
     if (!u) return `<div class="nrow off"><div class="t"><b>${esc(LG_REPORT_KINDS[k].he)}</b><div class="note">אין בדוח הזה</div></div></div>`;
-    return `<div class="nrow"><div class="t"><b>${esc(LG_REPORT_KINDS[k].he)}</b><div class="note">${u} יח׳ · תעודה ${esc(no)} · ${done ? 'הודפסה ' + esc(repWhen({ at: done.at, date: done.date })) + ' ✓' : 'עוד לא הודפסה'}</div></div>
+    return `<div class="nrow"><div class="t"><b>${esc(LG_REPORT_KINDS[k].he)}</b><div class="note">${repUnits(k, u)} · תעודה ${esc(no)} · ${done ? 'הודפסה ' + esc(repWhen({ at: done.at, date: done.date })) + ' ✓' : 'עוד לא הודפסה'}</div></div>
       <button type="button" class="sm${done ? '' : ' gold'}" data-rprint="${k}" data-rno="${esc(b.no)}">${done ? 'הדפס שוב' : '🖨 הדפס'}</button></div>`;
   };
   $('rNotes').innerHTML = `<h3 class="rh">לאיזה דוח?</h3><div class="rpicks">${pick}</div>

@@ -172,4 +172,12 @@ check('RM5 paint keeps colour', R.lgOptyBatchRemove(RB, 'm_p', 'back', meta).pen
 check('RM6 manual del → nothing to pending', R.lgOptyBatchRemove(RB, 'm_z', 'del', meta).pend, null);
 check('RM7 unknown key → unchanged', [R.lgOptyBatchRemove(RB, 'nope', 'del', meta).row, R.lgOptyBatchRemove(RB, 'nope', 'del', meta).batch === RB], [null, true]);
 check('RM8 rows stored as object (Firebase) also work', R.lgOptyBatchRemove({ rows: { 0: RB.rows[0], 1: RB.rows[1] }, keys: {} }, 'm_z', 'del', meta).batch.rows.map(r => r.key), ['M9_1']);
+//  טריפלקס בזוגות (בן, 2/12)
+const TR = [{ src: 'opty', client: 'a', glass: '8 mm clear', mat: '08S', w: 1480, h: 1350, qty: 2, triplex: 'טריפלקס' }, { src: 'opty', client: 'a', glass: '8 mm clear', mat: '08S', w: 1180, h: 1380, qty: 8, triplex: 'טריפלקס' }, { src: 'manual', client: 'b', glass: '10 mm', w: 700, h: 700, qty: 3, triplex: 'טריפלקס' }];
+const tpm = R.lgOptyReportPrintModel('triplex', TR, '2026-12-01', 5908);
+const tcells = tpm.pages.flat().filter(l => l.cells).map(l => l.cells[3]);
+check('TP1 triplex note print: header זוגות, 2→1, 8→4, 3→1½, total 13→6½', [tpm.cols[3], tcells.sort()], ['זוגות', ['1', '1½', '4', '6½'].sort()]);
+const tht = R.lgOptyReportHtml('triplex', TR, '2026-12-01', 5908);
+check('TP2 triplex note html says זוגות and total 6½', /<th>זוגות<\/th>/.test(tht) && /<td>6½<\/td>/.test(tht), true);
+check('TP3 chisum note still כמות', /<th>כמות<\/th>/.test(R.lgOptyReportHtml('chisum', rows, '2026-11-24', 5901)), true);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

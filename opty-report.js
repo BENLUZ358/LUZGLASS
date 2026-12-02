@@ -292,6 +292,9 @@ function lgOptyReportOutDay(day) {
   const f = typeof lgOptyWorkAdd === 'function' ? lgOptyWorkAdd : (typeof require === 'function' ? require('./opty-layout.js').lgOptyWorkAdd : null);
   return f && /^\d{4}-\d{2}-\d{2}$/.test(String(day)) ? f(day, 1) : day;
 }
+//  תעודת טריפלקס (בן, 2/12): זוגות ולא זכוכיות — כמות 2 = זוג אחד. חצי זוג (כמות אי-זוגית) נכתב כ-½
+const _repNoteQty = (kind, q) => { if (kind !== 'triplex') return String(q); const n = Number(q) || 0, w = Math.floor(n / 2); return n % 2 ? (w ? w + '½' : '½') : String(w); };
+const _repNoteQtyHead = kind => kind === 'triplex' ? 'זוגות' : 'כמות';
 //  עמוד הדפסה מלא. kind: 'report' (הדוח שלנו) | chisum | paint | cnc | triplex (תעודות)
 function lgOptyReportHtml(kind, rows, day, no, outDay) {
   const printDay = /^\d{4}-\d{2}-\d{2}$/.test(String(outDay || '')) ? outDay : lgOptyReportOutDay(day);   // בן 26/11: אפשר לבחור תאריך אחר
@@ -300,11 +303,11 @@ function lgOptyReportHtml(kind, rows, day, no, outDay) {
   let body = '', cols = '';
   if (isNote) {
     const ns = lgOptyNoteRows(rows, kind), qty = ns.reduce((n, r) => n + r.qty, 0), m2 = ns.reduce((n, r) => n + r.m2, 0);
-    cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th><th>שטח</th>';
+    cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>' + _repNoteQtyHead(kind) + '</th><th>שטח</th>';
     //  תעודת צבע (בן, 1/12): שם הלקוח מעל הזכוכית שלו — כדי לדעת למי כל צבע
     const ch = (r, i) => kind === 'paint' && (!i || ns[i - 1].client !== r.client) ? `<tr class="c"><th colspan="5">${e(r.client)}</th></tr>` : '';
-    body = ns.length ? `<tbody>${ns.map((r, i) => ch(r, i) + `<tr${i % 2 ? ' class="z"' : ''}><td class="g">${r.code ? e(r.item).replace(e(r.code), "<bdi dir=\"ltr\">" + e(r.code) + "</bdi>") : e(r.item)}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td><td>${r.m2.toFixed(2)}</td></tr>`).join('')}</tbody>
-      <tbody><tr class="t all"><td colspan="3">סה"כ</td><td>${qty}</td><td>${m2.toFixed(2)}</td></tr></tbody>` : '';
+    body = ns.length ? `<tbody>${ns.map((r, i) => ch(r, i) + `<tr${i % 2 ? ' class="z"' : ''}><td class="g">${r.code ? e(r.item).replace(e(r.code), "<bdi dir=\"ltr\">" + e(r.code) + "</bdi>") : e(r.item)}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(_repNoteQty(kind, r.qty))}</td><td>${r.m2.toFixed(2)}</td></tr>`).join('')}</tbody>
+      <tbody><tr class="t all"><td colspan="3">סה"כ</td><td>${e(_repNoteQty(kind, qty))}</td><td>${m2.toFixed(2)}</td></tr></tbody>` : '';
   } else {
     cols = '<th>פריט</th><th>גובה</th><th>רוחב</th><th>כמות</th>';
     let zi = 0; const row = r => `<tr${zi++ % 2 ? ' class="z"' : ''}><td class="g"><bdi dir="ltr">${e(r.glass)}</bdi>${lgOptyRepMark(r) ? ' <small class="mk">' + lgOptyRepMark(r) + '</small>' : ''}</td><td>${e(r.h)}</td><td>${e(r.w)}</td><td>${e(r.qty)}</td></tr>`;
@@ -358,12 +361,12 @@ function lgOptyReportPrintModel(kind, rows, day, no, outDay, per) {
   const head = { company: LG_REPORT_HEAD.name, id: 'ע.מ. ' + LG_REPORT_HEAD.id, title: 'הזמנה מס׳ ' + (no || '—'),
     sub: isNote ? 'תעודת ' + K.he : (kind === 'report-triplex' ? 'דוח טריפלקס' : 'דוח חיסום'),
     date: lgOptyReportDate(printDay), orig: isNote, to: isNote ? (K.to ? 'לכבוד: ' + K.to : 'לכבוד: ____________') : '' };
-  const cols = isNote ? ['פריט', 'גובה', 'רוחב', 'כמות', 'שטח'] : ['פריט', 'גובה', 'רוחב', 'כמות'];
+  const cols = isNote ? ['פריט', 'גובה', 'רוחב', _repNoteQtyHead(kind), 'שטח'] : ['פריט', 'גובה', 'רוחב', 'כמות'];
   const lines = [];
   if (isNote) {
     const ns = lgOptyNoteRows(rows, kind);
-    ns.forEach((r, i) => { if (kind === 'paint' && (!i || ns[i - 1].client !== r.client)) lines.push({ t: 'c', text: r.client }); lines.push({ t: 'r', z: i % 2 === 1, cells: [r.item, String(r.h), String(r.w), String(r.qty), r.m2.toFixed(2)] }); });
-    if (ns.length) lines.push({ t: 't', cells: ['סה"כ', '', '', String(ns.reduce((n, r) => n + r.qty, 0)), ns.reduce((n, r) => n + r.m2, 0).toFixed(2)] });
+    ns.forEach((r, i) => { if (kind === 'paint' && (!i || ns[i - 1].client !== r.client)) lines.push({ t: 'c', text: r.client }); lines.push({ t: 'r', z: i % 2 === 1, cells: [r.item, String(r.h), String(r.w), _repNoteQty(kind, r.qty), r.m2.toFixed(2)] }); });
+    if (ns.length) lines.push({ t: 't', cells: ['סה"כ', '', '', _repNoteQty(kind, ns.reduce((n, r) => n + r.qty, 0)), ns.reduce((n, r) => n + r.m2, 0).toFixed(2)] });
   } else {
     let zi = 0;
     const sec = lgOptyReportSections(lgOptyReportFor(rows, kind));
