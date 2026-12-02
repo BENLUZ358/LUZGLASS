@@ -151,6 +151,16 @@
              background:var(--surface);border:1px solid;border-radius:10px;}
   .stv-grand-n{font-size:26px;font-weight:900;line-height:1;}
   .stv-grand-l{font-size:13px;color:var(--muted);font-weight:600;}
+  .dlv-ord{padding:10px 14px;border-top:1px solid rgba(0,0,0,0.06);}
+  .dlv-ord-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .dlv-name{font-size:17px;font-weight:900;color:var(--text);}
+  .dlv-sub{font-size:12px;color:var(--muted);font-weight:600;}
+  .dlv-qty{margin-inline-start:auto;font-size:15px;font-weight:900;color:#2980b9;}
+  .dlv-sk{padding:5px 10px;border:none;border-radius:6px;background:var(--text);color:#fff;font-family:Heebo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+  .dlv-nosk{font-size:11px;color:var(--muted);}
+  .dlv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .dlv-chip{font-size:12px;padding:3px 8px;border-radius:12px;background:rgba(41,128,185,0.10);color:#1f5f8b;font-weight:600;}
+  .dlv-sizes{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:14px;font-weight:700;color:var(--text);direction:ltr;justify-content:flex-end;}
 
   /* ── אביבי (בן, 17/11) ── כל הזמנה סגורה בשורה אחת, נפתחת לזכוכיות + סקיצה */
   .av-search{display:flex;align-items:center;gap:8px;background:var(--surface);border:2px solid #7a5a2f55;
@@ -3251,6 +3261,7 @@ const LG_STAGE_VIEW = {
 };
 
 function _stageTabHTML(cfg, cn, cOrds){
+  if(cfg.stage === 'delivery') return _deliveryCardHTML(cfg, cn, cOrds);
   const clientItems = cOrds.reduce((s,o)=>s+cfg.itemsOf(o).length, 0);
   const ids = cOrds.map(o=>String(o.id)).join(',');
 
@@ -3302,6 +3313,53 @@ function _stageTabHTML(cfg, cn, cOrds){
   </div>`;
 }
 
+
+// ── הובלות קריאות (בן, 2/12): סופרים לפני שההובלה יוצאת ─────────────────
+//  כמות אמיתית (quantity, ריק = 1), פירוט לפי סוג זכוכית, שם הזמנה גדול, סקיצה בלחיצה.
+function _dlvQty(items){ return (items || []).reduce((s, it) => s + (Number(it && it.quantity) > 0 ? Number(it.quantity) : 1), 0); }
+function _dlvChips(items){
+  const sku = (typeof skuCatalogMap !== 'undefined') ? skuCatalogMap : null;
+  return lgQtyByGlass(items, sku).map(g =>
+    `<span class="dlv-chip">${lgEsc(g.label)} <b>×${g.qty}</b></span>`).join('');
+}
+function _deliveryCardHTML(cfg, cn, cOrds){
+  const all = cOrds.reduce((a, o) => a.concat(o.items || []), []);
+  const ids = cOrds.map(o => String(o.id)).join(',');
+  const ordersHtml = cOrds.map(o => {
+    const its = o.items || [];
+    const sizes = its.map(it => {
+      const q = Number(it.quantity) > 1 ? ' ×' + Number(it.quantity) : '';
+      return `<span class="dlv-size">${lgEsc(lgDimsText(it.w, it.h))}${q}</span>`;
+    }).join('');
+    const name = o.sketchName || o.orderNum || o.type || '—';
+    const sub = (o.sketchName && o.orderNum) ? o.orderNum : '';
+    const sk = lgHasSketch(o)
+      ? `<button class="dlv-sk" onclick="showSketchPopup('${lgJsStr(String(o.id))}')">🖼 סקיצה</button>`
+      : `<span class="dlv-nosk">אין סקיצה</span>`;
+    return `<div class="dlv-ord">
+      <div class="dlv-ord-top">
+        <span class="dlv-name">${lgEsc(name)}</span>${sub ? `<span class="dlv-sub">${lgEsc(sub)}</span>` : ''}
+        <span class="dlv-qty">${_dlvQty(its)} יחידות</span>
+        ${sk}
+      </div>
+      <div class="dlv-chips">${_dlvChips(its)}</div>
+      <div class="dlv-sizes">${sizes}</div>
+    </div>`;
+  }).join('');
+  return `<div class="stv-card">
+    <div class="stv-head" style="background:${cfg.tint}">
+      <div style="min-width:0">
+        <div class="stv-client">${lgEsc(cn)}</div>
+        <div class="stv-sub"><b>${_dlvQty(all)} יחידות</b> · ${cOrds.length} ${cOrds.length===1?'הזמנה':'הזמנות'}</div>
+      </div>
+      <span class="stv-chip" style="background:${cfg.chip};color:${cfg.accent}">${cfg.chipText}</span>
+    </div>
+    ${ordersHtml}
+    <div class="stv-foot"><button class="stv-act" data-ids="${ids}" style="background:${cfg.accent}">
+      🚚 סיים הובלה${cOrds.length>1?` (${cOrds.length} הזמנות)`:''}</button></div>
+  </div>`;
+}
+
 // ממלא סקיצות של לקוח שנפתח זה עתה, ושלו בלבד.
 function _hydrateStageSketches(root){
   root.querySelectorAll('img[data-sketch-for]').forEach(el => {
@@ -3329,10 +3387,11 @@ function _renderStageTab(key){
 
   // סך כל הפריטים על פני כל הלקוחות — מה שצריך לדעת לפני שיוצאים להובלה
   const grand = cfg.showGrandTotal
-    ? (()=>{ const items = ords.reduce((s,o)=>s+cfg.itemsOf(o).length,0);
-             return `<div class="stv-grand" style="border-color:${cfg.accent}33">
-               <span class="stv-grand-n" style="color:${cfg.accent}">${items}</span>
-               <span class="stv-grand-l">${lgEsc(cfg.unit)} בסך הכל · ${ords.length} הזמנות · ${Object.keys(clientMap).length} לקוחות</span>
+    ? (()=>{ const all = ords.reduce((a,o)=>a.concat(cfg.itemsOf(o)),[]);
+             return `<div class="stv-grand" style="border-color:${cfg.accent}33;flex-wrap:wrap">
+               <span class="stv-grand-n" style="color:${cfg.accent}">${_dlvQty(all)}</span>
+               <span class="stv-grand-l">יחידות בסך הכל · ${ords.length} הזמנות · ${Object.keys(clientMap).length} לקוחות</span>
+               <div class="dlv-chips" style="flex-basis:100%">${_dlvChips(all)}</div>
              </div>`; })()
     : '';
 
