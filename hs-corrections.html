@@ -79,13 +79,13 @@ html,body{height:100%;}
 let ORDERS = [], filter = 'pending';
 const $ = id => document.getElementById(id);
 const esc = s => lgEsc(s);
-const TYPE_WORD = { dims: 'מידות', glass: 'סוג זכוכית', add: 'שורה חדשה', remove: 'שורה שנמחקה' };
+const TYPE_WORD = { dims: 'מידות', glass: 'סוג זכוכית', add: 'שורה חדשה', remove: 'שורה שנמחקה', price: 'מחיר' };
 const fmtDate = ts => !ts ? '' : new Date(Number(ts)).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' }) + ' ' +
   new Date(Number(ts)).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
 // מידות נשמרות כ"550×1885"; בתוך משפט עברי הן היו מוצגות הפוך, ולכן lgDimsText
 // (גם בתוך תיאור של שורה חדשה/שנמחקה: "שקוף 8 (8SMH) 300×400")
 const dimsIn = s => String(s).replace(/(\d+)×(\d+)/g, (_, w, h) => lgDimsText(w, h));
-const showVal = (type, v) => v === '' ? '—' : dimsIn(v);
+const showVal = (type, v) => v === '' ? '—' : type === 'price' ? v + ' ₪' : dimsIn(v);
 function toast(msg, err) {
   const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : '');
   t.setAttribute('role', err ? 'alert' : 'status'); t.textContent = msg; document.body.appendChild(t);
@@ -96,6 +96,8 @@ function instruction(r) {
   // שורות מתור הסקיצות (בן, 28/10): שורה שנוספה או נמחקה אחרי השליחה
   if (r.net.add) return `בחשבשבת: הוסף להזמנה שורה חדשה — ${dimsIn(r.net.add.to)}.`;
   if (r.net.remove) return `בחשבשבת: בטל יתרה בשורה ${r.hsLine}.`;
+  //  מחיר בלבד (בן, 2/12 — מחירון שחובר אחרי שההזמנה נשלחה): משנים את המחיר בשורה, בלי לבטל
+  if (r.net.price && Object.keys(r.net).length === 1) return `בחשבשבת: בשורה ${r.hsLine} שנה את המחיר ל־${r.net.price.to} ₪ (היה ${r.net.price.from} ₪).`;
   const what = Object.keys(r.net).map(t => TYPE_WORD[t] || t).join(' ו');
   return `בחשבשבת: בטל יתרה בשורה ${r.hsLine}, והוסף שורה ${r.hsLine} חדשה עם ה${what} החדשים.`;
 }

@@ -505,6 +505,11 @@ function brokenTag(o) {
   if (open) return `<span class="ord-broken">${open === 1 ? 'פריט שבור' : open + ' פריטים שבורים'} — עוד בחיסום</span>`;
   return o.brokenChisum ? '<span class="ord-broken back">פריט שבור חזר</span>' : '';
 }
+//  מחיר לתיקון בחשבשבת (בן, 2/12) — hsCorrections מסוג price שעוד לא סומנו "בוצע"
+function priceTag(o) {
+  const n = Object.values(o.hsCorrections || {}).filter(c => c && c.type === 'price' && !c.done).length;
+  return n ? `<span class="ord-broken">⚠ לשנות מחיר בחשבשבת (${n === 1 ? 'שורה אחת' : n + ' שורות'})</span>` : '';
+}
 function renderOrders() {
   const g = selKey && groupOf(selKey);
   if (!g) {
@@ -520,7 +525,7 @@ function renderOrders() {
       <div class="ord-row"><span class="ord-num">${esc(o.orderNum || o.id)}</span>${stChip(s)}</div>
       ${o.sketchName ? `<div class="ord-sketch">${esc(o.sketchName)}</div>` : ''}
       <div class="ord-meta">${nItems(n)}${o.date ? ' · ' + esc(o.date) : ''}</div>
-      ${brokenTag(o)}
+      ${brokenTag(o)}${priceTag(o)}
       ${partLine(o)}${hsRef(o)}</button>`;
   }).join('');
 
