@@ -269,6 +269,27 @@ body.sheet-open{overflow:hidden;}
 .rmain:disabled{opacity:.6;}
 .rmore>summary,.racts>summary{cursor:pointer;margin-top:10px;font-size:15px;font-weight:600;color:#6b5210;min-height:32px;}
 .rcard.done .racts>summary{color:#e0c47a;}
+/* כרטיס דוח — קבוצות (בן, 2/12) */
+.rsec{margin-top:14px;padding-top:10px;border-top:1px solid rgba(0,0,0,.1);}
+.rcard.done .rsec{border-top-color:rgba(255,255,255,.15);}
+.rsec-h{font-size:14px;font-weight:800;margin-bottom:8px;color:#6b5210;}
+.rcard.done .rsec-h{color:#e0c47a;}
+.rsec-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;}
+.rsec-b .sm{min-height:48px;font-size:15px;font-weight:700;width:100%;}
+.sm.rb-print{background:var(--gold);border-color:var(--gold);color:var(--on-gold);}
+.sm.rb-lbl{background:transparent;border:2px solid #3f7fbf;color:#1f5a92;}
+.rcard.done .sm.rb-lbl{color:#a9cdf0;border-color:#6aa3db;}
+.sm.rb-edit{background:transparent;border:1px dashed #9a9184;color:var(--muted);font-weight:600;}
+.rcard.done .sm.rb-edit{color:#cfc6b8;border-color:#7a7166;}
+details.redit>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;margin-bottom:0;color:var(--muted);}
+.rcard.done details.redit>summary{color:#b9b0a4;}
+details.redit[open]>summary{margin-bottom:8px;}
+.rnotes-link{display:inline-block;margin-top:8px;background:none;border:0;padding:6px 0;font:inherit;font-size:14px;font-weight:600;color:#6b5210;text-decoration:underline;cursor:pointer;}
+.rcard.done .rnotes-link{color:#e0c47a;}
+details.rprev>summary{cursor:pointer;display:flex;align-items:center;gap:6px;min-height:40px;list-style:none;}
+details.rprev>summary::-webkit-details-marker{display:none;}
+.rprev-open{margin-inline-start:auto;font-size:14px;font-weight:700;color:#6b5210;border:1px solid var(--border);border-radius:8px;padding:4px 10px;}
+details.rprev[open] .rprev-open{opacity:.5;}
 .rmore #rOut{margin-top:10px;} .rmore .radd{margin-top:10px;}
 .rno{font-size:30px;font-weight:800;color:#e0c47a;}
 .rok{display:inline-block;background:#2e7d4f;color:#fff;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;margin-inline-start:8px;vertical-align:middle;}
@@ -1221,27 +1242,32 @@ function repRender() {
       : `<button class="sm quiet" type="button" data-rhide="${esc(r.key)}">${r.hidden ? 'החזר' : 'הורד'}</button>`}</div>`).join('')}</section>`).join('');
   //  הדוח האחרון + הקודמים
   const list = repList(), last = list[0];
+  const wasOpen = new Set([...document.querySelectorAll('#pane-rep details[data-ropen][open]')].map(d => d.dataset.ropen));
   $('rLast').innerHTML = last ? repCard(last, true) : '';
   $('rPrev').innerHTML = list.length > 1 ? `<h3 class="rh">דוחות קודמים</h3><div class="rlist">${list.slice(1, 11).map(b => repCard(b, false)).join('')}</div>` : '';
+  document.querySelectorAll('#pane-rep details[data-ropen]').forEach(d => { if (wasOpen.has(d.dataset.ropen)) d.open = true; });
 }
-//  כרטיס דוח: גדול וכהה לאחרון, שורה בהירה לקודמים. הדפסה חוזרת — רק בפתיחה (שלא ילחצו עליה במקום "הוצא דוח")
+//  כרטיס דוח (בן, 2/12): שלוש קבוצות שונות במראה — 🖨 הדפסה (פתוחה, זהב), 🏷 מדבקות (מסגרת כחולה), ✏️ שינוי בדוח (סגורה, אפורה).
+//  האחרון פתוח; קודמים = שורה אחת שנפתחת לאותו כרטיס
 function repCard(b, big) {
-  const s = lgOptyRepSummary(repRowsOf(b)), tr = s.by.triplex;
-  const acts = `<details class="racts"><summary>פתח דוח · הדפס שוב</summary><div class="rbtns">
-      <button class="sm" type="button" data-rprint="report" data-rno="${esc(b.no)}">🖨 דוח חיסום לפי לקוח</button>
-      ${tr ? `<button class="sm" type="button" data-rprint="report-triplex" data-rno="${esc(b.no)}">🖨 דוח טריפלקס לפי לקוח</button>` : ''}
-      <button class="sm" type="button" data-rnotes="${esc(b.no)}">תעודות משלוח לדוח הזה ←</button></div></details>`;
-  //  מדבקות לזכוכית שחזרה מהחיסום, לפי בחירת לקוח (בן, 29/11)
-  const lbl = (s.by.chisum ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}">🏷 מדבקות לפי לקוח</button>` : '')
-    //  תעודת צבע ישר מהכרטיס של הדוח, עם אותו מספר (בן, 2/12)
-    + (s.by.paint ? `<button class="sm" type="button" data-rprint="paint" data-rno="${esc(b.no)}">🖨 תעודת צבע ${esc(b.no)} (${s.by.paint} יח׳)</button>` : '')
-    + (s.by.paint ? `<button class="sm" type="button" data-rlbl="${esc(b.no)}" data-rkind="paint">🎨 מדבקות צבע</button>` : '')
-    + `<button class="sm radd-btn" type="button" data-radd="${esc(b.no)}">+ הוסף זכוכית לדוח ${esc(b.no)}</button>`
-    + (s.units ? `<button class="sm radd-btn" type="button" data-rrm="${esc(b.no)}">− הסר זכוכית מדוח ${esc(b.no)}</button>` : '');
+  const s = lgOptyRepSummary(repRowsOf(b)), no = esc(b.no);
+  const pb = (attrs, t) => `<button class="sm rb-print" type="button" ${attrs}>${t}</button>`;
+  const print = pb(`data-rprint="report" data-rno="${no}"`, '🖨 דוח חיסום לפי לקוח')
+    + (s.by.triplex ? pb(`data-rprint="report-triplex" data-rno="${no}"`, '🖨 דוח טריפלקס לפי לקוח') : '')
+    + REP_NOTE_KINDS.filter(k => s.by[k]).map(k => pb(`data-rprint="${k}" data-rno="${no}"`, `🖨 תעודת ${esc(LG_REPORT_KINDS[k].he)} ${no} (${s.by[k]} יח׳)`)).join('');
+  const lbl = (s.by.chisum ? `<button class="sm rb-lbl" type="button" data-rlbl="${no}">🏷 מדבקות לפי לקוח</button>` : '')
+    + (s.by.paint ? `<button class="sm rb-lbl" type="button" data-rlbl="${no}" data-rkind="paint">🎨 מדבקות צבע</button>` : '');
+  const edit = `<button class="sm rb-edit" type="button" data-radd="${no}">+ הוסף זכוכית לדוח ${no}</button>`
+    + (s.units ? `<button class="sm rb-edit" type="button" data-rrm="${no}">− הסר זכוכית מדוח ${no}</button>` : '');
+  const body = `<div class="rchips">${repChips(b)}</div>
+    <div class="rsec"><div class="rsec-h">🖨 הדפסה</div><div class="rsec-b">${print}</div>
+      <button class="rnotes-link" type="button" data-rnotes="${no}">כל התעודות של דוח ${no} ←</button></div>
+    ${lbl ? `<div class="rsec"><div class="rsec-h">🏷 מדבקות</div><div class="rsec-b">${lbl}</div></div>` : ''}
+    <details class="rsec redit" data-ropen="edit-${no}"><summary class="rsec-h">✏️ שינוי בדוח ${no} — הוסף / הסר ▾</summary><div class="rsec-b">${edit}</div></details>`;
   return big
-    ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${esc(b.no)}</span><span class="rok">יצא ✓</span></div>
-        <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`
-    : `<div class="rprev"><div><b>${esc(b.no)}</b> · ${esc(repWhen(b))} · ${s.units} זכוכיות</div><div class="rchips">${repChips(b)}</div>${lbl}${acts}</div>`;
+    ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${no}</span><span class="rok">יצא ✓</span></div>
+        <div class="rsub">${esc(repWhen(b))} · ${s.units} זכוכיות · ${s.clients} לקוחות</div>${body}</div>`
+    : `<details class="rprev" data-ropen="card-${no}"><summary><b>דוח ${no}</b> · ${esc(repWhen(b))} · ${s.units} זכוכיות<span class="rprev-open">פתח ▾</span></summary>${body}</details>`;
 }
 function repRenderNotes() {
   const list = repList();
