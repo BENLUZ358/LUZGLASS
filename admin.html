@@ -160,6 +160,19 @@ function unavClose(){document.getElementById('unavSidebar').classList.remove('mo
   .mf .v{font-size:13px;font-weight:600;}
   .msel{width:100%;padding:9px 11px;background:var(--bg);border:1px solid var(--border);font-family:'Heebo',sans-serif;font-size:13px;color:var(--text);outline:none;-webkit-appearance:none;cursor:pointer;}
   .msel:focus{border-color:var(--gold-text);}
+  /* איפה ההזמנה (בן, 2/12) */
+  .mstrip{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-bottom:10px;}
+  .mstrip-s{font-size:12px;padding:4px 8px;border-radius:12px;color:var(--muted);border:1px solid var(--border);}
+  .mstrip-s.past{color:var(--text);opacity:.6;}
+  .mstrip-s.on{background:#b8922a;border-color:#b8922a;color:#fff;font-weight:800;opacity:1;}
+  .mstrip-a{color:var(--muted);font-size:12px;}
+  .mst-next{display:block;width:100%;min-height:48px;margin-bottom:8px;border:0;border-radius:8px;color:#fff;font-family:Heebo,sans-serif;font-size:16px;font-weight:800;cursor:pointer;}
+  .mst-btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;}
+  .mst-go{min-height:44px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-family:Heebo,sans-serif;font-size:14px;font-weight:700;cursor:pointer;}
+  .mst-cs{border:2px solid #2e6fa8;color:#2e6fa8;}
+  .mst-back{font-weight:500;color:var(--muted);}
+  .mst-more{margin-top:10px;} .mst-more>summary{cursor:pointer;font-size:13px;color:var(--muted);min-height:32px;display:flex;align-items:center;}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
   .mimg{width:100%;border:1px solid var(--border);display:block;margin-top:6px;}
   .mfoot{padding:14px 22px;border-top:1px solid var(--border);display:flex;gap:7px;}
   .btn-save{flex:1;padding:12px;background:var(--gold);color:var(--on-gold);font-family:'Heebo',sans-serif;font-size:14px;font-weight:700;border:none;cursor:pointer;}
@@ -440,6 +453,7 @@ label.msec-t{display:block;}
   <script src="opty-shape.js?v=20261116d"></script>
   <script src="opty-layout.js?v=20261201a"></script>
   <script src="order-eta.js?v=20261117a"></script>
+  <script src="stage-move.js?v=20261202a"></script>
   <script src="order-labels.js?v=20261117"></script>
 </head>
 <body>
@@ -931,6 +945,7 @@ async function advance(id) {
   // workday ומעלה — לוגיקה דינמית
   const newStage = lgNextStage(o);
   if (!newStage) return;
+  if (!(await _modChisumGuard(o, newStage))) return;
 
   if (newStage === 'done')     { showInvoicePrompt(o, 'done');     return; }
   if (newStage === 'delivery') { showInvoicePrompt(o, 'delivery'); return; }
@@ -969,6 +984,7 @@ async function saveMod() {
   // החסימה בכפתור "קדם" הייתה עקיפה בשתי לחיצות.
   if (_lgBlockDeliveryFinish(o, newStage)) return;
   const lockStages = ['done', 'delivery', 'collected'];
+  if(!(await _modChisumGuard(o, newStage))) return;
   if(lockStages.includes(newStage)){
     _lgWarnUnpriced(await lgLockAndAdvance(id, o, globalPrices, clientPrices, newStage));
   } else {
@@ -1069,9 +1085,19 @@ function openMod(id) {
     </div>` : ''}
     ${lgOrderInvoiceDocs(o).length ? `<div class="msec" id="modInv"><div class="msec-t">חשבונית</div>
       <div id="modInvBody" style="font-size:13px;color:var(--muted)">טוען…</div></div>` : ''}
-    <div class="msec">
-      <label class="msec-t" for="mst">שנה סטטוס</label>
-      <div class="msel-wrap"><select id="mst" class="msel"></select></div>
+    <div class="msec" id="mStage">
+      <div class="msec-t">📍 איפה ההזמנה</div>
+      ${_modStageStrip(o)}
+      <button type="button" id="mStageNext" class="mst-next" style="display:none" onclick="doModalAdvance()"></button>
+      <div class="mst-btns">
+        <button type="button" class="mst-go mst-cs" onclick="modToStation()">🔍 לתחנת הבדיקה</button>
+        ${o.deliveryClient ? ((o.stage || '') !== 'delivery' ? `<button type="button" class="mst-go" onclick="modGoStage('delivery')">🚚 להובלות</button>` : '')
+          : ((o.stage || '') !== 'done' ? `<button type="button" class="mst-go" onclick="modGoStage('done')">✓ מוכן לאיסוף</button>` : '')}
+        ${(o.stage || '') !== 'workday' ? `<button type="button" class="mst-go mst-back" onclick="modGoStage('workday')">↩ החזר ליום העבודה</button>` : ''}
+      </div>
+      <details class="mst-more"><summary>עוד שלבים ▾</summary>
+        <div class="msel-wrap"><label class="sr-only" for="mst">שנה סטטוס</label><select id="mst" class="msel"></select></div>
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 0">בוחרים שלב ולוחצים "שמור".</p></details>
     </div>
   `;
 
@@ -1139,6 +1165,9 @@ function openMod(id) {
     } else {
       advBtn.style.display = 'none';
     }
+    //  "הבא" גדול בתוך "איפה ההזמנה" (בן, 2/12) — אותו כפתור, לא פעמיים
+    const nx = document.getElementById('mStageNext');
+    if(nx && advBtn.style.display !== 'none'){ nx.textContent = '➜ הבא: ' + advBtn.textContent.replace(/^[^\u0590-\u05FF]+/, ''); nx.style.background = advBtn.style.background; nx.style.display = ''; advBtn.style.display = 'none'; }
   }
 
   const modEl = document.getElementById('ov');
@@ -1474,6 +1503,58 @@ window.addEventListener('popstate', () => {
 });
 
 // מבצע את ה"קדם" מהמודאל — סוגר אותו ומפעיל את advance עם הפרומפט הנכון
+// ── העברת שלבים (בן, 2/12) — stage-move.js ──
+function _modStageStrip(o){
+  if(typeof LG_STAGE_STRIP === 'undefined') return '';
+  const cur = lgStageStripIndex(o.stage || '');
+  return '<div class="mstrip" role="list">' + LG_STAGE_STRIP.map((x, i) =>
+    `<span role="listitem" class="mstrip-s${i === cur ? ' on' : i < cur ? ' past' : ''}"${i === cur ? ' aria-current="step"' : ''}>${lgEsc(x.he)}</span>`).join('<span class="mstrip-a" aria-hidden="true">›</span>') + '</div>';
+}
+let _modRepCache = { at: 0, v: null };
+async function _modRepBatches(){
+  if(_modRepCache.v && Date.now() - _modRepCache.at < 60000) return _modRepCache.v;
+  const v = (await _lgDb.ref('meta/optyRepBatches').orderByKey().limitToLast(25).once('value')).val() || {};
+  _modRepCache = { at: Date.now(), v }; return v;
+}
+//  לפני הובלה / מוכן / נאסף: זכוכית "בלי חיסום" שיצאה בדוח חיסום → שואלים (L1487-1 יניב קפץ להובלות, 2/12)
+async function _modChisumGuard(o, newStage){
+  if(!['delivery', 'done', 'collected'].includes(newStage) || typeof lgChisumMismatch !== 'function') return true;
+  let mism = [];
+  try { mism = lgChisumMismatch(o, await _modRepBatches()); } catch(e){ console.warn('chisum guard:', e && e.message); return true; }
+  const t = lgChisumWarnText(o, mism);
+  return !t || confirm(t);
+}
+function modGoStage(stage){
+  const sel = document.getElementById('mst'); if(!sel) return;
+  sel.value = lgStageToStatus(stage); saveMod();
+}
+//  🔍 לתחנת הבדיקה: יום עבודה + inChisum + "ממתין לייבוא" (csNew), כמו מסיום יום העבודה.
+//  פריט מלוטש → שואלים אם להפוך למחוסם (מק"ט עם H). חשבשבת לא משתנה מכאן — אומרים לבן.
+async function modToStation(){
+  const o = orders.find(x => x.id === eid); if(!o) return;
+  const id = String(o.id), its = o.items || [];
+  if(!its.length){ alert('אין פריטים בהזמנה'); return; }
+  let plan = [];
+  if(!its.some(i => i && i.chisum)){
+    plan = lgToChisumPlan(o, skuCatalogMap);
+    if(!plan.length){ alert('אין בהזמנה זכוכית שיכולה ללכת לחיסום'); return; }
+    const lines = plan.map(x => '• ' + Math.round(its[x.idx].w) + '×' + Math.round(its[x.idx].h) + ' ' + (its[x.idx].name || '') + ' → ' + x.name + (x.to ? ' (' + x.to + ')' : ''));
+    if(!confirm('בהזמנה אין זכוכית עם חיסום. להפוך ל"מחוסם" ולהכניס לתחנת הבדיקה?\n\n' + lines.join('\n'))) return;
+  } else if(!confirm('להכניס את ' + (o.orderNum || 'ההזמנה') + ' לתחנת הבדיקה?')) return;
+  const invoiced = typeof lgOrderInvoiceDocs === 'function' && lgOrderInvoiceDocs(o).length > 0;
+  const { patch, skuChanged } = lgToStationPatch(o, plan, Date.now(), invoiced);
+  try {
+    await _lgDb.ref('orders/' + id).update(patch);
+    await _lgDb.ref('workday/inChisum').transaction(c => { const a = Array.isArray(c) ? c.slice() : Object.values(c || {}); if(!a.map(String).includes(id)) a.push(id); return a; });
+    const b = (await _lgDb.ref('workday/csBatch/' + id).once('value')).val();
+    if(!b) await _lgDb.ref('workday/csNew/' + id).set(Date.now());
+    closeMod();
+    showToast('✓ ' + (o.orderNum || '') + ' בתחנת הבדיקה' + (b ? '' : ' — לוחצים שם "ייבא עבודה"'));
+    if(skuChanged && o.hashavshevet && o.hashavshevet.sentAt)
+      alert('שים לב: בחשבשבת ההזמנה עדיין רשומה כמלוטש (' + plan.filter(x => x.to).map(x => x.from).join(', ') + ').\nצריך לתקן שם ביד ל: ' + plan.filter(x => x.to).map(x => x.to).join(', '));
+  } catch(e){ console.error('modToStation:', e); alert('✗ לא הועבר: ' + (e.message || e)); }
+}
+
 function doModalAdvance(){
   const o = orders.find(x => x.id === eid);
   if(!o) return;
