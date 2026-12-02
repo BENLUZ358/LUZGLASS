@@ -1348,6 +1348,8 @@ async function sendAllToFactory(){
       // מה שצריך לדעת בטריפלקס שחוזר אחרי ימים ולא למחרת.
       patch.triplexSentAt    = Date.now();
     }
+    //  CNC נשאר במפעל כמה ימים — יום העבודה מציג כמה ימים הוא בחוץ (בן, 2/12)
+    if(split.cnc && split.cnc.length) patch.cncSentAt = Date.now();
     return updateOrder(String(o.id), patch)
       .then(()=>{
         sent.push(o);

@@ -70,7 +70,7 @@ function world(orders, opts = {}) {
     workDay: { date: '', selected: [], inWork: [], inChisum: [], itemsSel: {} },
     draftItems: [],
     _wdGlobalPrices: {}, _wdClientPrices: {},
-    LG_TRACK: { chisum: { echo: {} }, triplex: { echo: {}, idxsOf: o => [] } },
+    LG_TRACK: { chisum: { echo: {} }, triplex: { echo: {}, idxsOf: o => [] }, cnc: { echo: {}, idxsOf: o => [] } },
     // הפיירבייס בזיכרון: כתיבה מתמזגת מיד; null מוחק
     updateOrder(id, patch) {
       const o = orders.find(x => String(x.id) === String(id));

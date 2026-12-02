@@ -2696,7 +2696,9 @@ const LG_TRACK = {
     color:     '#8e44ad',
     echo:      {},   // {orderId: [itemIdx,...]} — סימוני הסשן, עד שהשרת מאשר
     open:      {},   // {clientKey: bool}
-    idxsOf:    o => lgSplitFactoryItems((o && o.items) || []).chisum.map(e => e.idx),
+    //  CNC נוסע בדוח החיסום אבל לא כאן — יש לו מסלול משלו (בן, 2/12)
+    idxsOf:    o => { const s = lgSplitFactoryItems((o && o.items) || []); const c = new Set(s.cnc.map(e => e.idx));
+                      return s.chisum.map(e => e.idx).filter(i => !c.has(i)); },
     render:    () => renderChisumTab(),
   },
   triplex: {
@@ -2710,6 +2712,21 @@ const LG_TRACK = {
     echo:      {},
     open:      {},
     idxsOf:    o => lgSplitFactoryItems((o && o.items) || []).triplex.map(e => e.idx),
+    render:    () => renderTriplexTab(),
+  },
+  //  CNC (בן, 2/12): נוסע למפעל החיסום ונשאר שם כמה ימים. מוצג בתוך טאב הטריפלקס;
+  //  אין "קיבלתי את הדוח" — כל זכוכית מקבלת "✓ חזר", ולעולם לא נהיית שבר לבד.
+  cnc: {
+    idxsField:   'cncArrivedIdxs',
+    closedField: 'cncClosedIdxs',
+    flagField: 'cncArrived',
+    reportId:  'chisumReportId',
+    reportNum: 'chisumReportNum',
+    label:     'CNC',
+    color:     '#7c3aed',
+    echo:      {},
+    open:      {},
+    idxsOf:    o => lgSplitFactoryItems((o && o.items) || []).cnc.map(e => e.idx),
     render:    () => renderTriplexTab(),
   },
 };
@@ -3847,8 +3864,10 @@ function renderTriplexTab(){
   const el = document.getElementById('triplexOrders');
   if(!el) return;
   const all = allOrders.filter(o => (o.stage||'') === 'chisum' && o.triplexReportId);
+  const cncHtml = _cncSectionHTML();
   if(!all.length){
-    el.innerHTML = `<div class="empty"><div class="empty-icon">◪</div><p>אין טריפלקס במפעל כרגע</p></div>`;
+    el.innerHTML = (cncHtml ? '' : `<div class="empty"><div class="empty-icon">◪</div><p>אין טריפלקס במפעל כרגע</p></div>`) + cncHtml;
+    if(typeof _renderPcOpty === 'function') _renderPcOpty('cnc');
     return;
   }
 
@@ -3932,7 +3951,74 @@ function renderTriplexTab(){
         ${clientRows}${sketchRows}
       </details>`}
     </div>`;
-  }).join('');
+  }).join('') + cncHtml;
+  if(typeof _renderPcOpty === 'function') _renderPcOpty('cnc');
+}
+
+// ── CNC בתוך טאב הטריפלקס (בן, 2/12) ─────────────────────────────────────
+//  כל זכוכית CNC שעוד במפעל: לקוח, שם הזמנה, מידה, כמה ימים בחוץ, "✓ חזר".
+function _cncOpenOrders(){
+  return allOrders.filter(o => (o.stage||'') === 'chisum' && _pendingIdxsOf(o, 'cnc').length);
+}
+function _cncSectionHTML(){
+  const rows = [];
+  _cncOpenOrders().forEach(o => {
+    const marked = _markedIdxSet(String(o.id), 'cnc');
+    const age = _paintDaysLabel(o.cncSentAt || o.updatedAt);
+    _pendingIdxsOf(o, 'cnc').forEach(i => {
+      const it = (o.items || [])[i] || {};
+      const back = marked.has(i);
+      const q = Number(it.quantity) > 1 ? ' ×' + Number(it.quantity) : '';
+      rows.push(`<div class="cnc-row" style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid rgba(124,58,237,0.1)">
+        <div style="flex:1;min-width:0">
+          <div style="font-size:15px;font-weight:800;color:var(--text)">${lgEsc(o.orderClient||'—')} · ${lgEsc(o.sketchName||o.orderNum||'')}</div>
+          <div style="font-size:16px;font-weight:900">${lgEsc(lgDimsText(it.w, it.h))}${q} <span style="font-size:12px;font-weight:600;color:var(--muted)">${lgEsc(it.name||'')}</span></div>
+          <div style="font-size:12px;font-weight:700;color:#7c3aed">${lgEsc(age)}</div>
+        </div>
+        ${back ? `<span style="color:var(--green);font-weight:800">✓ חזר</span>`
+               : `<button onclick="cncMarkBack('${lgJsStr(String(o.id))}',${i})" style="padding:8px 14px;background:#7c3aed;color:#fff;font-family:Heebo,sans-serif;font-size:13px;font-weight:800;border:none;border-radius:6px;cursor:pointer">✓ חזר</button>`}
+      </div>`);
+    });
+  });
+  if(!rows.length) return '';
+  return `<div class="cnc-section" style="margin:0 12px 14px;border:2px solid rgba(124,58,237,0.45);border-radius:10px;overflow:hidden;background:#fff">
+    <div style="padding:12px 14px;background:rgba(124,58,237,0.07);font-size:14px;font-weight:900;color:#7c3aed">⚙ CNC במפעל — ${rows.length} זכוכיות</div>
+    ${rows.join('')}
+  </div>`;
+}
+//  "✓ חזר" על זכוכית CNC. אם זו האחרונה וכל השאר כבר חזר — ההזמנה ממשיכה.
+async function cncMarkBack(orderId, idx){
+  const o = allOrders.find(x => String(x.id) === String(orderId));
+  if(!o) return;
+  const next = _markedIdxSet(String(o.id), 'cnc'); next.add(Number(idx));
+  const obj = {}; next.forEach(i => { obj[i] = true; });
+  o.cncArrivedIdxs = obj;
+  await updateOrder(String(o.id), { cncArrivedIdxs: obj });
+  const st = _factoryDoneState(o);
+  //  חיסום רגיל באותה הזמנה — רק אחרי שהדוח שלו התקבל ונבדק (אחרת "סיום בדיקה" יקדם)
+  const chisumBack = !_chisumIdxsOf(o).length || !!o.chisumArrived;
+  if(st.done && chisumBack && !_waitsForPolish(o) && !_brokenHoldsOf(o)){
+    await _cncAdvance(o);
+    showToast('✓ CNC חזר — ההזמנה ממשיכה');
+  } else {
+    showToast('✓ CNC חזר');
+  }
+  renderAll();
+}
+async function _cncAdvance(o){
+  const sid = String(o.id);
+  const nextSt = lgNextStage(o, _isDeliveryClient(o.orderClient, o.phone, o.customerId));
+  const clr = { chisumArrivedIdxs: null, triplexArrivedIdxs: null, chisumClosedIdxs: null, triplexClosedIdxs: null, cncArrivedIdxs: null, cncClosedIdxs: null };
+  if(nextSt === 'done' || nextSt === 'delivery'){
+    _lgWarnUnpriced(await lgLockAndAdvance(sid, o, _wdGlobalPrices, _wdClientPrices, nextSt));
+    await updateOrder(sid, clr).catch(()=>{});
+  } else {
+    await updateOrder(sid, Object.assign({ stage: nextSt, status: lgStageToStatus(nextSt) }, clr));
+  }
+  if(workDay && workDay.inChisum) workDay.inChisum = workDay.inChisum.filter(id => String(id) !== sid);
+  if(nextSt === 'done') _waSendReadyGrouped([sid]);
+  if(nextSt === 'delivery') _waSendReadyGrouped([sid], { onlyReadyTo: true });
+  return nextSt;
 }
 
 // אישור לפני סימון — אותו דפוס כמו בחיסום, ומגן מפני סימון דוח שעדיין בחוץ
@@ -3954,6 +4040,8 @@ function markTriplexReportArrived(reportId, reportNum){
 // L1088); מקומה בלשונית הטריפלקס. הזמנה בלי שום דוח (ישנה באמת) נשארת ב"דוח ישן".
 function wdInChisumTab(o){
   if((o.stage||'') !== 'chisum') return false;
+  //  רק CNC (בן, 2/12) — מקומו בקטע ה-CNC בטאב הטריפלקס, לא כרטיס ריק כאן
+  if(!LG_TRACK.chisum.idxsOf(o).length && LG_TRACK.cnc.idxsOf(o).length) return false;
   return !!o.chisumReportId || !o.triplexReportId;
 }
 
@@ -4161,6 +4249,12 @@ function _factoryDoneState(o){
   const chArrived   = chisumIdxs.filter(i => chMarked.has(i));
   const chMissing   = chisumIdxs.length - chArrived.length;
 
+  //  CNC פתוח = ההזמנה מחכה (לא שבר). סומן "✓ חזר" = הגיע.
+  const cncIdxs     = _pendingIdxsOf(o, 'cnc');
+  const cncMarked   = _markedIdxSet(sid, 'cnc');
+  const cncArrived  = cncIdxs.filter(i => cncMarked.has(i));
+  const cncMissing  = cncIdxs.length - cncArrived.length;
+
   const triplexIdxs = _pendingIdxsOf(o, 'triplex');
   const txMarked    = _markedIdxSet(sid, 'triplex');
   const txArrived   = o.triplexArrived ? triplexIdxs.filter(i => txMarked.has(i)) : [];
@@ -4171,9 +4265,10 @@ function _factoryDoneState(o){
     chisumTotal: chisumIdxs.length,   chisumArrived: chArrived,  chisumMissing: chMissing,
     chisumMissingIdxs: chisumIdxs.filter(i => !chMarked.has(i)),
     triplexTotal: triplexIdxs.length, triplexArrived: txArrived, triplexMissing: txMissing,
+    cncTotal: cncIdxs.length, cncArrived, cncMissing,
     marked: chArrived.length + txArrived.length,
     // "הכל חזר" נמדד על מה שעוד פתוח. מה שנסגר בסיבוב קודם כבר לא נספר.
-    done: chMissing === 0 && txMissing === 0,
+    done: chMissing === 0 && txMissing === 0 && cncMissing === 0,
   };
 }
 
@@ -4401,10 +4496,10 @@ function confirmResetChisum(){
       if(nextSt === 'done' || nextSt === 'delivery'){
         // write אטומי: נועל מחיר + stage + מנקה chisumArrivedIdxs
         _advWrites.push(lgLockAndAdvance(sid, o, _wdGlobalPrices, _wdClientPrices, nextSt)
-          .then(r => { _lgWarnUnpriced(r); return updateOrder(sid, { chisumArrivedIdxs: null, triplexArrivedIdxs: null, chisumClosedIdxs: null, triplexClosedIdxs: null }).catch(()=>{}); })
+          .then(r => { _lgWarnUnpriced(r); return updateOrder(sid, { chisumArrivedIdxs: null, triplexArrivedIdxs: null, chisumClosedIdxs: null, triplexClosedIdxs: null, cncArrivedIdxs: null, cncClosedIdxs: null }).catch(()=>{}); })
           .catch(e => console.error('confirmReset lockAndAdvance:', e)));
       } else {
-        updateOrder(sid, { stage: nextSt, status: lgStageToStatus(nextSt), chisumArrivedIdxs: null, triplexArrivedIdxs: null, chisumClosedIdxs: null, triplexClosedIdxs: null })
+        updateOrder(sid, { stage: nextSt, status: lgStageToStatus(nextSt), chisumArrivedIdxs: null, triplexArrivedIdxs: null, chisumClosedIdxs: null, triplexClosedIdxs: null, cncArrivedIdxs: null, cncClosedIdxs: null })
           .catch(e => console.error('confirmReset done:', e));
       }
       // נקה מ-inChisum
@@ -4431,6 +4526,7 @@ function confirmResetChisum(){
 
   LG_TRACK.chisum.echo  = {};
   LG_TRACK.triplex.echo = {};
+  LG_TRACK.cnc.echo     = {};
   if(doneCount > 0) saveWorkDay(); // שמור ניקוי inChisum
   const msg  = doneCount   ? `✓ ${doneCount} סקיצות הושלמו` : '';
   const msg2 = partialCount ? ` · ${partialCount} עם פריטים חסרים` : '';
@@ -4641,7 +4737,7 @@ function _finishPlanOf(o, st){
   const cid = String(o.customerId || '');
   return lgFinishPlan({
     done: st.done, waitsPolish: _waitsForPolish(o),
-    chisumMissing: st.chisumMissingIdxs || [], triplexMissing: st.triplexMissing,
+    chisumMissing: st.chisumMissingIdxs || [], triplexMissing: st.triplexMissing, cncMissing: st.cncMissing || 0,
     openIdxs: lgBrokenOpen(o).map(b => b.idx),
     factoryIdxs: [..._chisumIdxsOf(o), ...LG_TRACK.triplex.idxsOf(o)],
     isDelivery: !!o.deliveryClient || _isDeliveryClient(o.orderClient, o.phone, o.customerId) || LG_DELIVERY_ACCOUNTS.includes(cid),

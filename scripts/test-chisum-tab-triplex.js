@@ -24,7 +24,7 @@ const bodyOf = (src, name) => {
   return src.slice(i, j + 1);
 };
 
-const ctx = vm.createContext({});
+const ctx = vm.createContext({ LG_TRACK: { chisum: { idxsOf: o => (o.items || []).map((_, i) => i) }, cnc: { idxsOf: () => [] } } });
 vm.runInContext(bodyOf(WD, 'wdInChisumTab'), ctx);
 const o = x => Object.assign({ stage: 'chisum' }, x);
 check('an order in a chisum report is in the chisum tab', ctx.wdInChisumTab(o({ chisumReportId: 'r1' })), true);
