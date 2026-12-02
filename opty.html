@@ -89,6 +89,9 @@ select.sm{max-width:220px;}
 details summary{cursor:pointer;font-weight:var(--fw-bold);min-height:40px;display:flex;align-items:center;}
 #st{font-size:var(--fs-sm);font-weight:var(--fw-bold);margin-top:var(--space-2);}
 #st.bad{color:#7c241b;} #st.ok{color:#155d33;}
+/* הודעה צפה — השורה למעלה לא נראית כשגוללים לדוחות (בן, 2/12) */
+#stToast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;max-width:90vw;padding:14px 22px;border-radius:10px;font-size:17px;font-weight:800;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.25);text-align:center;}
+#stToast.ok{background:#1e7a45;} #stToast.bad{background:#a93226;}
 /* לשוניות (בן, 16/11: "שאני אכנס לאופטי-ווי ושם יהיה הכל") */
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:var(--space-3);}
 .tabs button{min-height:44px;padding:0 var(--space-4);border:1px solid var(--border);background:var(--surface);color:var(--text);
@@ -366,6 +369,7 @@ body.sheet-open{overflow:hidden;}
     </div>
   </nav>
   <div id="st" role="status"></div>
+  <div id="stToast" role="alert" hidden></div>
 
   <div class="pane" id="pane-imp" hidden>
   <section class="card">
@@ -511,7 +515,11 @@ let R01S = [], ROWS = [], FOUND = [], MAGAZ = [];   // קובצי חיתוך ש�
 let DB = [], DAT = {}, ORDERS = [], ALL_ORDERS = [], KEYS = {}, PAIRS = [], RES = null, PEND = {}, REVIEW = {};
 let PENDING = {}, REVQ = {}, GEOS = {}, SK = {};   // SK: סקיצה לכל הזמנה (data URL / null)       // מה שמחכה לחיבור (meta/optyPending, meta/optyReview) + ציורים
 
-const st = (t, cls) => { $('st').textContent = t; $('st').className = cls || ''; };
+let _stT = 0;
+const st = (t, cls) => { $('st').textContent = t; $('st').className = cls || '';
+  //  הצלחה או כישלון — גם בהודעה צפה למטה, שתיראה בכל מקום בדף
+  const ts = $('stToast'); if (!ts || (cls !== 'ok' && cls !== 'bad')) return;
+  ts.textContent = t; ts.className = cls; ts.hidden = false; clearTimeout(_stT); _stT = setTimeout(() => { ts.hidden = true; }, 4000); };
 //  מידה בכיוון הנכון גם בתוך טקסט עברי (lgDimsText — רוחב קודם)
 const dimT = (w, h) => { const a = Math.round(Number(w) || 0), b = Math.round(Number(h) || 0); return typeof lgDimsText === 'function' ? lgDimsText(a, b) : a + '×' + b; };
 const net = (w, h) => dimT(Number(w) - 2, Number(h) - 2);   // נטו — בלי 1 מ"מ ליטוש מכל צד
