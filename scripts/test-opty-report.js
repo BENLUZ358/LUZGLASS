@@ -180,4 +180,22 @@ check('TP1 triplex note print: header זוגות, 2→1, 8→4, 3→1½, total 1
 const tht = R.lgOptyReportHtml('triplex', TR, '2026-12-01', 5908);
 check('TP2 triplex note html says זוגות and total 6½', /<th>זוגות<\/th>/.test(tht) && /<td>6½<\/td>/.test(tht), true);
 check('TP3 chisum note still כמות', /<th>כמות<\/th>/.test(R.lgOptyReportHtml('chisum', rows, '2026-11-24', 5901)), true);
+//  ⚠ בחיסום ולא בשום דוח (בן, 2/12)
+global.LG_REP_START_DAY = R.LG_REP_START_DAY;
+const MJ = { M00518: { pieces: { 90: { client: 'פלג', name: 'מורד', w: 232.1, h: 2002, shape: '276354', note: 'חיסום/חור' } } }, M00522: { pieces: { 1: { w: 159, h: 1002 } } } };
+const T0 = Date.parse('2026-12-02T12:00:00');
+const MO = [
+  { id: 'a', orderNum: 'L1487-2', orderClient: 'פלג מקלחונים', sketchName: 'מורד', createdAt: T0 - 86400000, stage: 'workday', items: [{ chisum: true, w: 210, h: 2000, optyJob: 'M00518', optyShape: '276354', name: '8 שקוף מחוסם' }] },
+  { id: 'b', orderNum: 'L1487-1', orderClient: 'פלג', sketchName: 'יניב', createdAt: T0 - 86400000, stage: 'workday', items: [{ chisum: true, w: 157, h: 1000, optyJob: 'M00522', optyPos: 1 }] },
+  { id: 'c', orderNum: 'L9', orderClient: 'X', sketchName: 'q', createdAt: T0 - 86400000, stage: 'workday', items: [{ chisum: true, w: 500, h: 500 }] },
+  { id: 'd', orderNum: 'L10', orderClient: 'שמשון ימיני', sketchName: '3234', createdAt: T0 - 86400000, stage: 'workday', stationManualAt: T0, items: [{ chisum: true, w: 600, h: 600 }, { chisum: false, w: 1, h: 1 }] },
+  { id: 'e', orderNum: 'L11', orderClient: 'Y', sketchName: 'z', createdAt: T0 - 86400000, stage: 'workday', items: [{ chisum: true, w: 700, h: 700, optyJob: 'M00999', optyPos: 3 }] } ];
+const MB = { 5909: { no: 5909, at: T0, rows: [{ key: 'M00518_90', client: 'פלג', w: 2002, h: 232 }, { key: 'M00522_1', client: 'פלג', w: 1000, h: 157 }] } };
+const ms = (b, o) => R.lgOptyMissingFromReports(MO, Object.assign({ inStation: ['a', 'b', 'c', 'd', 'e'], pending: [], batches: b, jobs: MJ, now: T0 }, o || {})).map(x => x.orderNum);
+check('NR1 linked pieces in report 5909 (shape and position, sizes differ) → nothing missing; manual move without report → L10', ms(MB), ['L10']);
+check('NR2 report gone → both linked pieces missing', ms({}), ['L1487-2', 'L1487-1', 'L10']);
+check('NR3 not in station → not checked', ms({}, { inStation: [] }), []);
+check('NR4 manual move but same client + size in a report → not missing', ms({ 1: { no: 1, at: T0, rows: [{ key: 'm_1', client: 'שמשון ימיני', name: '3234', w: 600, h: 600 }] } }), ['L1487-2', 'L1487-1']);
+check('NR5 in pending (by key) → not missing', ms({}, { pending: [{ key: 'M00518_90' }, { key: 'M00522_1' }] }), ['L10']);
+check('NR6 marked optyRepNo / skip → not listed', R.lgOptyMissingFromReports([Object.assign({}, MO[3], { items: [{ chisum: true, w: 600, h: 600, optyRepNo: 'skip' }] })], { inStation: ['d'], now: T0 }).length, 0);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

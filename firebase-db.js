@@ -525,6 +525,18 @@ function lgScanCollectLine(o) {
     + (sc.name ? ' (' + sc.name + ')' : '') + (sc.early ? ' · ⚠ לפני מוכן' : '');
 }
 
+//  ⚠ "לא בדוח" (בן, 2/12): אופטי-ווי (דוחות) כותב ל-meta/optyNotInRep את ההזמנות שיש בהן זכוכית לחיסום
+//  שלא נמצאה בשום דוח (lgOptyMissingFromReports). הלוח ותחנת הבדיקה רק מציגים תג אדום.
+window._lgNotInRep = window._lgNotInRep || {};
+function lgNotInRepListen(onChange) {
+  try { return _lgDb.ref('meta/optyNotInRep').on('value', s => { window._lgNotInRep = s.val() || {}; if (onChange) onChange(); }, () => {}); } catch (e) { return null; }
+}
+function lgNotInRepTag(o) {
+  const x = o && window._lgNotInRep[String(o.id)];
+  if (!x) return '';
+  const n = (x.idxs || []).length;
+  return '<span class="tag" title="זכוכית לחיסום שלא נמצאה בשום דוח — אופטי-ווי ← דוחות ← ⚠ בחיסום ולא בשום דוח" style="background:#a93226;color:#fff;font-weight:800;padding:2px 8px;border-radius:10px;font-size:12px;white-space:nowrap">⚠ לא בדוח' + (n > 1 ? ' (' + n + ')' : '') + '</span>';
+}
 function lgBrokenRedoLabel(v) {
   if (!v || !v.redoAt) return '';
   if (v.redoReportId) return 'בדוח ' + (v.redoReportNum || '');

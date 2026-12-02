@@ -150,6 +150,55 @@ function lgOptyPendingRows(jobs, mats, pend, batches, legacy) {
   lgOptyReportRows({}, '', mats, { manual: p.manual }).forEach(r => { r.hidden = !!(p.hide || {})[r.key]; rows.push(r); });
   return rows;
 }
+//  ⚠ בחיסום ולא בשום דוח (בן, 2/12): הזמנה שעברה בדרך לא רגילה (הורדה ביד, תיקון מלוטש→מחוסם) —
+//  זכוכית לחיסום בתחנה / בחיסום שלא נמצאת בשום דוח ולא בממתין. "לא בדוח" רק אם כל הבדיקות אומרות לא:
+//  (1) החיתוך באופטי-ווי (עבודה_מיקום) לא בשום דוח ולא בממתין, (2) אין שורה שסומנה עם ההזמנה והפריט,
+//  (3) אין זכוכית באותה מידה לאותו לקוח בדוחות / בממתין (lgOptyRepDupes). שבר בטיפול — לא כאן (יש לו רשימה משלו).
+//  opts: { inStation: [orderId], pending: rows, batches, jobs, now, days (45), mats }
+//  מפתח שורה בדוח = <עבודה>_<מספר החתיכה באופטי-ווי>. זכוכית מחוברת בצורה (optyShape) → מוצאים את החתיכה בעבודה.
+//  המידות באופטי-ווי שונות לפעמים מההזמנה (232×2002 מול 210×2000), ולכן החיבור קודם למידה.
+//  רק מה שנחתך מאז שהדוחות התחילו (LG_REP_START_DAY) — לפני כן הדוחות היו ידניים.
+//  strict: רק חתיכה שבאמת קיימת בעבודה שנטענה (אחרת '' — לא יודעים, לא מסמנים)
+function _lgMissKey(it, jobs, strict) {
+  if (!it || !it.optyJob) return '';
+  const j = (jobs || {})[it.optyJob], ps = (j && j.pieces) || {};
+  if (it.optyShape) { const k = Object.keys(ps).find(x => ps[x] && String(ps[x].shape || '') === String(it.optyShape)); if (k != null) return it.optyJob + '_' + k; }
+  if (it.optyPos == null || it.optyPos === '') return '';
+  return !strict || ps[it.optyPos] ? it.optyJob + '_' + it.optyPos : '';
+}
+function lgOptyMissingFromReports(orders, opts) {
+  const o = opts || {}, now = Number(o.now) || Date.now(), from = now - (o.days || 45) * 86400000;
+  const inSt = new Set((o.inStation || []).map(String)), pend = (o.pending || []).filter(r => r && !r.hidden), bat = o.batches || {};
+  const keys = new Set(), oi = new Set();
+  const see = r => { if (!r) return; if (r.key) keys.add(String(r.key)); if (r.orderId && r.idx !== '' && r.idx != null) oi.add(String(r.orderId) + '_' + r.idx); };
+  pend.forEach(see);
+  Object.values(bat).forEach(b => { if (b) (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).forEach(see); });
+  const out = [];
+  (orders || []).forEach(ord => {
+    if (!ord || ord.isTest) return;
+    const id = String(ord.id || '');
+    if (!(inSt.has(id) || (ord.stage === 'chisum' && !ord.chisumArrived))) return;
+    if ((Number(ord.createdAt) || now) < from) return;
+    if (typeof LG_REP_START_DAY !== 'undefined' && (Number(ord.createdAt) || now) < Date.parse(LG_REP_START_DAY + 'T00:00:00')) return;
+    const its = Array.isArray(ord.items) ? ord.items : Object.values(ord.items || {}), brk = ord.brokenChisum || {};
+    const client = String(ord.orderClient || ord.businessName || ord.client || '').trim(), name = String(ord.sketchName || '').trim();
+    its.forEach((it, idx) => {
+      if (!it || !it.chisum || it.optyRepNo) return;
+      if (brk[idx] && brk[idx].redoAt) return;
+      if (oi.has(id + '_' + idx)) return;
+      //  "בטוחים שזה לא בדוח" (בן): זכוכית מחוברת לאופטי-ווי — רק כשהחתיכה נמצאה בעבודה ואינה בשום דוח.
+      //  לא מחוברת — רק בהזמנה שהועברה ביד לתחנה (stationManualAt, "🔍 לתחנת הבדיקה"); בלי חיבור המידות לא אמינות
+      const k = _lgMissKey(it, o.jobs, true);
+      if (it.optyJob) { if (!k || keys.has(k)) return; }
+      else if (!ord.stationManualAt) return;
+      const w = Number(it.w) || 0, h = Number(it.h) || 0;
+      if (lgOptyRepDupes({ client, name, w, h }, pend, bat, now).length) return;
+      out.push({ orderId: id, idx, orderNum: String(ord.orderNum || ''), client, name, w, h,
+        qty: Math.max(1, Number(it.quantity || it.qty) || 1), item: String(it.name || ''), glass: lgOptyBrokenGlass(it, o.mats) });
+    });
+  });
+  return out;
+}
 //  סיכום לכרטיס: יחידות, לקוחות, ולכל סוג תעודה — כמה יחידות (0 = אין תעודה כזאת)
 //  ─── זכוכית שכבר רשומה (בן, 1/12: דוח 5906 — ויקטורי ורפאל נכנסו אוטומטית וגם ביד ב-5907; השי 3 פעמים;
 //  אלעד טנצר בשני חיתוכים). אותה מידה (±5 מ"מ, בכל כיוון) + אותו לקוח (מילה משותפת בשם, בלי מילים כלליות).
@@ -418,5 +467,5 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
-    lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
+    lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

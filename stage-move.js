@@ -68,7 +68,8 @@ function lgChisumWarnText(o, mism) {
 //  מה נכתב להזמנה במעבר לתחנת הבדיקה. plan = lgToChisumPlan אחרי אישור (או [] כשכבר יש חיסום)
 //  keepLock = יש כבר חשבונית — לא נוגעים במחיר הנעול
 function lgToStationPatch(o, plan, now, keepLock) {
-  const p = { stage: 'workday', status: 'ירד לביצוע', inspectionStatus: 'pending', temperingStatus: 'waiting', scanCollect: null, updatedAt: now };
+  //  stationManualAt — הועבר ביד: אופטי-ווי בודק שהזכוכית באמת בדוח (lgOptyMissingFromReports)
+  const p = { stage: 'workday', status: 'ירד לביצוע', inspectionStatus: 'pending', temperingStatus: 'waiting', scanCollect: null, stationManualAt: now, updatedAt: now };
   let skuChanged = false;
   (plan || []).forEach(x => {
     p['items/' + x.idx + '/chisum'] = true;

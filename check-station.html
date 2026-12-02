@@ -256,7 +256,7 @@ html,body{height:100%;overflow:hidden;}
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261126f"></script>
+  <script src="firebase-db.js?v=20261202n"></script>
   <script src="order-attachments.js?v=20261112"></script>
   <script src="lg-sketch-editor.js?v=20261019"></script>
   <!-- הצורה מאופטי-ווי + מדבקה (בן, 16/11) -->
@@ -573,6 +573,7 @@ function load(){
 
   // Subscribe to all orders
   if(_csUnsub) _csUnsub();
+  if(!window._lgNotInRepOn){ window._lgNotInRepOn = true; lgNotInRepListen(() => { if(_wdReady && _ordersReady) _filterOrders(); }); }
   _csUnsub = listenAllOrders(function(fbOrders){
     window._allCsOrders = fbOrders;
     // ההערות שנכתבו בתור הסקיצות מגיעות על ההזמנה, לא ב-localStorage
@@ -770,6 +771,7 @@ function csOrderRowHtml(o){
         <div class="oc-client">${lgEsc(o.orderClient||'—')}</div>
         <span class="oc-badge ${badgeCls}">${badgeTxt}</span>
         ${lgZgagiUpdatedTag(o)}
+        ${lgNotInRepTag(o)}
         <button type="button" class="oc-note-btn" aria-label="הוסף הערה" onclick="event.stopPropagation();openQN('${id}')"><span data-icon="pencil"></span></button>
       </div>
       <div class="oc-id">

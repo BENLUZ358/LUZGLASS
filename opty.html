@@ -290,6 +290,7 @@ details.rprev>summary{cursor:pointer;display:flex;align-items:center;gap:6px;min
 details.rprev>summary::-webkit-details-marker{display:none;}
 .rprev-open{margin-inline-start:auto;font-size:14px;font-weight:700;color:#6b5210;border:1px solid var(--border);border-radius:8px;padding:4px 10px;}
 details.rprev[open] .rprev-open{opacity:.5;}
+.rbrk.rmiss{background:#a93226;border-color:#a93226;color:#fff;}
 .rmore #rOut{margin-top:10px;} .rmore .radd{margin-top:10px;}
 .rno{font-size:30px;font-weight:800;color:#e0c47a;}
 .rok{display:inline-block;background:#2e7d4f;color:#fff;font-size:13px;font-weight:700;padding:2px 9px;border-radius:20px;margin-inline-start:8px;vertical-align:middle;}
@@ -515,13 +516,13 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="firebase-db.js?v=20261126f"></script>
+<script src="firebase-db.js?v=20261202n"></script>
 <script src="opty-paradox.js?v=20261116c"></script>
 <script src="opty-match.js?v=20261118a"></script>
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261201a"></script>
 <script src="opty-hub.js?v=20261127a"></script>
-<script src="opty-report.js?v=20261202b"></script>
+<script src="opty-report.js?v=20261202c"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1364,6 +1365,9 @@ async function repRemove(no, key, mode) {
   if (!t.committed || !res) throw new Error('השורה כבר לא בדוח');
   REPB[String(no)] = t.snapshot.val();
   if (res.pend) await _lgDb.ref('meta/optyRepPending/manual/' + meta.id).set(res.pend);
+  //  "בחיסום ולא בדוח" שהוסר מדוח (בן, 2/12) — הסימון יורד; אם הזכוכית באמת חסרה היא תחזור לרשימה
+  if (String(res.row.key || '').startsWith('x_') && res.row.orderId && res.row.idx !== '' && res.row.idx != null)
+    await _lgDb.ref('orders/' + res.row.orderId + '/items/' + res.row.idx + '/optyRepNo').set(null).catch(e => console.error(e));
   if (res.row.src === 'broken' && res.row.orderId && res.row.idx !== '' && res.row.idx != null)
     await _lgDb.ref('orders/' + res.row.orderId + '/brokenChisum/' + res.row.idx + '/optyRepNo').set(mode === 'back' ? 'pending' : 'skip').catch(e => console.error(e));
   const r = await repPendRef().once('value').catch(() => null); if (r) REPP = r.val() || {};
@@ -1410,12 +1414,72 @@ function repRmAsk(no) {
 }
 //  💥 שברים שנבדקו בתחנת הבדיקה → לדוח (בן, 29/11). שואל לאיזה דוח; מסומן על השבר (optyRepNo) כדי שלא ייכנס פעמיים
 let REPBRK = [];
-const repBrokenBtn = () => { $('rBroken').innerHTML = REPBRK.length ? `<button type="button" class="rbrk" data-rbrk="1">💥 ייבא שברים שנבדקו (${REPBRK.length})</button>` : ''; };
+//  ⚠ בחיסום ולא בשום דוח (בן, 2/12) — lgOptyMissingFromReports. הרשימה נשמרת גם ב-meta/optyNotInRep
+//  כדי שהלוח ותחנת הבדיקה יסמנו את ההזמנה באדום ("לא בדוח")
+let REPMISS = [], _repMissSaved = null;
+const repBrokenBtn = () => { $('rBroken').innerHTML = (REPBRK.length ? `<button type="button" class="rbrk" data-rbrk="1">💥 ייבא שברים שנבדקו (${REPBRK.length})</button>` : '')
+  + (REPMISS.length ? `<button type="button" class="rbrk rmiss" data-rmiss="1">⚠ בחיסום ולא בשום דוח (${REPMISS.length})</button>` : ''); };
 async function repBrokenLoad() {
+  let all = [];
   try { const o = (await _lgDb.ref('orders').once('value')).val() || {};
-    REPBRK = lgOptyBrokenToImport(Object.entries(o).map(([id, v]) => Object.assign({}, v, { id })), repMats(), LG_REP_START_DAY); }
+    all = Object.entries(o).map(([id, v]) => Object.assign({}, v, { id }));
+    REPBRK = lgOptyBrokenToImport(all, repMats(), LG_REP_START_DAY); }
   catch (e) { console.error(e); REPBRK = []; }
+  try { const ic = (await _lgDb.ref('workday/inChisum').once('value')).val();
+    REPMISS = lgOptyMissingFromReports(all, { inStation: Array.isArray(ic) ? ic : Object.values(ic || {}), pending: repPending(), batches: REPB, jobs: JOBS, mats: repMats() });
+    const map = {}; REPMISS.forEach(x => { (map[x.orderId] = map[x.orderId] || { idxs: [] }).idxs.push(x.idx); });
+    const js = JSON.stringify(map);
+    if (js !== _repMissSaved) { await _lgDb.ref('meta/optyNotInRep').set(Object.keys(map).length ? map : null); _repMissSaved = js; } }
+  catch (e) { console.error('not-in-rep:', e); }
   repBrokenBtn();
+}
+function repMissAsk() {
+  const list = REPMISS.slice(), reps = repList().slice(0, 6);
+  if (!list.length) { st('אין זכוכית בחיסום שחסרה בדוח', 'bad'); return; }
+  const ov = repDlg(`<div class="rask-box wide"><p class="rask-q">⚠ בחיסום ולא בשום דוח</p><p class="note">זכוכית לחיסום שנמצאת בתחנה או בחיסום, ולא מצאתי אותה בשום דוח ולא בממתין — לא לפי החיתוך באופטי-ווי ולא לפי לקוח ומידה. סמן מה להכניס ולאיזה דוח.</p>
+    ${list.map((x, i) => `<div class="bk-row"><label class="t"><input type="checkbox" data-i="${i}" checked>
+      <span><b>${esc(x.client || 'בלי שם לקוח')}</b>${x.name ? ' · ' + esc(x.name) : ''} <bdi dir="ltr" class="sub">${esc(x.orderNum)}</bdi><br>
+      <span class="d" dir="ltr">${esc(x.w)} × ${esc(x.h)}</span>${x.qty > 1 ? ' · ' + x.qty + ' יח׳' : ''} <span class="sub">· ${esc(x.item)}</span></span></label>
+      <select data-g="${i}" aria-label="סוג זכוכית">${repGlassOpts(x.glass)}</select>
+      <button type="button" class="sm quiet" data-skip="${i}">לא צריך — הסר מהרשימה</button></div>`).join('')}
+    <label class="note" style="display:flex;flex-direction:column;gap:4px;margin-top:8px">לאיזה דוח להוסיף?
+      <select data-to>${reps.map((b, i) => `<option value="${esc(b.no)}"${i ? '' : ' selected'}>דוח ${esc(b.no)} · ${esc(repWhen(b))}</option>`).join('')}<option value="pend">ממתין — לדוח הבא</option></select></label>
+    <button type="button" class="sm gold" data-a="go">הוסף לדוח</button>
+    <button type="button" class="sm quiet" data-a="no">ביטול</button></div>`);
+  const box = i => ov.querySelector(`[data-i="${i}"]`), gl = i => ov.querySelector(`[data-g="${i}"]`).value;
+  const mark = (x, v) => _lgDb.ref('orders/' + x.orderId + '/items/' + x.idx + '/optyRepNo').set(v);
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a="no"]')) { ov.remove(); return; }
+    const sk = e.target.closest('[data-skip]');
+    if (sk) { const x = list[Number(sk.dataset.skip)];
+      if (!confirm('להסיר את ' + x.w + '×' + x.h + ' (' + x.orderNum + ') מהרשימה? הוא לא ייכנס לדוח.')) return;
+      try { await mark(x, 'skip'); sk.closest('.bk-row').remove(); REPMISS = REPMISS.filter(y => y !== x); st('✓ הוסר', 'ok'); }
+      catch (er) { console.error(er); st('✗ לא נשמר — בדוק חיבור', 'bad'); }
+      repBrokenLoad(); return; }
+    if (!e.target.closest('[data-a="go"]')) return;
+    const sel = list.map((x, i) => ({ x, i })).filter(({ i }) => box(i) && box(i).checked);
+    if (!sel.length) { st('לא סומנה שום זכוכית', 'bad'); return; }
+    if (sel.some(({ i }) => !gl(i))) { st('בחר סוג זכוכית לכל זכוכית שסימנת', 'bad'); return; }
+    const to = ov.querySelector('[data-to]').value, glass = sel.map(({ i }) => gl(i));
+    ov.remove(); st('מוסיף…');
+    try {
+      if (to === 'pend') {
+        const u = {};
+        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = { src: 'manual', miss: true, orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, qty: x.qty, glass: glass[j],
+          client: x.client, name: x.name || x.orderNum, kind: 'chisum', color: '', at: Date.now(), by: _whoAmI() }; });
+        await repPendRef().update(u);
+        const r = await repPendRef().once('value'); REPP = r.val() || {};
+      } else {
+        await repAddRows(to, sel.map(({ x }, j) => ({ key: 'x_' + x.orderId + '_' + x.idx, src: 'manual', orderId: x.orderId, idx: x.idx, client: x.client,
+          name: x.name || x.orderNum, glass: glass[j], w: x.w, h: x.h, qty: x.qty, chisum: true })));
+      }
+      const marks = {};
+      sel.forEach(({ x }) => { marks['orders/' + x.orderId + '/items/' + x.idx + '/optyRepNo'] = to === 'pend' ? 'pending' : String(to); });
+      await _lgDb.ref().update(marks);
+      st('✓ ' + sel.length + ' זכוכיות נוספו ' + (to === 'pend' ? 'לממתין' : 'לדוח ' + to), 'ok');
+    } catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
+    repRender(); repBrokenLoad();
+  });
 }
 function repBrokenAsk() {
   const list = REPBRK.slice(), reps = repList().slice(0, 6);
@@ -1517,12 +1581,13 @@ $('pane-rep').addEventListener('click', async e => {
   const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
   const rm = t.closest('[data-rrm]'); if (rm) { repRmAsk(rm.dataset.rrm); return; }
   if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
+  if (t.closest('[data-rmiss]')) { repMissAsk(); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
   const go = t.closest('[data-rnotes]'); if (go) { $('rFind').value = ''; REPSEL = go.dataset.rnotes; REPV = 'notes'; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); window.scrollTo(0, 0); return; }
   const h = t.closest('[data-rhide]'), d = t.closest('[data-rdel]'), p = t.closest('[data-rprint]');
   if (h) { const k = h.dataset.rhide, off = !(REPP.hide || {})[k]; await repPendWrite('hide/' + k, off ? true : null, off ? '✓ הורד — לא ייכנס לדוח' : '✓ חזר לממתין'); }
   else if (d) { if (confirm('למחוק את השורה?')) { const m = ((REPP.manual || {})[d.dataset.rdel]) || {};
-    if (m.orderId && m.idx != null) await _lgDb.ref('orders/' + m.orderId + '/brokenChisum/' + m.idx + '/optyRepNo').set(null).catch(er => console.error(er));
+    if (m.orderId && m.idx != null) await _lgDb.ref('orders/' + m.orderId + (m.miss ? '/items/' : '/brokenChisum/') + m.idx + '/optyRepNo').set(null).catch(er => console.error(er));
     await repPendWrite('manual/' + d.dataset.rdel, null, '✓ נמחק'); if (m.orderId) repBrokenLoad(); } }
   else if (p) repAsk(p.dataset.rprint, p.dataset.rno);
 });
