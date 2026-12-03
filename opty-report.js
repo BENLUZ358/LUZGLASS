@@ -163,24 +163,27 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
   });
   const itemsOf = o => (Array.isArray(o.items) ? o.items : Object.values(o.items || {}));
   return (rows || []).filter(r => r && !r.hidden).map(r => {
-    let o = null, idx = null, shape = '';
+    let o = null, idx = null, shape = '', job = '';
     if (r.orderId && r.idx !== '' && r.idx != null && byId[String(r.orderId)]) { o = byId[String(r.orderId)]; idx = Number(r.idx); shape = String((itemsOf(o)[idx] || {}).optyShape || ''); }
     else if (r.src === 'opty' || r.job) {
-      const k = String(r.key || ''), cut = k.lastIndexOf('_'), job = r.job || k.slice(0, cut), pos = k.slice(cut + 1);
+      const k = String(r.key || ''), cut = k.lastIndexOf('_'), pos = k.slice(cut + 1);
+      job = String(r.job || k.slice(0, cut));
       const p = (((jobs || {})[job] || {}).pieces || {})[pos] || {};
       shape = String(p.shape || '');
       const hit = (byJob[job] || []).find(x => shape && String(x.it.optyShape || '') === shape)
         || (byJob[job] || []).find(x => !x.it.optyShape && String(x.it.optyPos == null ? '' : x.it.optyPos) === String(pos));
       if (hit) { o = hit.o; idx = hit.idx; }
     }
-    const it = o ? itemsOf(o)[idx] || {} : {}, b = (o && o.brokenChisum && o.brokenChisum[idx]) || null;
+    const it = o ? itemsOf(o)[idx] || {} : {};
+    if (!job && it.optyJob) job = String(it.optyJob);
+    const b = (o && o.brokenChisum && o.brokenChisum[idx]) || null;
     const open = !!(b && !b.returnedAt);
     const early = o && ['', 'pending', 'chash', 'drafter'].includes(String(o.stage || ''));
     const inPend = !o && waiting.has(String(r.key));
     const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
     const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
-      shape, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why };
+      shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
   });
@@ -191,6 +194,7 @@ function lgOptyRepBreakLabel(x) {
   const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true, dims: Math.round(Number(x.w) || 0) + ' × ' + Math.round(Number(x.h) || 0),
     sketchName: String(x.name || x.item || ''), glass: String(x.glass || ''), orderNum: String(x.orderNum || '') };
   if (x.shape) { l.shape = String(x.shape); l.withShape = true; }
+  if (x.job) l.job = String(x.job);   // מספר האופטימיזציה (M00498) — בן, 3/12: "שאדע באיזה פריט מדובר באופטי-ווי"
   return l;
 }
 

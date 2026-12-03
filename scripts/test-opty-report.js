@@ -218,7 +218,7 @@ check('NR6 marked optyRepNo / skip → not listed', R.lgOptyMissingFromReports([
   check('BK8 loose checked → import list; not checked / already in report → not',
     R.lgOptyBrokenToImport([], {}, '', { a: { client: 'רון', w: 3, h: 4, glass: '8 mm', shape: '77', checkedAt: 5 }, b: { w: 1, h: 1 }, c: { w: 1, h: 1, checkedAt: 6, optyRepNo: '9' } })
       .map(x => [x.loose, x.client, x.w, x.h, x.glass, x.item]), [['a', 'רון', 3, 4, '8 mm', 'צורה 77']]);
-  check('BK9 break label: black שבר, size, shape drawing', R.lgOptyRepBreakLabel(L[0]), { title: 'דני', broken: true, dims: '500 × 700', sketchName: 'x', glass: '', orderNum: 'L1', shape: '501', withShape: true });
+  check('BK9 break label: black שבר, size, shape drawing', R.lgOptyRepBreakLabel(L[0]), { title: 'דני', broken: true, dims: '500 × 700', sketchName: 'x', glass: '', orderNum: 'L1', shape: '501', withShape: true, job: 'M1' });
   check('BK4 broken row → its order item + shape', [L[3].orderId, L[3].idx, L[3].shape, L[3].canBreak], ['c', 1, '900', true]);
   check('BK5 already broken (open) → not again', [L[4].open, L[4].canBreak], [true, false]);
   check('BK6 hidden rows skipped; search text has order#, shape, size both ways', [L.length, /l1/.test(L[0].txt) && /501/.test(L[0].txt) && /700x500/.test(L[0].txt)], [5, true]);
