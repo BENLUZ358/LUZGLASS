@@ -1269,7 +1269,8 @@ async function sendAllToFactory(){
   const sendBtn = document.querySelector('button[onclick="sendAllToFactory()"]');
   if(sendBtn){ sendBtn.disabled=true; sendBtn.textContent='⏳ שולח...'; }
   // פתח חלון דוח עכשיו (sync, בתוך gesture) — browsers חוסמים window.open אחרי await
-  const printWin = window.open('', '_blank');
+  //  בן, 3/12: הדוח מהתחנה לא רלוונטי כרגע (לא כל העבודה עוברת כאן) — אין חלון דוח. מספר הדוח נשמר על ההזמנות, ואפשר להדפיס מ'🖨 דוחות חיסום'.
+  const printWin = null;
   try {
   const doneOrds = orders.filter(isDone);
   //  שבר חוזר (בן, 19/11): זכוכיות שבורות שנבדקו יוצאות באותו דוח, מסומנות "שבר"
@@ -1391,8 +1392,7 @@ async function sendAllToFactory(){
   safeStorage.setItem('lgCheckState', JSON.stringify(cs));
   _clearCSEditsForOrders(sent.map(o=>o.id));
 
-  if(chDone.length || chTriplex.length || chRedo.length) printChisum(reportNum, printWin, triplexNum);
-  else if(printWin && !printWin.closed) printWin.close();
+  if(printWin && !printWin.closed) printWin.close();
 
   if(failed.length){
     toast(`⚠️ ${failed.length} מתוך ${doneOrds.length + redo.length} נכשלו ונשארו בתור — נסה שוב`);
