@@ -143,7 +143,7 @@ function lgWaInRow(key, r, now, channel, assigned) {
   const parts = isEm ? (Array.isArray(r.parts) ? r.parts : Object.values(r.parts || {})).filter(Boolean) : [];
   const kindLabel = isEm
     ? (parts.length === 1 ? 'מייל · קובץ אחד' : parts.length ? 'מייל · ' + parts.length + ' קבצים' : 'מייל בלי קבצים')
-    : r.kind === 'text' ? 'הודעת טקסט' : r.kind === 'pdf' ? 'PDF'
+    : r.kind === 'text' ? 'הודעת טקסט' : r.kind === 'tplimg' ? 'הודעה עסקית (תמונה)' : r.kind === 'pdf' ? 'PDF'
     : r.kind === 'image' ? (r.typeMessage === 'documentMessage' ? 'תמונה (כמסמך)' : 'תמונה') : 'קובץ';
 
   let view = null;

@@ -140,7 +140,7 @@ async function handleCustomerInbound(body, deps) {
     return { status: 500, body: { error: 'record failed' } };
   }
 
-  if (rec.created && ['image', 'text', 'pdf'].includes(p.entry.kind)) {
+  if (rec.created && ['image', 'text', 'pdf', 'tplimg'].includes(p.entry.kind)) {
     const pdfDeadline = p.entry.kind === 'pdf' ? { deadline: deps.startedAt + WA_WEBHOOK_PDF_MS } : {};
     deps.waitUntil(
       lgWaInboundProcess(deps.db, rec.key, { by: 'webhook', fetchImpl: deps.fetchImpl, now: deps.now, attachMs: WA_WEBHOOK_ATTACH_MS, ...pdfDeadline })

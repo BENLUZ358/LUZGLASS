@@ -61,6 +61,9 @@ const lgWaInboundKey = id => String(id || '').replace(/[.#$[\]/]/g, '_');
 //  כיווץ רווחים, עד 80 תווים (§2.7)
 const _caption = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
+//  מספר ההזמנה של הלקוח בהודעה עסקית (PHR#26134, BTR#26129, MGN#00026)
+function lgWaTplImageRef(t) { const m = /([A-Z]{2,4}#[0-9]{3,})/.exec(String(t || '')); return m ? m[1] : ''; }
+
 // ─── סינון ──────────────────────────────────────────────────────────
 //  מחזיר { action:'record'|'ignore', reason, entry }.
 function lgWaInboundParse(body) {
@@ -95,6 +98,11 @@ function lgWaInboundParse(body) {
       : md.typeMessage === 'templateMessage' ? (md.templateMessage || md.templateMessageData || {}).contentText
       : '';
     if (t && lgWaTextIsOrder(t)) { kind = 'text'; text = String(t).slice(0, 4000); }
+    //  אגן (בן, 3/12): "הפירוט מצורף בתמונה" — הודעה עסקית עם תמונה שוואטסאפ לא מעביר בהודעה.
+    //  נרשמת: בעיבוד מנסים למשוך את התמונה; לא הצליח → כרטיס "חסרה תמונה" בתור.
+    else if (t && md.typeMessage === 'templateMessage' && lgWaTplImageRef(t) && /בתמונה|מצורף/.test(t)) {
+      kind = 'tplimg'; text = String(t).slice(0, 4000);
+    }
     // טקסט חופשי (בן, 26/10) — נרשם רק אם הלקוח הוגדר; זה נבדק ב-webhook, כי כאן אין גישה למסד
     else if (t && lgWaFreeTextIsOrder(t)) { kind = 'text'; textMode = 'free'; text = String(t).slice(0, 4000); }
   }
@@ -106,12 +114,12 @@ function lgWaInboundParse(body) {
     sender,
     typeMessage: String(md.typeMessage),
     kind,
-    caption:     _caption(f.caption),
+    caption:     kind === 'tplimg' ? lgWaTplImageRef(text) : _caption(f.caption),
     fileName:    String(f.fileName || ''),
     mimeType:    mime,
     downloadUrl: String(f.downloadUrl || ''),
     timestamp:   (Number(b.timestamp) || 0) * 1000,
-    ...(kind === 'text' ? { text } : {}),
+    ...(kind === 'text' || kind === 'tplimg' ? { text } : {}),
     ...(textMode ? { textMode } : {}),
     // רק בקבוצה — רשומה פרטית נשארת בדיוק בצורה שהייתה
     ...(groupId ? { groupId, groupName: String(sd.chatName || '').slice(0, 120) } : {}),
@@ -261,7 +269,7 @@ async function lgWaInboundProcess(db, key, opts) {
   const base = INBOX + '/' + key + '/';
 
   try {
-    if (entry.kind !== 'image' && entry.kind !== 'text' && entry.kind !== 'pdf') throw new Permanent('סוג קובץ לא נתמך');
+    if (!['image', 'text', 'pdf', 'tplimg'].includes(entry.kind)) throw new Permanent('סוג קובץ לא נתמך');
 
     //  בן, 5/11: תמונה עם כיתוב על מחיר/זיכוי ("אני קונה ב-114, תזכו אותי") — לא הזמנה.
     //  נסגרת בלי הזמנה (נשארת בקליטות כ'טופל'); הסוכנים מטפלים בה כטענת מחיר.
@@ -272,10 +280,17 @@ async function lgWaInboundProcess(db, key, opts) {
     }
 
     // טקסט: אין מה להוריד — הפריטים מההודעה, והסקיצה היא תמונה של ההודעה (נבנית למטה)
-    const isText = entry.kind === 'text';
     const isPdf = entry.kind === 'pdf';
+    let isText = entry.kind === 'text', missingImg = false;
     let mime = 'image/svg+xml', bytes = null, pages = null;
-    if (isPdf) {
+    if (entry.kind === 'tplimg') {
+      //  ניסיון אחד למשוך את התמונה של ההודעה העסקית. כל כשל → כרטיס "חסרה תמונה" (בלי ניסיונות חוזרים)
+      let raw = null;
+      try { raw = await _download({ ...entry, downloadUrl: '' }, fetchImpl); } catch (e) { console.warn('wa-inbound: template image', _redact(e && e.message)); }
+      const m = raw && sniffImage(raw);
+      if (m) { mime = m; bytes = m === 'image/jpeg' ? stripJpegMeta(raw) : raw; }
+      else { isText = true; missingImg = true; }
+    } else if (isPdf) {
       pages = await _pdfPages(await _download(entry, fetchImpl), o);
       mime = 'image/jpeg';
     } else if (!isText) {
@@ -325,7 +340,15 @@ async function lgWaInboundProcess(db, key, opts) {
     if (!entry.groupId && who.via === 'link') order.waChat = who.phone;
 
     let sketchData;
-    if (isText) {
+    if (entry.kind === 'tplimg') order.sketchName = entry.caption || '';
+    if (missingImg) {
+      order.sketchName = entry.caption || 'הודעה עסקית';
+      order.waMissingImage = true;
+      order.waText = true;
+      order.notes = 'חסרה תמונה: הלקוח שלח "הפירוט מצורף בתמונה" ווואטסאפ לא העביר את התמונה. לבקש צילום מסך של ההודעה.';
+      order.fileName = ''; order.files = { f0: { name: 'הודעת וואטסאפ — חסרה תמונה', type: mime } };
+      sketchData = lgWaTextSvg('⚠️ חסרה תמונה — לבקש מהלקוח צילום מסך\n\n' + entry.text, { client: name, when: order.date + ' ' + order.time });
+    } else if (isText) {
       // מספר ההזמנה של הלקוח = שם הסקיצה; הפריטים מוזנים; "סקיצה" = תמונת ההודעה
       const free = entry.textMode === 'free';
       let parsed, cat = {};
