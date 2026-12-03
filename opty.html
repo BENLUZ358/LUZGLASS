@@ -1444,7 +1444,7 @@ async function repBreakAsk(no) {
       <button type="button" class="bk-geo" data-geo="${i}" aria-label="ראה את הצורה">${thumb(x)}</button>
       <div class="bk-t"><span class="bk-d">${esc(x.w)} × ${esc(x.h)}</span>${x.qty > 1 ? ' · ' + x.qty + ' יח׳' : ''} · ${esc(x.name || x.item || '')}
         <div class="bk-s">${x.orderNum ? 'הזמנה ' + esc(x.orderNum) + ' · ' : ''}${x.shape ? 'צורה ' + esc(x.shape) + ' · ' : ''}<bdi dir="ltr">${esc(x.glass)}</bdi>${x.src === 'broken' ? ' · <b>שבר</b>' : x.src === 'manual' ? ' · ידני' : ''}</div>
-        ${x.why ? `<div class="bk-why">${esc(x.why)}</div>` : ''}</div>
+        ${x.why ? `<div class="bk-why">${esc(x.why)}</div>` : x.nBroken ? `<div class="bk-why">${x.nBroken} מתוך ${x.qty} כבר רשומות כשבר</div>` : ''}</div>
       <button type="button" class="sm bk-go" data-brk="${i}" ${x.canBreak ? '' : 'disabled'}>💥 שבר</button></div>`;
   const draw = () => {
     const groups = {}; list.forEach((x, i) => { (groups[x.client] = groups[x.client] || []).push([x, i]); });
@@ -1470,6 +1470,7 @@ async function repBreakAsk(no) {
       <p class="note"><b>${esc(x.client)}</b>${x.name ? ' · ' + esc(x.name) : ''}${x.orderNum ? ' · הזמנה ' + esc(x.orderNum) : ''}${x.shape ? ' · צורה ' + esc(x.shape) : ''}</p>
       <p class="note"><b dir="ltr">${esc(x.w)} × ${esc(x.h)}</b> · <bdi dir="ltr">${esc(x.glass)}</bdi>${x.item ? ' · ' + esc(x.item) : ''}</p>
       <div class="bk-big">${big}</div>
+      ${ask && x.qty > 1 ? `<p class="note"><b>נרשמת כשבר יחידה אחת בלבד (מתוך ${x.qty}) · מדבקה אחת</b>${x.nBroken ? ' — כבר נשברו ' + x.nBroken : ''}. שבר נוסף? לוחצים שוב "💥 שבר".</p>` : ''}
       ${ask && x.direct ? `<ul class="note" style="margin:0 0 8px;padding-inline-start:18px">
         <li>מודפסת מדבקת שבר במדפסת המדבקות — כדי לחתוך אותה</li>
         <li>הזכוכית תופיע מיד בתחנת הבדיקה תחת "💥 שבר" (בלי הזמנה במערכת — לפי הדוח)</li>

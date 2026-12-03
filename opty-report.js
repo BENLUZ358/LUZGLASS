@@ -152,7 +152,9 @@ function lgOptyRepLabels(rows, clients, kind) {
 //  ואז אני מייבא שברים רגיל") — נשמר ב-workday/csLoose/<k>, שם "✓ נבדק", ואז "💥 ייבא שברים שנבדקו".
 //  loose = workday/csLoose — שבר שכבר יצא מהשורה הזו (fromKey) ועוד לא נכנס לדוח → לא פעמיים.
 function lgOptyRepBreakList(rows, jobs, orders, loose) {
-  const waiting = new Set(Object.values(loose || {}).filter(m => m && m.fromKey && !m.optyRepNo).map(m => String(m.fromKey)));
+  //  שורה עם כמה יחידות (בן, 3/12: "איציק — 2 פריטים, אני רוצה רק אחד"): כל שבר = יחידה אחת; חסום רק כשכל היחידות כבר שבורות
+  const waiting = {};
+  Object.values(loose || {}).forEach(m => { if (m && m.fromKey && !m.optyRepNo) waiting[m.fromKey] = (waiting[m.fromKey] || 0) + 1; });
   const byId = {}, byJob = {};
   (orders || []).forEach(o => {
     if (!o || !o.id || o.isTest) return;
@@ -179,11 +181,11 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
     const b = (o && o.brokenChisum && o.brokenChisum[idx]) || null;
     const open = !!(b && !b.returnedAt);
     const early = o && ['', 'pending', 'chash', 'drafter'].includes(String(o.stage || ''));
-    const inPend = !o && waiting.has(String(r.key));
+    const nBroken = o ? 0 : (waiting[String(r.key)] || 0), inPend = !o && nBroken >= Math.max(1, Number(r.qty) || 1);
     const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
     const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
-      shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why };
+      shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why, nBroken };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
   });

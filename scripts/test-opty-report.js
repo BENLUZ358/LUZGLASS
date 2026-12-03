@@ -215,6 +215,11 @@ check('NR6 marked optyRepNo / skip → not listed', R.lgOptyMissingFromReports([
   check('BK3 not linked → direct to next report', [L[2].orderId, L[2].canBreak, L[2].direct, L[2].kind], ['', true, true, 'chisum']);
   check('BK3b not linked + already in station as broken → not again; after it is in a report → can again',
     [R.lgOptyRepBreakList(BR, J, O, { x: { fromKey: 'M1_9' } })[2].why, R.lgOptyRepBreakList(BR, J, O, { x: { fromKey: 'M1_9', optyRepNo: '5911' } })[2].canBreak], ['כבר רשום כשבר', true]);
+  {
+    const Q = [{ key: 'M1_9', src: 'opty', job: 'M1', client: 'רון', w: 3, h: 4, qty: 2 }];
+    const one = R.lgOptyRepBreakList(Q, J, O, { a: { fromKey: 'M1_9' } })[0], two = R.lgOptyRepBreakList(Q, J, O, { a: { fromKey: 'M1_9' }, b: { fromKey: 'M1_9' } })[0];
+    check('BK10 qty 2: one broken → can break the second; two → blocked', [one.canBreak, one.nBroken, two.canBreak, two.why], [true, 1, false, 'כבר רשום כשבר']);
+  }
   check('BK8 loose checked → import list; not checked / already in report → not',
     R.lgOptyBrokenToImport([], {}, '', { a: { client: 'רון', w: 3, h: 4, glass: '8 mm', shape: '77', checkedAt: 5 }, b: { w: 1, h: 1 }, c: { w: 1, h: 1, checkedAt: 6, optyRepNo: '9' } })
       .map(x => [x.loose, x.client, x.w, x.h, x.glass, x.item]), [['a', 'רון', 3, 4, '8 mm', 'צורה 77']]);
