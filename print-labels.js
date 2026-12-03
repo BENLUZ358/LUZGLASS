@@ -74,10 +74,20 @@ function _fit(ctx, text, maxW, max, min, weight) {
   return { text: cut ? t + '…' : t, size: min, cut };
 }
 
+//  שם על המדבקה (בן, 3/12): "כל המדבקות של נאור חזקיה יודפסו כ-א.א.פנדה". כאן — כי כל מדבקה,
+//  מכל דף, עוברת דרך lgLabelDraw לפני ההדפסה.
+const LG_LABEL_NAMES = { 'נאור חזקיה': 'א.א.פנדה' };
+const _lgLblNorm = s => String(s || '').replace(/[\s"'`׳״.\-]+/g, '');
+function lgLabelNamed(label) {
+  const t = _lgLblNorm(label && label.title);
+  const hit = t && Object.keys(LG_LABEL_NAMES).find(k => _lgLblNorm(k) === t);
+  return hit ? Object.assign({}, label, { title: LG_LABEL_NAMES[hit] }) : label;
+}
+
 //  מצייר מדבקה על ctx (560×560). מחזיר לכל שורה {size, width, cut} — לבדיקות.
 function lgLabelDraw(ctx, label, W) {
   W = W || LG_LABEL_PX;
-  const l = label || {};
+  const l = lgLabelNamed(label || {});
   const M = 20, maxW = W - 2 * M;
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W);
   ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -196,5 +206,5 @@ function lgLabelRender(label) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { LG_LABEL_PX, lgLabelsForClient, lgLabelDraw, lgLabelPack, lgLabelRender, lgLabelsSign };
+  module.exports = { LG_LABEL_PX, lgLabelNamed, lgLabelsForClient, lgLabelDraw, lgLabelPack, lgLabelRender, lgLabelsSign };
 }

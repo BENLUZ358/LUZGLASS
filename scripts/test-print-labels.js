@@ -87,5 +87,16 @@ const mid = l => { const cc = createCanvas(W, W), x = cc.getContext('2d'); PL.lg
 check('E4b printed in the middle of the bottom row; no number → empty', [mid({ ...labels[0], shape: '274328', job: 'M00272' }) > 50, mid({ ...labels[0], shape: '274328' })], [true, 0]);
 check('E4c shape number no longer sits in the bottom row (nothing to collide with)', ink({ ...labels[0], shape: '274328' }), 0);
 
+//  נאור חזקיה → א.א.פנדה על כל מדבקה (בן, 3/12)
+check('N1 Naor label prints as Panda', PL.lgLabelNamed({ title: 'נאור חזקיה', dims: '1 × 2' }), { title: 'א.א.פנדה', dims: '1 × 2' });
+check('N2 spacing/punctuation still matches', PL.lgLabelNamed({ title: ' נאור  חזקיה ' }).title, 'א.א.פנדה');
+check('N3 other clients untouched', PL.lgLabelNamed({ title: 'המקום לאמבט' }).title, 'המקום לאמבט');
+check('N4 draw uses the label name', /const l = lgLabelNamed\(/.test(require('fs').readFileSync(path.join(__dirname, '..', 'print-labels.js'), 'utf8')), true);
+
+//  "הצג דוח" באופטי-ווי — צפייה בלבד, בלי חלון הדפסה אוטומטי (בן, 3/12)
+{ const OP = require('fs').readFileSync(path.join(__dirname, '..', 'opty.html'), 'utf8'); const f = OP.slice(OP.indexOf('async function repPrint('), OP.indexOf('async function repPrint(') + 3000);
+  check('R1 report window does not auto-print', /win\.print\(/.test(f.slice(0, f.indexOf('await repMarkNote'))), false);
+  check('R2 print button still in the window', /onclick="window\.print\(\)">🖨 הדפס/.test(f), true); }
+
 if (failed) { console.error('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

@@ -540,7 +540,7 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
-<script src="print-labels.js?v=20261117d"></script>
+<script src="print-labels.js?v=20261203a"></script>
 <script src="order-labels.js?v=20261117"></script>
 <script src="lg-icons.js?v=20261103"></script>
 <script>
@@ -1877,7 +1877,8 @@ async function repPrint(kind, no) {
   let html = lgOptyReportHtml(kind, j.rows, j.date, j.no, j.date);
   if (!LG_REPORT_OF[kind]) html = lgOptyNoteHtmlWithCopy(html);   // תעודה: מקור + העתק (בן, 1/12)
   win.document.open(); win.document.write(html.replace('<body>', '<body>' + bar)); win.document.close();
-  win.focus(); setTimeout(() => { try { win.print(); } catch (_) {} }, 300);
+  //  בן, 3/12: "הצג דוח" = צפייה בלבד, בלי חלון הדפסה שקופץ לבד. להדפסה — 🖨 הדפס בפס העליון.
+  win.focus();
   await repMarkNote(kind, no, j.date);
 }
 
