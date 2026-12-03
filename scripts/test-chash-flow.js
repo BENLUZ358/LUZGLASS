@@ -269,5 +269,12 @@ check('every attempt is recorded server-side regardless',
 check('including the raw reply', /response:   text\.slice\(0, 4000\)/.test(API), true);
 check('and whether it was simulated', /simulated:  isTest \|\| null/.test(API), true);
 
+/* ── בן, 3/12: שליחה שנכשלה לא מעלימה את ההזמנה מהתור ───────────────────── */
+{ const send = bodyOf('sqSendHashavshevet');
+  const before = send.slice(0, send.indexOf('_lgAuthPost('));
+  check('stage is NOT written before the server answers', /updateStage\(id, 'chash'\)/.test(before) && !/const markChash = \(\) =>/.test(before), false);
+  check('stage moves only on success or already-sent (409)', /if\(\(res\.ok && data && data\.ok\) \|\| res\.status === 409\) markChash\(\);/.test(send), true);
+  check('network failure path does not move it', /catch\(e\)\{[\s\S]{0,200}?return;/.test(send) && !/catch\(e\)\{[\s\S]{0,200}?markChash/.test(send), true); }
+
 if (failed) { console.error(`\n${failed} check(s) failed.`); process.exit(1); }
 console.log('\nAll Hashavshevet-flow checks passed.');

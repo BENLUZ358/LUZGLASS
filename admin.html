@@ -5488,12 +5488,14 @@ async function sqSendHashavshevet(id, force){
   // הזמנה בחשבשבת" שבתוך חלון התצוגה המקדימה. כשזה ישב רק בכפתור הירוק,
   // שליחה מתוך החלון הייתה פותחת מסמך בחשבשבת ומשאירה את ההזמנה בתור —
   // אותה הזמנה נשלחת שוב מחר. שליחה משמעה chash, מאיפה שלא באה.
-  if((sqStageMap[id] || '') !== 'chash'){
+  //  בן, 3/12: "העברתי בטעות הזמנה בלי מק"טים — זה העלים לי אותה מהתור". השלב משתנה רק אחרי
+  //  שחשבשבת קיבלו (או שכבר נשלחה — 409). שליחה שנכשלה → ההזמנה נשארת בתור.
+  const markChash = () => { if((sqStageMap[id] || '') !== 'chash'){
     sqStageMap[id] = 'chash';
     // נכנסה לסל לשרטט — הפס מתעדכן (בן, 10/11)
     updateStage(id, 'chash').then(() => { if(window.lgDrafterBarShow) window.lgDrafterBarShow(sqSeenTab === 'seen', true); }).catch(e => console.warn('chash:', e && e.message));
     sqSaveState();
-  }
+  } };
   const btn   = document.getElementById('sqHbSend') || document.getElementById('sqBtnChash');
   const label = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = 'שולח לחשבשבת...'; }
@@ -5512,6 +5514,7 @@ async function sqSendHashavshevet(id, force){
     return;
   }
   restore();
+  if((res.ok && data && data.ok) || res.status === 409) markChash();
 
   // הכל תקין — הודעה רגילה. משהו לא תקין — אזהרה. שלושה דברים פוסלים:
   // כישלון, פריט שדולג (המסמך נפתח בלי משהו שהיה אמור להיות בו), ותשובה
