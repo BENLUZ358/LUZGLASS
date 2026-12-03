@@ -351,6 +351,8 @@ details.rprev[open] .rprev-open{opacity:.5;}
 .rask-box input:not([type=checkbox]),.rask-box select{min-height:44px;border:1px solid var(--border);border-radius:var(--radius);padding:0 8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;}
 .rask-box form button{grid-column:1/-1;} .rask-box [hidden]{display:none!important;}
 .bk-row{border-top:1px solid var(--border);padding:8px 0;display:flex;flex-direction:column;gap:6px;}
+.bk-grp{margin-top:10px;padding:6px 8px;border-radius:6px;background:#e8f0fb;font-size:14px;}
+.bk-grp.lo{background:#f3ece0;}
 .bk-row label.t{display:flex;gap:8px;align-items:flex-start;font-size:15px;} .bk-row .d{font-weight:800;}
 .bk-row .sub{font-size:12px;color:#6b6259;}
 .tgrp{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-3);margin-bottom:var(--space-3);}
@@ -1598,11 +1600,13 @@ function repBrokenAsk() {
   if (!list.length) { st('אין שברים שנבדקו', 'bad'); return; }
   const dd = t => { const d = new Date(t); return d.getDate() + '/' + (d.getMonth() + 1); };
   const ov = repDlg(`<div class="rask-box wide"><p class="rask-q">💥 שברים שנבדקו</p><p class="note">סמן מה להכניס, בדוק את סוג הזכוכית, ובחר לאיזה דוח.</p>
-    ${list.map((x, i) => `<div class="bk-row"><label class="t"><input type="checkbox" data-i="${i}"${x.pre ? ' checked' : ''}>
+    ${[[0, '🏭 סומן בחיסום — מהמערכת', 'הזמנה שנמצאת בממשק'], [1, '📄 סומן בדוחות — לא בממשק', 'זכוכית מדוח אופטי־ווי בלי הזמנה במערכת']].map(([lo, t, sub]) => {
+      const part = list.map((x, i) => [x, i]).filter(([x]) => !!x.loose === !!lo);
+      return part.length ? `<div class="bk-grp${lo ? ' lo' : ''}"><b>${t} (${part.length})</b> <span class="sub">${sub}</span></div>` + part.map(([x, i]) => `<div class="bk-row"><label class="t"><input type="checkbox" data-i="${i}"${x.pre ? ' checked' : ''}>
       <span><b>${esc(x.client || 'בלי שם לקוח')}</b>${x.name ? ' · ' + esc(x.name) : ''} <bdi dir="ltr" class="sub">${esc(x.orderNum)}</bdi><br>
       <span class="d" dir="ltr">${esc(x.w)} × ${esc(x.h)}</span> <span class="sub">· ${esc(x.item)} · נבדק ${dd(x.checkedAt)}</span></span></label>
       <select data-g="${i}" aria-label="סוג זכוכית">${repGlassOpts(x.glass)}</select>
-      <button type="button" class="sm quiet" data-skip="${i}">לא צריך — הסר מהרשימה</button></div>`).join('')}
+      <button type="button" class="sm quiet" data-skip="${i}">לא צריך — הסר מהרשימה</button></div>`).join('') : ''; }).join('')}
     <label class="note" style="display:flex;flex-direction:column;gap:4px;margin-top:8px">לאיזה דוח להוסיף?
       <select data-to>${reps.map((b, i) => `<option value="${esc(b.no)}"${i ? '' : ' selected'}>דוח ${esc(b.no)} · ${esc(repWhen(b))}</option>`).join('')}<option value="pend">ממתין — לדוח הבא</option></select></label>
     <button type="button" class="sm gold" data-a="go">הוסף לדוח</button>

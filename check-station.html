@@ -811,6 +811,11 @@ async function csLooseCheck(k){
         toast('✓ נבדק — ירד מהתחנה. מכניסים אותו לדוח ב"ייבא שברים שנבדקו"'); }
   catch(e){ console.error('csLooseCheck:', e); toast('⚠️ לא נשמר — בדוק חיבור'); }
 }
+//  שני סוגי שבר — ברור מאיפה הגיע (בן, 3/12): מהחיסום במערכת, או מהדוחות (זכוכית שלא בממשק)
+function csBrkHead(icon, title, sub, n){
+  return `<div style="margin-top:8px;padding:6px 8px;border-radius:6px;background:${icon === '🏭' ? '#e8f0fb' : '#f3ece0'};display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;">
+    <span style="font-size:14px;font-weight:900;color:#1a1714;">${icon} ${title} (${n})</span><span style="font-size:12px;color:#6b6259;">${sub}</span></div>`;
+}
 function csRedoSectionHtml(){
   const all = csRedoList();
   const list = activeTab === 'done' ? all.filter(x => x.checked) : all.filter(x => !x.checked);
@@ -818,6 +823,7 @@ function csRedoSectionHtml(){
   if(!list.length && !loose.length) return '';
   return `<div class="oc-wide" style="border:2px solid #c0392b;border-radius:10px;background:#fdf2f1;padding:10px 12px;">
     <div style="font-size:15px;font-weight:900;color:#c0392b;margin-bottom:6px;">💥 שבר (${list.length + loose.length}) ${activeTab==='done'?'— ייצא בדוח הבא':'— לבדוק ולשלוח שוב לחיסום'}</div>
+    ${list.length ? csBrkHead('🏭', 'סומן בחיסום — מהמערכת', 'הזמנה שנמצאת בממשק', list.length) : ''}
     ${list.map(x => { const o = x.order, it = (o.items || [])[x.idx] || {};
       const oid = lgEsc(lgJsStr(String(o.id)));
       return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(192,57,43,.18);">
@@ -830,6 +836,7 @@ function csRedoSectionHtml(){
         <button type="button" onclick="csRedoToggle('${oid}',${x.idx},${x.checked ? 'false' : 'true'})"
           style="min-height:44px;padding:0 14px;border-radius:8px;font-family:Heebo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;${x.checked ? 'background:#fff;color:#6b6259;border:1px solid rgba(0,0,0,.2);' : 'background:var(--green);color:#fff;border:none;'}">${x.checked ? '↩ החזר לבדיקה' : '✓ נבדק'}</button>
       </div>`; }).join('')}
+    ${loose.length ? csBrkHead('📄', 'סומן בדוחות — לא בממשק', 'זכוכית מדוח אופטי־ווי בלי הזמנה במערכת', loose.length) : ''}
     ${loose.map(([k, v]) => csLooseRowHtml(k, v)).join('')}
   </div>`;
 }
