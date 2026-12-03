@@ -21,8 +21,8 @@ const check = (name, actual, expected) => JSON.stringify(actual) === JSON.string
   : (failed++, console.error(`FAIL  ${name}\n        expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`));
 
 const tabs = [...W.matchAll(/<div class="phase-tab[^"]*" id="tab-(\w+)"[^>]*>/g)];
-check('workday has its seven tabs (+ אביבי, 17/11)', tabs.map(m => m[1]),
-      ['build', 'work', 'chisum', 'triplex', 'paint', 'graphic', 'delivery', 'avivi']);
+check('workday has its seven tabs (+ אביבי 17/11, + CNC 3/12)', tabs.map(m => m[1]),
+      ['build', 'work', 'chisum', 'triplex', 'paint', 'cnc', 'graphic', 'delivery', 'avivi']);
 check('every tab is announced as a tab', tabs.every(m => /role="tab"/.test(m[0])), true);
 check('and reachable from the keyboard', tabs.every(m => /tabindex="0"/.test(m[0])), true);
 check('the strip is a tablist', /<div class="phase-tabs" role="tablist"/.test(W), true);

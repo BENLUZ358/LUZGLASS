@@ -519,6 +519,10 @@
       <span>🎨</span> צבע
       <span class="cnt" id="cnt-paint" style="background:#c2410c">0</span>
     </div>
+    <div class="phase-tab" id="tab-cnc" role="tab" tabindex="0" aria-selected="false" onclick="setTab('cnc')">
+      <span>⚙️</span> CNC
+      <span class="cnt" id="cnt-cnc" style="background:#7c3aed">0</span>
+    </div>
     <div class="phase-tab" id="tab-graphic" role="tab" tabindex="0" aria-selected="false" onclick="setTab('graphic')">
       <span data-icon="image"></span> גרפיקה
       <span class="cnt" id="cnt-graphic" style="background:#27ae60">0</span>
@@ -665,7 +669,15 @@
       <div class="available-section">
         <div class="avail-title">טריפלקס במפעל</div>
         <div class="avail-grid" id="triplexOrders"></div>
+      </div>
+    </div>
+
+    <!-- TAB: CNC (בן, 3/12: "אני רואה את הצבע אבל את ה-CNC לא") — עד היום ישב בתוך טריפלקס -->
+    <div id="view-cnc" style="display:none">
+      <div class="available-section">
+        <div class="avail-title">⚙️ CNC</div>
         <div id="cncViewSw"></div>
+        <div id="cncOrders"></div>
         <div id="cncOpty"></div>
       </div>
     </div>
@@ -1469,7 +1481,7 @@ document.addEventListener('keydown', e => {
 });
 function setTab(tab){
   currentTab = tab;
-  ['build','work','chisum','triplex','paint','graphic','delivery','avivi'].forEach(t=>{
+  ['build','work','chisum','triplex','paint','cnc','graphic','delivery','avivi'].forEach(t=>{
     const vEl = document.getElementById('view-'+t);
     const tEl = document.getElementById('tab-'+t);
     if(vEl) vEl.style.display = t===tab?'block':'none';
@@ -1478,10 +1490,10 @@ function setTab(tab){
   const fb = document.getElementById('filterBar');
   if(fb) fb.style.display = tab==='build'?'flex':'none';
   const finishBtn = document.getElementById('finishBtn');
-  const hideFinish = ['build','chisum','triplex','paint','graphic','delivery','avivi'];
+  const hideFinish = ['build','chisum','triplex','paint','cnc','graphic','delivery','avivi'];
   if(finishBtn) finishBtn.style.display = hideFinish.includes(tab) ? 'none' : '';
   const stb = document.getElementById('sumTypeBar');
-  const hideSumBar = ['chisum','triplex','paint','graphic','delivery','avivi'];
+  const hideSumBar = ['chisum','triplex','paint','cnc','graphic','delivery','avivi'];
   if(stb) stb.style.display = hideSumBar.includes(tab) ? 'none' : 'flex';
   renderAll();
 }
@@ -3941,10 +3953,9 @@ function renderTriplexTab(){
   const el = document.getElementById('triplexOrders');
   if(!el) return;
   const all = allOrders.filter(o => (o.stage||'') === 'chisum' && o.triplexReportId);
-  const cncHtml = _cncSectionHTML();
+  renderCncTab();
   if(!all.length){
-    el.innerHTML = (cncHtml ? '' : `<div class="empty"><div class="empty-icon">◪</div><p>אין טריפלקס במפעל כרגע</p></div>`) + cncHtml;
-    if(typeof _renderPcOpty === 'function') _renderPcOpty('cnc');
+    el.innerHTML = `<div class="empty"><div class="empty-icon">◪</div><p>אין טריפלקס במפעל כרגע</p></div>`;
     return;
   }
 
@@ -4110,6 +4121,16 @@ async function pcMark(key, field){
 //  כל זכוכית CNC שעוד במפעל: לקוח, שם הזמנה, מידה, כמה ימים בחוץ, "✓ חזר".
 function _cncOpenOrders(){
   return allOrders.filter(o => (o.stage||'') === 'chisum' && _pendingIdxsOf(o, 'cnc').length);
+}
+//  לשונית CNC משלה (בן, 3/12) — אותה רשימה שישבה בטריפלקס, עם מונה
+function renderCncTab(){
+  const el = document.getElementById('cncOrders');
+  if(!el) return;
+  const html = _cncSectionHTML();
+  el.innerHTML = html || `<div class="empty"><div class="empty-icon">⚙️</div><p>אין CNC במפעל כרגע</p></div>`;
+  const c = document.getElementById('cnt-cnc');
+  if(c) c.textContent = _cncOpenOrders().reduce((n, o) => n + _pendingIdxsOf(o, 'cnc').filter(i => !_markedIdxSet(String(o.id), 'cnc').has(i)).length, 0);
+  if(typeof _renderPcOpty === 'function') _renderPcOpty('cnc');
 }
 function _cncSectionHTML(){
   const rows = [];
