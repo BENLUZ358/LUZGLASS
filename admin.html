@@ -308,6 +308,8 @@ function unavClose(){document.getElementById('unavSidebar').classList.remove('mo
 .bill-det>summary::-webkit-details-marker{display:none;}
 .bill-det>summary:focus-visible{outline:2px solid var(--gold-text);outline-offset:-2px;}
 .bill-item{font-size:12px;color:#555;padding:1px 12px;}
+.bill-pr{display:block;width:calc(100% - 24px);margin:6px 12px 10px;min-height:44px;border-radius:8px;border:1px solid #1a1714;background:#1a1714;color:#fff;font:700 14px Heebo,sans-serif;cursor:pointer;}
+.bill-pr:disabled{opacity:.6;cursor:default;}
 .bill-sk{width:100%;max-height:110px;min-height:60px;object-fit:contain;display:block;
          border:1px solid var(--border);border-radius:4px;background:var(--bg2);
          margin:6px 12px 8px;cursor:zoom-in;opacity:0;transition:opacity 200ms ease;}
@@ -1261,8 +1263,15 @@ function lgSketchPageJpeg(img, head){
 }
 async function modPrintSketch(){
   const o = orders.find(x => String(x.id) === String(eid)); if (!o) return;
-  const btn = document.getElementById('modPrintSkBtn');
-  const img = document.querySelector('#mbody img[data-sketch-for]');
+  return lgPrintSketchImg(o, document.querySelector('#mbody img[data-sketch-for]'), document.getElementById('modPrintSkBtn'), '🖨 הדפס');
+}
+//  🖨 מ"פירוט" בלוח החיוב (בן, 3/12: "אופציה להדפיס סקיצות דרך הלוח הראשי שאני לוחץ על פירוט")
+function billPrintSketch(id, btn){
+  const o = orders.find(x => String(x.id) === String(id)); if (!o) return;
+  const det = btn && btn.closest('details');
+  return lgPrintSketchImg(o, det && det.querySelector('img.bill-sk'), btn, '🖨 הדפס סקיצה');
+}
+async function lgPrintSketchImg(o, img, btn, label){
   if (!img || !img.complete || !(img.naturalWidth > 0)) { showToast('⏳ הסקיצה עוד נטענת — נסה שוב בעוד רגע'); return; }
   if (btn) { if (btn.disabled) return; btn.disabled = true; btn.textContent = 'שולח…'; }
   try {
@@ -1274,7 +1283,7 @@ async function modPrintSketch(){
     if (!res.ok || !d.ok) throw new Error(d.code || ('HTTP ' + res.status));
     showToast('✓ הסקיצה נשלחה למדפסת Brother');
   } catch (e) { console.error('sketch print:', e); showToast('⚠️ ההדפסה לא נשלחה: ' + (e.message || '')); }
-  finally { if (btn) setTimeout(() => { btn.disabled = false; btn.textContent = '🖨 הדפס'; }, 3000); }
+  finally { if (btn) setTimeout(() => { btn.disabled = false; btn.textContent = label || '🖨 הדפס'; }, 3000); }
 }
 
 // ── 🧾 חשבונית בלוח (בן, 19/11) ──
@@ -3178,7 +3187,8 @@ function _renderBillClient(el){
       '<div class="bill-item">• ' + lgEsc(it.name||'') + ' ' + lgDimsText(it.w, it.h) + ' מ"מ' + (it.optyShape ? ' · צורה ' + lgEsc(it.optyShape) : '') + '</div>').join('');
     const sk = lgHasSketch(o)
       ? '<img class="bill-sk" data-sketch-for="' + lgEsc(String(o.id)) + '"' +
-        ' alt="סקיצה — ' + lgEsc(o.orderNum||'') + '" onclick="if(this.src)previewSketchSrc(this.src)">'
+        ' alt="סקיצה — ' + lgEsc(o.orderNum||'') + '" onclick="if(this.src)previewSketchSrc(this.src)">' +
+        '<button type="button" class="bill-pr" data-oid="' + lgEsc(String(o.id)) + '" onclick="billPrintSketch(this.dataset.oid, this)">🖨 הדפס סקיצה</button>'
       : '';
     return '<div class="bill-row">' +
       '<div class="bill-row-top">' +
