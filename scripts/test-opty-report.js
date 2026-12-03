@@ -198,4 +198,25 @@ check('NR3 not in station → not checked', ms({}, { inStation: [] }), []);
 check('NR4 manual move but same client + size in a report → not missing', ms({ 1: { no: 1, at: T0, rows: [{ key: 'm_1', client: 'שמשון ימיני', name: '3234', w: 600, h: 600 }] } }), ['L1487-2', 'L1487-1']);
 check('NR5 in pending (by key) → not missing', ms({}, { pending: [{ key: 'M00518_90' }, { key: 'M00522_1' }] }), ['L10']);
 check('NR6 marked optyRepNo / skip → not listed', R.lgOptyMissingFromReports([Object.assign({}, MO[3], { items: [{ chisum: true, w: 600, h: 600, optyRepNo: 'skip' }] })], { inStation: ['d'], now: T0 }).length, 0);
+//  💥 הוצא שברים מדוח (בן, 3/12)
+{
+  const J = { M1: { job: 'M1', pieces: { 3: { shape: '501' }, 4: { shape: '' } } } };
+  const O = [
+    { id: 'a', orderNum: 'L1', stage: 'chisum', items: [{ name: 'x', optyJob: 'M1', optyShape: '501' }, { optyJob: 'M1', optyPos: 4 }] },
+    { id: 'b', orderNum: 'L2', stage: 'chash', items: [{ optyJob: 'M9', optyShape: '7' }] },
+    { id: 'c', orderNum: 'L3', stage: 'wd', items: [{}, { optyShape: '900' }], brokenChisum: { 0: { at: 1, redoAt: 1 } } },
+  ];
+  const BR = [{ key: 'M1_3', src: 'opty', job: 'M1', client: 'דני', w: 500, h: 700 }, { key: 'M1_4', src: 'opty', job: 'M1', client: 'דני', w: 1, h: 2 },
+    { key: 'M1_9', src: 'opty', job: 'M1', client: 'רון', w: 3, h: 4 }, { key: 'm_1', src: 'broken', orderId: 'c', idx: 1, client: 'גל', w: 5, h: 6 },
+    { key: 'm_2', src: 'broken', orderId: 'c', idx: 0, client: 'גל', w: 5, h: 6 }, { key: 'M1_5', src: 'opty', job: 'M1', hidden: true }];
+  const L = R.lgOptyRepBreakList(BR, J, O);
+  check('BK1 opty row → order by shape', [L[0].orderId, L[0].idx, L[0].shape, L[0].orderNum, L[0].canBreak], ['a', 0, '501', 'L1', true]);
+  check('BK2 opty row without shape → by position', [L[1].orderId, L[1].idx], ['a', 1]);
+  check('BK3 not linked → direct to next report', [L[2].orderId, L[2].canBreak, L[2].direct, L[2].kind], ['', true, true, 'chisum']);
+  check('BK3b not linked + already waiting as broken → not again', R.lgOptyRepBreakList(BR, J, O, { x: { src: 'broken', fromKey: 'M1_9' } })[2].why, 'כבר בממתין לדוח הבא כשבר');
+  check('BK4 broken row → its order item + shape', [L[3].orderId, L[3].idx, L[3].shape, L[3].canBreak], ['c', 1, '900', true]);
+  check('BK5 already broken (open) → not again', [L[4].open, L[4].canBreak], [true, false]);
+  check('BK6 hidden rows skipped; search text has order#, shape, size both ways', [L.length, /l1/.test(L[0].txt) && /501/.test(L[0].txt) && /700x500/.test(L[0].txt)], [5, true]);
+  check('BK7 order not cut yet → cannot break', R.lgOptyRepBreakList([{ key: 'M9_1', src: 'opty', job: 'M9' }], { M9: { pieces: { 1: { shape: '7' } } } }, O)[0].why, 'ההזמנה עוד לא נחתכה');
+}
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

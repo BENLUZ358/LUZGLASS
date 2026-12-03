@@ -138,6 +138,47 @@ function lgOptyRepLabels(rows, clients, kind) {
   return out;
 }
 
+//  💥 הוצא שברים מדוח (בן, 3/12): "להיכנס למספר דוח מסוים וללחוץ הוצא שברים — לחפש לפי לקוח ומספרי הזמנה את אותו השייפ".
+//  כל זכוכית בדוח + ההזמנה והפריט שלה (אם מחוברת) + מספר הצורה. orders = הזמנות גולמיות { id, orderNum, stage, items, brokenChisum }.
+//  שורה מאופטי-ווי (מפתח <עבודה>_<מיקום>) → החתיכה בעבודה → הפריט עם optyJob ואותה צורה (או אותו מיקום, בלי צורה).
+//  שורה ידנית / שבר עם orderId+idx → ישר. canBreak = כמו "💥 שבר" בלוח: לא לפני שנחתך, ולא פעמיים.
+//  לא מחובר להזמנה (רוב הזכוכית בדוחות, 3/12: ~80%) → direct: נכנס ישר לממתין לדוח הבא כשורת "שבר".
+//  pendManual = meta/optyRepPending/manual — שבר שכבר יצא מהשורה הזו (fromKey) ומחכה בממתין → לא פעמיים.
+function lgOptyRepBreakList(rows, jobs, orders, pendManual) {
+  const waiting = new Set(Object.values(pendManual || {}).filter(m => m && m.src === 'broken' && m.fromKey).map(m => String(m.fromKey)));
+  const byId = {}, byJob = {};
+  (orders || []).forEach(o => {
+    if (!o || !o.id || o.isTest) return;
+    byId[String(o.id)] = o;
+    (Array.isArray(o.items) ? o.items : Object.values(o.items || {})).forEach((it, idx) => {
+      if (it && it.optyJob) (byJob[it.optyJob] = byJob[it.optyJob] || []).push({ o, idx, it });
+    });
+  });
+  const itemsOf = o => (Array.isArray(o.items) ? o.items : Object.values(o.items || {}));
+  return (rows || []).filter(r => r && !r.hidden).map(r => {
+    let o = null, idx = null, shape = '';
+    if (r.orderId && r.idx !== '' && r.idx != null && byId[String(r.orderId)]) { o = byId[String(r.orderId)]; idx = Number(r.idx); shape = String((itemsOf(o)[idx] || {}).optyShape || ''); }
+    else if (r.src === 'opty' || r.job) {
+      const k = String(r.key || ''), cut = k.lastIndexOf('_'), job = r.job || k.slice(0, cut), pos = k.slice(cut + 1);
+      const p = (((jobs || {})[job] || {}).pieces || {})[pos] || {};
+      shape = String(p.shape || '');
+      const hit = (byJob[job] || []).find(x => shape && String(x.it.optyShape || '') === shape)
+        || (byJob[job] || []).find(x => !x.it.optyShape && String(x.it.optyPos == null ? '' : x.it.optyPos) === String(pos));
+      if (hit) { o = hit.o; idx = hit.idx; }
+    }
+    const it = o ? itemsOf(o)[idx] || {} : {}, b = (o && o.brokenChisum && o.brokenChisum[idx]) || null;
+    const open = !!(b && !b.returnedAt);
+    const early = o && ['', 'pending', 'chash', 'drafter'].includes(String(o.stage || ''));
+    const inPend = !o && waiting.has(String(r.key));
+    const why = !o ? (inPend ? 'כבר בממתין לדוח הבא כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
+    const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
+    const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
+      shape, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why };
+    out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
+    return out;
+  });
+}
+
 //  "ממתין לדוח": כל הזכוכית מאופטי-ווי מיום LG_REP_START_DAY שלא נכנסה לדוח (batches) ולא ביום שהודפס בשיטה הישנה (legacy),
 //  + השורות הידניות שמחכות. pend = meta/optyRepPending { manual, hide } · batches = meta/optyRepBatches · legacy = meta/optyReports
 function lgOptyPendingRows(jobs, mats, pend, batches, legacy) {
@@ -466,6 +507,6 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels,
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyRepBreakList,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

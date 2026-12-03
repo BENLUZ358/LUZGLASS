@@ -325,6 +325,18 @@ details.rprev[open] .rprev-open{opacity:.5;}
 .rrow .xt{font-size:11px;border:1px solid var(--border);border-radius:999px;padding:0 6px;margin-inline-start:4px;white-space:nowrap;}
 .radd input,.radd select{min-height:44px;border:1px solid var(--border);border-radius:var(--radius);padding:0 8px;background:var(--surface);color:var(--text);font:inherit;min-width:0;}
 .radd button{grid-column:1/-1;min-height:48px;}
+.sm.rb-brk{background:transparent;border:2px solid #c0392b;color:#8e2a1f;}
+.rcard.done .sm.rb-brk{color:#f3b2aa;border-color:#d9776b;}
+.bkrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);}
+.bkrow .bk-geo{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;}
+.bkrow .bk-geo svg{max-width:40px;max-height:40px;}
+.bkrow .bk-t{flex:1;min-width:0;font-size:15px;line-height:1.35;} .bkrow .bk-d{font-weight:700;direction:ltr;unicode-bidi:isolate;font-size:17px;}
+.bkrow .bk-s{font-size:13px;opacity:.75;} .bkrow .bk-why{font-size:13px;color:#8e2a1f;}
+.bkrow .bk-go{flex:none;min-height:44px;border:2px solid #c0392b;color:#8e2a1f;background:#fff;font-weight:700;}
+.bkrow .bk-go:disabled{opacity:.4;}
+.bk-big{display:flex;justify-content:center;background:#fff;border:1px solid var(--border);border-radius:8px;padding:8px;margin:8px 0;}
+.bk-big svg{max-width:100%;height:auto;}
+.bk-list{max-height:60vh;overflow:auto;}
 .rgrp{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-3);margin-bottom:var(--space-3);}
 .rgrp h3{font-size:16px;margin-bottom:var(--space-2);}
 .rrow{display:flex;align-items:center;gap:var(--space-2);padding:6px 0;border-top:1px solid var(--border);font-size:var(--fs-sm);}
@@ -522,7 +534,8 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261202a"></script>
 <script src="opty-hub.js?v=20261202a"></script>
-<script src="opty-report.js?v=20261202c"></script>
+<script src="opty-report.js?v=20261203a"></script>
+<script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261117d"></script>
@@ -1266,6 +1279,7 @@ function repCard(b, big) {
     <div class="rsec"><div class="rsec-h">🖨 הדפסה</div><div class="rsec-b">${print}</div>
       <button class="rnotes-link" type="button" data-rnotes="${no}">כל התעודות של דוח ${no} ←</button></div>
     ${lbl ? `<div class="rsec"><div class="rsec-h">🏷 מדבקות</div><div class="rsec-b">${lbl}</div></div>` : ''}
+    ${s.units ? `<div class="rsec"><div class="rsec-h">💥 שברים</div><div class="rsec-b"><button class="sm rb-brk" type="button" data-rbo="${no}">💥 הוצא שברים מדוח ${no}</button></div></div>` : ''}
     <details class="rsec redit" data-ropen="edit-${no}"><summary class="rsec-h">✏️ שינוי בדוח ${no} — הוסף / הסר ▾</summary><div class="rsec-b">${edit}</div></details>`;
   return big
     ? `<div class="rcard done"><div class="rlbl">הדוח האחרון</div><div><span class="rno">${no}</span><span class="rok">יצא ✓</span></div>
@@ -1410,6 +1424,90 @@ function repRmAsk(no) {
       st('✓ ' + row.w + '×' + row.h + ' הוסר מדוח ' + no + (m.dataset.m === 'back' ? ' — חזר לממתין' : ''), 'ok'); }
     catch (er) { console.error(er); st('✗ לא הוסר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
     draw(); repRender();
+  });
+}
+//  💥 הוצא שברים מדוח (בן, 3/12): "להיכנס למספר דוח מסוים וללחוץ על הוצא שברים — לחפש לפי לקוח ומספרי הזמנה את אותו השייפ".
+//  כל זכוכית בדוח לפי לקוח, עם הצורה (לחיצה → הצורה בגדול עם מידות), מספר הזמנה ומספר צורה. "💥 שבר" → אותו דבר כמו
+//  "💥 שבר" בחלון ההזמנה בלוח (board-broken.js): brokenChisum/<פריט> עם redoAt → תחנת הבדיקה.
+async function repBreakAsk(no) {
+  const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
+  const ov = repDlg('<div class="rask-box wide"><p class="rask-q">💥 הוצא שברים · דוח ' + esc(no) + '</p><p class="note">טוען הזמנות…</p></div>'), box = ov.querySelector('.rask-box');
+  let raw = {}, list = [];
+  try { raw = (await _lgDb.ref('orders').once('value')).val() || {}; }
+  catch (e) { console.error(e); box.innerHTML = '<p class="note">✗ ההזמנות לא נטענו — בדוק חיבור</p><button type="button" class="sm quiet" data-a="no">סגור</button>'; }
+  const ordArr = () => Object.values(raw).filter(o => o && o.id);
+  const build = () => { list = lgOptyRepBreakList(repRowsOf(repBatch(no) || b), JOBS, ordArr(), (REPP || {}).manual); };
+  build();
+  const thumb = x => x.shape && (DAT[x.shape] || GEOS[x.shape]) ? geoSvg(x.shape) : '<span aria-hidden="true">▭</span>';
+  const rowHtml = (x, i) => `<div class="bkrow" data-txt="${esc(x.txt)}">
+      <button type="button" class="bk-geo" data-geo="${i}" aria-label="ראה את הצורה">${thumb(x)}</button>
+      <div class="bk-t"><span class="bk-d">${esc(x.w)} × ${esc(x.h)}</span>${x.qty > 1 ? ' · ' + x.qty + ' יח׳' : ''} · ${esc(x.name || x.item || '')}
+        <div class="bk-s">${x.orderNum ? 'הזמנה ' + esc(x.orderNum) + ' · ' : ''}${x.shape ? 'צורה ' + esc(x.shape) + ' · ' : ''}<bdi dir="ltr">${esc(x.glass)}</bdi>${x.src === 'broken' ? ' · <b>שבר</b>' : x.src === 'manual' ? ' · ידני' : ''}</div>
+        ${x.why ? `<div class="bk-why">${esc(x.why)}</div>` : ''}</div>
+      <button type="button" class="sm bk-go" data-brk="${i}" ${x.canBreak ? '' : 'disabled'}>💥 שבר</button></div>`;
+  const draw = () => {
+    const groups = {}; list.forEach((x, i) => { (groups[x.client] = groups[x.client] || []).push([x, i]); });
+    box.innerHTML = `<p class="rask-q">💥 הוצא שברים · דוח ${esc(no)}</p>
+      <p class="note">חפש לפי לקוח, מספר הזמנה, מספר צורה או מידה. לחיצה על הצורה מראה אותה בגדול.</p>
+      <input class="sm" type="search" data-q placeholder="לקוח / הזמנה / צורה / מידה" aria-label="חיפוש בדוח">
+      <div class="bk-list" data-list>${list.length ? Object.entries(groups).sort((x, y) => lgOptyClientCmp(x[0], y[0])).map(([c, rs]) =>
+        `<section class="rgrp" data-grp><h3>${esc(c)} <span class="bk-s">(${rs.length})</span></h3>${rs.map(([x, i]) => rowHtml(x, i)).join('')}</section>`).join('') : '<p class="note">אין זכוכיות בדוח הזה</p>'}</div>
+      <button type="button" class="sm quiet" data-a="no">סגור</button>`;
+    const q = box.querySelector('[data-q]');
+    q.addEventListener('input', () => {
+      const v = q.value.trim().toLowerCase().replace(/[×*]/g, 'x').replace(/\s+/g, ' ');
+      box.querySelectorAll('[data-grp]').forEach(g => { let n = 0;
+        g.querySelectorAll('[data-txt]').forEach(el => { const hit = !v || el.dataset.txt.includes(v) || g.querySelector('h3').textContent.toLowerCase().includes(v); el.style.display = hit ? '' : 'none'; if (hit) n++; });
+        g.style.display = n ? '' : 'none'; });
+    });
+    q.focus();
+  };
+  const show = (i, ask) => {
+    const x = list[i]; if (!x) return;
+    const big = x.shape && (DAT[x.shape] || GEOS[x.shape]) ? bigSvg(x.shape, 300) : '<p class="note">אין ציור לזכוכית הזו (זכוכית מלבנית או לא מחוברת לצורה)</p>';
+    box.innerHTML = `<p class="rask-q">${ask ? '💥 להגדיר כשבר?' : 'הצורה'}</p>
+      <p class="note"><b>${esc(x.client)}</b>${x.name ? ' · ' + esc(x.name) : ''}${x.orderNum ? ' · הזמנה ' + esc(x.orderNum) : ''}${x.shape ? ' · צורה ' + esc(x.shape) : ''}</p>
+      <p class="note"><b dir="ltr">${esc(x.w)} × ${esc(x.h)}</b> · <bdi dir="ltr">${esc(x.glass)}</bdi>${x.item ? ' · ' + esc(x.item) : ''}</p>
+      <div class="bk-big">${big}</div>
+      ${ask && x.direct ? `<ul class="note" style="margin:0 0 8px;padding-inline-start:18px">
+        <li>הזכוכית לא מחוברת להזמנה במערכת — היא נכנסת ישר ל"ממתין לדוח" כשורת <b>שבר</b>, ותצא בדוח הבא</li>
+        <li>אפשר למחוק אותה משם אם טעית · ללקוח לא יוצאת שום הודעה</li></ul>
+        <button type="button" class="sm gold" data-yes="${i}">💥 כן, שבר — לדוח הבא</button>` : ''}
+      ${ask && !x.direct ? `<ul class="note" style="margin:0 0 8px;padding-inline-start:18px">
+        <li>הזכוכית תירשם כשבורה ותופיע מיד בתחנת הבדיקה תחת "💥 שבר"</li>
+        <li>אחרי הבדיקה — "💥 ייבא שברים שנבדקו" כאן בדוחות מכניס אותה לדוח הבא</li>
+        <li>${esc(raw[x.orderId] && raw[x.orderId].stage === 'chisum' ? 'ההזמנה תחכה לזכוכית בחיסום' : 'שלב ההזמנה לא משתנה')} · ללקוח לא יוצאת שום הודעה</li></ul>
+        <button type="button" class="sm gold" data-yes="${i}">💥 כן, שבר</button>` : ''}
+      ${ask ? '' : (x.canBreak ? `<button type="button" class="sm" data-brk="${i}">💥 שבר</button>` : `<p class="note">${esc(x.why)}</p>`)}
+      <button type="button" class="sm quiet" data-a="list">חזור לרשימה</button>`;
+  };
+  const shapes = [...new Set(list.map(x => x.shape).filter(Boolean))];
+  if (Object.keys(raw).length) { draw(); if (shapes.length) loadGeos(shapes).then(n => { if (n && box.querySelector('[data-list]')) { const v = (box.querySelector('[data-q]') || {}).value || ''; draw(); const q = box.querySelector('[data-q]'); q.value = v; q.dispatchEvent(new Event('input')); } }).catch(() => {}); }
+  ov.addEventListener('click', async e => {
+    if (e.target === ov || e.target.closest('[data-a="no"]')) { ov.remove(); return; }
+    if (e.target.closest('[data-a="list"]')) { draw(); return; }
+    const g = e.target.closest('[data-geo]'); if (g) { show(Number(g.dataset.geo), false); return; }
+    const k = e.target.closest('[data-brk]'); if (k) { show(Number(k.dataset.brk), true); return; }
+    const y = e.target.closest('[data-yes]'); if (!y || y.disabled) return;
+    const x = list[Number(y.dataset.yes)]; if (!x || !x.canBreak) return;
+    y.disabled = true; y.textContent = 'שומר…';
+    try {
+      if (x.direct) {
+        const k = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await _lgDb.ref('meta/optyRepPending/manual/' + k).set({ src: 'broken', fromRep: String(no), fromKey: String(x.key), w: x.w, h: x.h, qty: 1, glass: x.glass,
+          client: x.client === 'בלי שם לקוח' ? '' : x.client, name: x.name, kind: x.kind, color: x.color, at: Date.now(), by: _whoAmI() });
+        const r = await repPendRef().once('value'); REPP = r.val() || {};
+        st('✓ ' + x.client + ' ' + x.w + '×' + x.h + ' — שבר, בממתין לדוח הבא', 'ok');
+        build(); draw(); repRender(); return;
+      }
+      const o = (await _lgDb.ref('orders/' + x.orderId).once('value')).val();
+      if (!o) throw new Error('ההזמנה לא נמצאה');
+      if (lgBoardBrokenOpen(o, x.idx)) { st('הזכוכית כבר רשומה כשבר', 'bad'); }
+      else { await _lgDb.ref('orders/' + x.orderId).update(lgBoardBrokenPatch(o, x.idx, Date.now()));
+        st('✓ ' + x.client + ' ' + x.w + '×' + x.h + (x.orderNum ? ' (' + x.orderNum + ')' : '') + ' — נרשם כשבר, בתחנת הבדיקה', 'ok'); }
+      raw[x.orderId] = (await _lgDb.ref('orders/' + x.orderId).once('value')).val() || o;
+    } catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
+    build(); draw();
   });
 }
 //  💥 שברים שנבדקו בתחנת הבדיקה → לדוח (בן, 29/11). שואל לאיזה דוח; מסומן על השבר (optyRepNo) כדי שלא ייכנס פעמיים
@@ -1581,6 +1679,7 @@ $('pane-rep').addEventListener('click', async e => {
   const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
   const rm = t.closest('[data-rrm]'); if (rm) { repRmAsk(rm.dataset.rrm); return; }
   if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
+  const bo = t.closest('[data-rbo]'); if (bo) { repBreakAsk(bo.dataset.rbo); return; }
   if (t.closest('[data-rmiss]')) { repMissAsk(); return; }
   const sel = t.closest('[data-rsel]'); if (sel) { REPSEL = sel.dataset.rsel; repRender(); return; }
   const go = t.closest('[data-rnotes]'); if (go) { $('rFind').value = ''; REPSEL = go.dataset.rnotes; REPV = 'notes'; try { localStorage.setItem('lgRepView', REPV); } catch (_) {} repRender(); window.scrollTo(0, 0); return; }
