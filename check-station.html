@@ -428,6 +428,8 @@ let wdCsNew={}, csHeld=[];
 // מתי יובאה כל הזמנה לתחנה (workday/csBatch/<id> = רגע הייבוא). ייבוא אחד = משלוח אחד.
 // "שלח למפעל" שואל אם בדוח יש הזמנות משני ייבואים שונים (בן, 19/11).
 let wdCsBatch={};
+//  💥 שבר מדוח בלי הזמנה במערכת (בן, 3/12) — workday/csLoose/<k> = { client, name, w, h, glass, shape, fromRep, checkedAt?, optyRepNo? }
+let wdCsLoose={};
 let _csUnsub=null, _wdRef=null, _checkEditsRef=null, _csSkSeq=0;
 let _wdReady=false, _ordersReady=false; // דגלי טעינה — מונעים render לפני שהכל מוכן
 let _sendingToFactory=false; // מונע double-tap על "שלח למפעל"
@@ -539,6 +541,7 @@ function load(){
     wdInChisum = objToArr(wd.inChisum);
     wdCsNew = (wd.csNew && typeof wd.csNew === 'object') ? wd.csNew : {};
     wdCsBatch = (wd.csBatch && typeof wd.csBatch === 'object') ? wd.csBatch : {};
+    wdCsLoose = (wd.csLoose && typeof wd.csLoose === 'object') ? wd.csLoose : {};
 
     // Firebase הוא מקור האמת לסימוני הבדיקה. localStorage הוא מטמון תצוגה בלבד.
     // קודם היה כאן ענף "שחזור" שדחף את התוכן המקומי בחזרה לענן כשהצומת היה ריק —
@@ -791,12 +794,30 @@ function csOrderRowHtml(o){
 //  זכוכית אחת, נבדקת כאן ב"✓ נבדק" ויוצאת בדוח החיסום הבא מסומנת "שבר".
 //  שבר שנבדק יורד מהתחנה ולא יוצא בדוח שלה — בן מכניס אותו ביד לדוח (בן, 2/12)
 function csRedoList(){ return lgBrokenRedoQueue(window._allCsOrders || []).filter(x => !x.checked); }
+function csLooseList(){ return Object.entries(wdCsLoose || {}).filter(([, v]) => v && !v.checkedAt && !v.optyRepNo).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)); }
+function csLooseRowHtml(k, v){
+  return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(192,57,43,.18);">
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:800;color:#1a1714;">${lgEsc(v.client || 'בלי שם לקוח')}${v.name ? ' · ' + lgEsc(v.name) : ''} <span style="font-size:12px;font-weight:600;color:#6b6259;">שבר מדוח ${lgEsc(v.fromRep || '')}</span></div>
+      <div style="margin-top:2px;"><span style="font-size:18px;font-weight:900;color:#1a1714;">${lgDimsText(v.w, v.h)}</span>
+        <span style="font-size:12px;color:#6b6259;" dir="ltr">${lgEsc(v.glass || '')}</span><span style="font-size:12px;color:#6b6259;">${v.shape ? ' · צורה ' + lgEsc(v.shape) : ''}</span></div>
+    </div>
+    <button type="button" onclick="csLooseCheck('${lgEsc(lgJsStr(String(k)))}')"
+      style="min-height:44px;padding:0 14px;border-radius:8px;font-family:Heebo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;background:var(--green);color:#fff;border:none;">✓ נבדק</button>
+  </div>`;
+}
+async function csLooseCheck(k){
+  try { await firebase.database().ref('workday/csLoose/' + k + '/checkedAt').set(Date.now());
+        toast('✓ נבדק — ירד מהתחנה. מכניסים אותו לדוח ב"ייבא שברים שנבדקו"'); }
+  catch(e){ console.error('csLooseCheck:', e); toast('⚠️ לא נשמר — בדוק חיבור'); }
+}
 function csRedoSectionHtml(){
   const all = csRedoList();
   const list = activeTab === 'done' ? all.filter(x => x.checked) : all.filter(x => !x.checked);
-  if(!list.length) return '';
+  const loose = activeTab === 'done' ? [] : csLooseList();
+  if(!list.length && !loose.length) return '';
   return `<div class="oc-wide" style="border:2px solid #c0392b;border-radius:10px;background:#fdf2f1;padding:10px 12px;">
-    <div style="font-size:15px;font-weight:900;color:#c0392b;margin-bottom:6px;">💥 שבר (${list.length}) ${activeTab==='done'?'— ייצא בדוח הבא':'— לבדוק ולשלוח שוב לחיסום'}</div>
+    <div style="font-size:15px;font-weight:900;color:#c0392b;margin-bottom:6px;">💥 שבר (${list.length + loose.length}) ${activeTab==='done'?'— ייצא בדוח הבא':'— לבדוק ולשלוח שוב לחיסום'}</div>
     ${list.map(x => { const o = x.order, it = (o.items || [])[x.idx] || {};
       const oid = lgEsc(lgJsStr(String(o.id)));
       return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(192,57,43,.18);">
@@ -809,6 +830,7 @@ function csRedoSectionHtml(){
         <button type="button" onclick="csRedoToggle('${oid}',${x.idx},${x.checked ? 'false' : 'true'})"
           style="min-height:44px;padding:0 14px;border-radius:8px;font-family:Heebo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;white-space:nowrap;${x.checked ? 'background:#fff;color:#6b6259;border:1px solid rgba(0,0,0,.2);' : 'background:var(--green);color:#fff;border:none;'}">${x.checked ? '↩ החזר לבדיקה' : '✓ נבדק'}</button>
       </div>`; }).join('')}
+    ${loose.map(([k, v]) => csLooseRowHtml(k, v)).join('')}
   </div>`;
 }
 async function csRedoToggle(orderId, idx, on){
@@ -1170,7 +1192,7 @@ async function csImportWork(){
 
 function updateTabCounts(){
   const _rq=csRedoList(), _rc=_rq.filter(x=>x.checked).length;   // 💥 שבר נספר גם הוא
-  const active=orders.filter(o=>!isDone(o)).length + (_rq.length - _rc);
+  const active=orders.filter(o=>!isDone(o)).length + (_rq.length - _rc) + csLooseList().length;
   const done=orders.filter(o=>isDone(o)).length + _rc;
   document.getElementById('tabActive').textContent=`🔍 לבדיקה (${active})`;
   document.getElementById('tabDone').textContent=`✅ הושלמו (${done})`;

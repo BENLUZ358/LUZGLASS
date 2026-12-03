@@ -534,7 +534,7 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261202a"></script>
 <script src="opty-hub.js?v=20261202a"></script>
-<script src="opty-report.js?v=20261203a"></script>
+<script src="opty-report.js?v=20261203b"></script>
 <script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
@@ -1432,11 +1432,12 @@ function repRmAsk(no) {
 async function repBreakAsk(no) {
   const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
   const ov = repDlg('<div class="rask-box wide"><p class="rask-q">💥 הוצא שברים · דוח ' + esc(no) + '</p><p class="note">טוען הזמנות…</p></div>'), box = ov.querySelector('.rask-box');
-  let raw = {}, list = [];
-  try { raw = (await _lgDb.ref('orders').once('value')).val() || {}; }
+  let raw = {}, list = [], loose = {};
+  const looseLoad = async () => { loose = (await _lgDb.ref('workday/csLoose').once('value')).val() || {}; };
+  try { raw = (await _lgDb.ref('orders').once('value')).val() || {}; await looseLoad(); }
   catch (e) { console.error(e); box.innerHTML = '<p class="note">✗ ההזמנות לא נטענו — בדוק חיבור</p><button type="button" class="sm quiet" data-a="no">סגור</button>'; }
   const ordArr = () => Object.values(raw).filter(o => o && o.id);
-  const build = () => { list = lgOptyRepBreakList(repRowsOf(repBatch(no) || b), JOBS, ordArr(), (REPP || {}).manual); };
+  const build = () => { list = lgOptyRepBreakList(repRowsOf(repBatch(no) || b), JOBS, ordArr(), loose); };
   build();
   const thumb = x => x.shape && (DAT[x.shape] || GEOS[x.shape]) ? geoSvg(x.shape) : '<span aria-hidden="true">▭</span>';
   const rowHtml = (x, i) => `<div class="bkrow" data-txt="${esc(x.txt)}">
@@ -1470,10 +1471,12 @@ async function repBreakAsk(no) {
       <p class="note"><b dir="ltr">${esc(x.w)} × ${esc(x.h)}</b> · <bdi dir="ltr">${esc(x.glass)}</bdi>${x.item ? ' · ' + esc(x.item) : ''}</p>
       <div class="bk-big">${big}</div>
       ${ask && x.direct ? `<ul class="note" style="margin:0 0 8px;padding-inline-start:18px">
-        <li>הזכוכית לא מחוברת להזמנה במערכת — היא נכנסת ישר ל"ממתין לדוח" כשורת <b>שבר</b>, ותצא בדוח הבא</li>
-        <li>אפשר למחוק אותה משם אם טעית · ללקוח לא יוצאת שום הודעה</li></ul>
-        <button type="button" class="sm gold" data-yes="${i}">💥 כן, שבר — לדוח הבא</button>` : ''}
+        <li>מודפסת מדבקת שבר במדפסת המדבקות — כדי לחתוך אותה</li>
+        <li>הזכוכית תופיע מיד בתחנת הבדיקה תחת "💥 שבר" (בלי הזמנה במערכת — לפי הדוח)</li>
+        <li>אחרי "✓ נבדק" — "💥 ייבא שברים שנבדקו" כאן בדוחות מכניס אותה לדוח הבא · ללקוח לא יוצאת שום הודעה</li></ul>
+        <button type="button" class="sm gold" data-yes="${i}">💥 כן, שבר</button>` : ''}
       ${ask && !x.direct ? `<ul class="note" style="margin:0 0 8px;padding-inline-start:18px">
+        <li>מודפסת מדבקת שבר במדפסת המדבקות — כדי לחתוך אותה</li>
         <li>הזכוכית תירשם כשבורה ותופיע מיד בתחנת הבדיקה תחת "💥 שבר"</li>
         <li>אחרי הבדיקה — "💥 ייבא שברים שנבדקו" כאן בדוחות מכניס אותה לדוח הבא</li>
         <li>${esc(raw[x.orderId] && raw[x.orderId].stage === 'chisum' ? 'ההזמנה תחכה לזכוכית בחיסום' : 'שלב ההזמנה לא משתנה')} · ללקוח לא יוצאת שום הודעה</li></ul>
@@ -1492,20 +1495,29 @@ async function repBreakAsk(no) {
     const x = list[Number(y.dataset.yes)]; if (!x || !x.canBreak) return;
     y.disabled = true; y.textContent = 'שומר…';
     try {
+      let saved = false;
       if (x.direct) {
         const k = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        await _lgDb.ref('meta/optyRepPending/manual/' + k).set({ src: 'broken', fromRep: String(no), fromKey: String(x.key), w: x.w, h: x.h, qty: 1, glass: x.glass,
+        await _lgDb.ref('workday/csLoose/' + k).set({ fromRep: String(no), fromKey: String(x.key), w: x.w, h: x.h, glass: x.glass, shape: x.shape,
           client: x.client === 'בלי שם לקוח' ? '' : x.client, name: x.name, kind: x.kind, color: x.color, at: Date.now(), by: _whoAmI() });
-        const r = await repPendRef().once('value'); REPP = r.val() || {};
-        st('✓ ' + x.client + ' ' + x.w + '×' + x.h + ' — שבר, בממתין לדוח הבא', 'ok');
-        build(); draw(); repRender(); return;
+        await looseLoad(); saved = true;
+      } else {
+        const o = (await _lgDb.ref('orders/' + x.orderId).once('value')).val();
+        if (!o) throw new Error('ההזמנה לא נמצאה');
+        if (lgBoardBrokenOpen(o, x.idx)) st('הזכוכית כבר רשומה כשבר', 'bad');
+        else { await _lgDb.ref('orders/' + x.orderId).update(lgBoardBrokenPatch(o, x.idx, Date.now())); saved = true; }
+        raw[x.orderId] = (await _lgDb.ref('orders/' + x.orderId).once('value')).val() || o;
       }
-      const o = (await _lgDb.ref('orders/' + x.orderId).once('value')).val();
-      if (!o) throw new Error('ההזמנה לא נמצאה');
-      if (lgBoardBrokenOpen(o, x.idx)) { st('הזכוכית כבר רשומה כשבר', 'bad'); }
-      else { await _lgDb.ref('orders/' + x.orderId).update(lgBoardBrokenPatch(o, x.idx, Date.now()));
-        st('✓ ' + x.client + ' ' + x.w + '×' + x.h + (x.orderNum ? ' (' + x.orderNum + ')' : '') + ' — נרשם כשבר, בתחנת הבדיקה', 'ok'); }
-      raw[x.orderId] = (await _lgDb.ref('orders/' + x.orderId).once('value')).val() || o;
+      if (saved) {
+        const what = x.client + ' ' + x.w + '×' + x.h + (x.orderNum ? ' (' + x.orderNum + ')' : '');
+        st('✓ ' + what + ' — שבר, בתחנת הבדיקה · מדפיס מדבקה…', 'ok');
+        build(); draw();
+        //  מדבקת שבר (בן, 3/12) — אחרי שהשבר נשמר; אם ההדפסה נכשלת, השבר נשאר
+        try { await optyLabelsSend([lgOptyRepBreakLabel(x)], 'שבר · דוח ' + no + ' · ' + x.client, x.orderId ? [x.orderId] : []);
+          st('✓ ' + what + ' — שבר, בתחנת הבדיקה · 🏷 מדבקה נשלחה למדפסת המדבקות', 'ok'); }
+        catch (pe) { console.error(pe); st('✓ השבר נשמר, אבל ✗ המדבקה לא נשלחה: ' + (pe.message || '') + ' — בדוק בלוח ההדפסות', 'bad'); }
+        return;
+      }
     } catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
     build(); draw();
   });
@@ -1521,7 +1533,8 @@ async function repBrokenLoad() {
   let all = [];
   try { const o = (await _lgDb.ref('orders').once('value')).val() || {};
     all = Object.entries(o).map(([id, v]) => Object.assign({}, v, { id }));
-    REPBRK = lgOptyBrokenToImport(all, repMats(), LG_REP_START_DAY); }
+    const loose = (await _lgDb.ref('workday/csLoose').once('value')).val() || {};
+    REPBRK = lgOptyBrokenToImport(all, repMats(), LG_REP_START_DAY, loose); }
   catch (e) { console.error(e); REPBRK = []; }
   try { const ic = (await _lgDb.ref('workday/inChisum').once('value')).val();
     REPMISS = lgOptyMissingFromReports(all, { inStation: Array.isArray(ic) ? ic : Object.values(ic || {}), pending: repPending(), batches: REPB, jobs: JOBS, mats: repMats() });
@@ -1599,7 +1612,7 @@ function repBrokenAsk() {
     const sk = e.target.closest('[data-skip]');
     if (sk) { const x = list[Number(sk.dataset.skip)];
       if (!confirm('להסיר את ' + x.w + '×' + x.h + ' (' + x.orderNum + ') מהרשימה? הוא לא ייכנס לדוח.')) return;
-      try { await _lgDb.ref('orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo').set('skip'); sk.closest('.bk-row').remove(); REPBRK = REPBRK.filter(y => y !== x); st('✓ הוסר', 'ok'); }
+      try { await _lgDb.ref(x.loose ? 'workday/csLoose/' + x.loose + '/optyRepNo' : 'orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo').set('skip'); sk.closest('.bk-row').remove(); REPBRK = REPBRK.filter(y => y !== x); st('✓ הוסר', 'ok'); }
       catch (er) { console.error(er); st('✗ לא נשמר — בדוק חיבור', 'bad'); }
       repBrokenBtn(); return; }
     if (!e.target.closest('[data-a="go"]')) return;
@@ -1612,16 +1625,16 @@ function repBrokenAsk() {
     try {
       if (to === 'pend') {
         const u = {};
-        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = { src: 'broken', orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, qty: 1, glass: glass[j],
-          client: x.client, name: x.name || x.orderNum, kind: 'chisum', color: '', at: Date.now(), by: _whoAmI() }; });
+        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = Object.assign({ src: 'broken', orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, qty: 1, glass: glass[j],
+          client: x.client, name: x.name || x.orderNum, kind: 'chisum', color: '', at: Date.now(), by: _whoAmI() }, x.loose ? { loose: x.loose } : {}); });
         await repPendRef().update(u);
         const r = await repPendRef().once('value'); REPP = r.val() || {};
       } else {
-        await repAddRows(to, sel.map(({ x }, j) => ({ key: 'b_' + x.orderId + '_' + x.idx, src: 'broken', orderId: x.orderId, idx: x.idx, client: x.client,
+        await repAddRows(to, sel.map(({ x }, j) => ({ key: x.loose ? 'bl_' + x.loose : 'b_' + x.orderId + '_' + x.idx, src: 'broken', orderId: x.orderId, idx: x.idx, client: x.client,
           name: x.name || x.orderNum, glass: glass[j], w: x.w, h: x.h, qty: 1, chisum: true })));
       }
       const marks = {};
-      sel.forEach(({ x }) => { marks['orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo'] = to === 'pend' ? 'pending' : String(to); });
+      sel.forEach(({ x }) => { marks[x.loose ? 'workday/csLoose/' + x.loose + '/optyRepNo' : 'orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo'] = to === 'pend' ? 'pending' : String(to); });
       await _lgDb.ref().update(marks);
       st('✓ ' + sel.length + ' שברים נוספו ' + (to === 'pend' ? 'לממתין' : 'לדוח ' + to), 'ok');
     } catch (er) { console.error(er); st('✗ לא נשמר: ' + (er.message || 'בדוק חיבור'), 'bad'); }
@@ -1687,7 +1700,8 @@ $('pane-rep').addEventListener('click', async e => {
   if (h) { const k = h.dataset.rhide, off = !(REPP.hide || {})[k]; await repPendWrite('hide/' + k, off ? true : null, off ? '✓ הורד — לא ייכנס לדוח' : '✓ חזר לממתין'); }
   else if (d) { if (confirm('למחוק את השורה?')) { const m = ((REPP.manual || {})[d.dataset.rdel]) || {};
     if (m.orderId && m.idx != null) await _lgDb.ref('orders/' + m.orderId + (m.miss ? '/items/' : '/brokenChisum/') + m.idx + '/optyRepNo').set(null).catch(er => console.error(er));
-    await repPendWrite('manual/' + d.dataset.rdel, null, '✓ נמחק'); if (m.orderId) repBrokenLoad(); } }
+    if (m.loose) await _lgDb.ref('workday/csLoose/' + m.loose + '/optyRepNo').set(null).catch(er => console.error(er));
+    await repPendWrite('manual/' + d.dataset.rdel, null, '✓ נמחק'); if (m.orderId || m.loose) repBrokenLoad(); } }
   else if (p) repAsk(p.dataset.rprint, p.dataset.rno);
 });
 //  מה מודפס: דוח (התאריך = היום שבו יצא) או תעודה (התאריך = היום שבו הודפסה בפעם הראשונה; הדפסה חוזרת — אותו תאריך ואותו מספר)

@@ -93,8 +93,14 @@ function lgOptyBrokenGlass(item, mats) {
   return m[String(mm).padStart(2, '0') + code] || '';
 }
 //  שברים שנבדקו בתחנת הבדיקה ועוד לא נכנסו לדוח כאן. orders = מערך הזמנות. since = מאיזה תאריך מסומן מראש (ISO)
-function lgOptyBrokenToImport(orders, mats, since) {
+//  loose = workday/csLoose: שבר מדוח בלי הזמנה במערכת (בן, 3/12) — אחרי "✓ נבדק" בתחנה
+function lgOptyBrokenToImport(orders, mats, since, loose) {
   const out = [], from = since ? Date.parse(since + 'T00:00:00') : 0;
+  Object.entries(loose || {}).forEach(([k, v]) => {
+    if (!v || !v.checkedAt || v.optyRepNo) return;
+    out.push({ loose: k, orderId: '', idx: '', orderNum: '', client: String(v.client || '').trim(), name: String(v.name || '').trim(), w: Number(v.w) || 0, h: Number(v.h) || 0,
+      qty: 1, item: v.shape ? 'צורה ' + v.shape : '', glass: String(v.glass || ''), checkedAt: Number(v.checkedAt) || 0, pre: Number(v.checkedAt) >= from });
+  });
   (orders || []).forEach(o => {
     const b = (o && o.brokenChisum) || {};
     Object.keys(b).forEach(k => {
@@ -142,10 +148,11 @@ function lgOptyRepLabels(rows, clients, kind) {
 //  כל זכוכית בדוח + ההזמנה והפריט שלה (אם מחוברת) + מספר הצורה. orders = הזמנות גולמיות { id, orderNum, stage, items, brokenChisum }.
 //  שורה מאופטי-ווי (מפתח <עבודה>_<מיקום>) → החתיכה בעבודה → הפריט עם optyJob ואותה צורה (או אותו מיקום, בלי צורה).
 //  שורה ידנית / שבר עם orderId+idx → ישר. canBreak = כמו "💥 שבר" בלוח: לא לפני שנחתך, ולא פעמיים.
-//  לא מחובר להזמנה (רוב הזכוכית בדוחות, 3/12: ~80%) → direct: נכנס ישר לממתין לדוח הבא כשורת "שבר".
-//  pendManual = meta/optyRepPending/manual — שבר שכבר יצא מהשורה הזו (fromKey) ומחכה בממתין → לא פעמיים.
-function lgOptyRepBreakList(rows, jobs, orders, pendManual) {
-  const waiting = new Set(Object.values(pendManual || {}).filter(m => m && m.src === 'broken' && m.fromKey).map(m => String(m.fromKey)));
+//  לא מחובר להזמנה (רוב הזכוכית בדוחות, 3/12: ~80%) → direct: גם הוא לתחנת הבדיקה (בן: "כמובן שזה מגיע לתחנת הבדיקה
+//  ואז אני מייבא שברים רגיל") — נשמר ב-workday/csLoose/<k>, שם "✓ נבדק", ואז "💥 ייבא שברים שנבדקו".
+//  loose = workday/csLoose — שבר שכבר יצא מהשורה הזו (fromKey) ועוד לא נכנס לדוח → לא פעמיים.
+function lgOptyRepBreakList(rows, jobs, orders, loose) {
+  const waiting = new Set(Object.values(loose || {}).filter(m => m && m.fromKey && !m.optyRepNo).map(m => String(m.fromKey)));
   const byId = {}, byJob = {};
   (orders || []).forEach(o => {
     if (!o || !o.id || o.isTest) return;
@@ -170,13 +177,21 @@ function lgOptyRepBreakList(rows, jobs, orders, pendManual) {
     const open = !!(b && !b.returnedAt);
     const early = o && ['', 'pending', 'chash', 'drafter'].includes(String(o.stage || ''));
     const inPend = !o && waiting.has(String(r.key));
-    const why = !o ? (inPend ? 'כבר בממתין לדוח הבא כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
+    const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
     const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
       shape, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
   });
+}
+
+//  מדבקת שבר לזכוכית שהוצאה מדוח (בן, 3/12: "כל לחיצה של שבר — גם ידפיס לי מדבקה שאדע לחתוך את זה")
+function lgOptyRepBreakLabel(x) {
+  const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true, dims: Math.round(Number(x.w) || 0) + ' × ' + Math.round(Number(x.h) || 0),
+    sketchName: String(x.name || x.item || ''), glass: String(x.glass || ''), orderNum: String(x.orderNum || '') };
+  if (x.shape) { l.shape = String(x.shape); l.withShape = true; }
+  return l;
 }
 
 //  "ממתין לדוח": כל הזכוכית מאופטי-ווי מיום LG_REP_START_DAY שלא נכנסה לדוח (batches) ולא ביום שהודפס בשיטה הישנה (legacy),
@@ -507,6 +522,6 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyRepBreakList,
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyRepBreakList, lgOptyRepBreakLabel,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }
