@@ -91,6 +91,24 @@ body.wdc #bvItems,body.wdc #bvOrders,body.wdc #bvSketches{min-height:38px;paddin
 body.wdc #bvItems{border-radius:0 10px 10px 0!important;}
 body.wdc #bvSketches{border-radius:10px 0 0 10px!important;}
 body.wdc #bvItems + #bvOrders,body.wdc #bvOrders + #bvSketches{margin-inline-start:-1px;}
+
+/* ─ 5. מידות גדולות וברורות (בן, 4/12) — שורת הלקוח/סקיצה/מידה בכרטיס
+       ב"בנה יום עבודה" וב"יום עבודה פעיל": 12 אפור → 15 מודגש ─ */
+body.wdc #availableOrders div[style*="font-size:12px;color:var(--muted);margin-top:2px"],
+body.wdc #workActiveContent div[style*="font-size:12px;color:var(--muted);margin-top:2px"]{
+  font-size:15px!important;font-weight:700;color:var(--text)!important;line-height:1.5;}
+body.wdc #availableOrders div[style*="font-size:13px;font-weight:700;color:var(--text)"]{font-size:14px!important;}
+
+/* ─ 6. כפתורים בכרטיסים — גדולים לאצבע, פינות עגולות ─ */
+body.wdc button[onclick^="toggleWorkItemDetail"],body.wdc button[onclick^="toggleOrderExpand"],
+body.wdc button[onclick^="addWholeOrder"],body.wdc button[onclick^="addGroupToDraft"],
+body.wdc button[onclick^="showSketchPopup"]{
+  min-height:44px;padding:0 14px!important;font-size:14px!important;border-radius:10px!important;white-space:nowrap;}
+/* בטלפון: בכרטיס הזמנה שלמה — השם בשורה משלו, הכפתורים מתחתיו (לא נדחס לעמודה צרה) */
+@media(max-width:600px){
+  body.wdc div:has(> button[onclick^="addWholeOrder"]){flex-wrap:wrap;}
+  body.wdc div:has(> button[onclick^="addWholeOrder"]) > div:first-child{flex:1 1 100%!important;}
+}
 `;
   const st = document.createElement('style');
   st.id = 'wdcCss'; st.textContent = css;

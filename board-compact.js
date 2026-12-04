@@ -115,6 +115,12 @@
       const tr = e.target.closest('tr'); const btn = tr && tr.querySelector('.ot-act .cb-btn');
       if (btn) btn.click();
     });
+    // 5. חלון ההזמנה: תג השלב באותו צבע רגוע של הלוח (היה אדום חזק). מראה בלבד.
+    const mb = document.getElementById('mbody');
+    const recolor = () => mb.querySelectorAll('.msum-st').forEach(el => {
+      const c = COL[el.textContent.trim()]; if (c) el.style.background = c;
+    });
+    if (mb) new MutationObserver(recolor).observe(mb, { childList: true });
     try { counts(); cards(); } catch (e) {}
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
