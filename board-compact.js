@@ -82,11 +82,7 @@
   }
 
   // 4. כרטיסים: ₪0 נעלם, צבע השלב
-  //  רק בלוח הראשי ("הכל"). בשלב מסוים (חיסום, הובלות…) הכרטיסים כמו שהיו (בן, 4/12)
   function cards() {
-    const all = typeof sf === 'undefined' || sf === 'all';
-    document.body.classList.toggle('bc-all', all);
-    if (!all) return;
     document.querySelectorAll('#tbody tr').forEach(tr => {
       const p = tr.querySelector('td.ot-price');
       if (p) p.classList.toggle('bc-zero', /^₪0$/.test(p.textContent.trim()));
@@ -110,7 +106,7 @@
     // כל הכרטיס לחיץ (טלפון). כפתורים, קישורים, תיבות ותמונות — כמו קודם.
     const tb = document.getElementById('tbody');
     if (tb) tb.addEventListener('click', e => {
-      if (!window.matchMedia('(max-width:600px)').matches || !document.body.classList.contains('bc-all')) return;
+      if (!window.matchMedia('(max-width:600px)').matches) return;
       if (e.target.closest('button,a,input,select,label,img,[onclick]')) return;
       const tr = e.target.closest('tr'); const btn = tr && tr.querySelector('.ot-act .cb-btn');
       if (btn) btn.click();
