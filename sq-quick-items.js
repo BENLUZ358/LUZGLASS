@@ -52,7 +52,20 @@
     const wrapped = function () {
       const code = ($('iwCode') || {}).value || '';
       const before = (typeof sqCurrentItems !== 'undefined' && sqCurrentItems) ? sqCurrentItems.length : -1;
-      const out = orig.apply(this, arguments);
+      //  כשהסקיצה מוצמדת (טלפון): ההוספה הרגילה שולחת את הסמן לשדה המק"ט וגוללת אל
+      //  השורה החדשה — השדות נעלמים מתחת לסקיצה והמקלדת מתחלפת (בן 6/12: "קופץ למעלה").
+      //  בזמן ההוספה: בלי מעבר לשדה המק"ט, ובלי הגלילה של הרשימה (חצי שנייה).
+      const pinned = document.body.classList.contains('sqp-on');
+      const ci = $('iwCode'), ciFocus = ci && ci.focus;
+      if (pinned) {
+        if (ci) ci.focus = function () {};
+        const sv = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function () { if (this.closest && this.closest('#iwList')) return; return sv.apply(this, arguments); };
+        setTimeout(() => { Element.prototype.scrollIntoView = sv; }, 500);
+      }
+      let out;
+      try { out = orig.apply(this, arguments); }
+      finally { if (pinned && ci) { if (ciFocus) ci.focus = ciFocus; else delete ci.focus; } }
       const after = (typeof sqCurrentItems !== 'undefined' && sqCurrentItems) ? sqCurrentItems.length : -1;
       if (after > before && code) {
         //  נוסף — המק"ט חוזר לשדה והסמן לרוחב של השורה הבאה
@@ -62,6 +75,7 @@
         const list = $('iwSkuList'); if (list) list.hidden = true;
         render();
         const w = $('iwW'); if (w) w.focus();
+        if (pinned) { setTimeout(fieldUnderPeek, 80); setTimeout(fieldUnderPeek, 400); }
       }
       return out;
     };
@@ -141,6 +155,15 @@
     b.textContent = (id === 'iwH' || id === 'iwQty') ? '✓ הוסף' : 'הבא ←';
     b.classList.toggle('add', id === 'iwH' || id === 'iwQty');
   }
+  //  השדה הפעיל מיד מתחת לסקיצה — רק אם הוא מוסתר (מאחוריה או מתחת למקלדת)
+  function fieldUnderPeek() {
+    const p = $('sqPeek'), a = document.activeElement;
+    if (!p || p.hidden || !a || !a.closest || !a.closest('#sqItemsWrap')) return;
+    place();
+    const vv = window.visualViewport, r = a.getBoundingClientRect();
+    const top = (vv ? vv.offsetTop : 0) + p.offsetHeight, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight);
+    if (r.top < top || r.bottom > bottom) a.scrollIntoView({ block: 'start' });
+  }
   const curId = () => (typeof sqCurrent !== 'undefined' && sqCurrent ? String(sqCurrent.id) : '');
   function place() {
     const p = $('sqPeek'); if (!p || p.hidden) return;
@@ -163,15 +186,7 @@
     place();
     nextLabel();
     //  השדה מתחת לסקיצה — גוללים רק אם הוא באמת מוסתר (בן 6/12: "כל פעם זה יורד למטה")
-    const a = document.activeElement;
-    const keep = () => {
-      place();
-      if (!a || !a.getBoundingClientRect || document.activeElement !== a) return;
-      const vv = window.visualViewport, r = a.getBoundingClientRect();
-      const top = (vv ? vv.offsetTop : 0) + p.offsetHeight, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight);
-      if (r.top < top || r.bottom > bottom) a.scrollIntoView({ block: 'start' });
-    };
-    setTimeout(keep, 60); setTimeout(keep, 450);
+    setTimeout(fieldUnderPeek, 60); setTimeout(fieldUnderPeek, 450);
   }
   function peekHideSoon() {
     clearTimeout(hideT);
