@@ -56,7 +56,7 @@ const pen = (x, color) => { x.strokeStyle = color || '#1a2a9a'; x.lineWidth = 6;
 
   //  6. הטיוטה והמשלוח לשרטט עוברים דרך החיתוך (רק תמונות, לא הודעות טקסט)
   const SRC = fs.readFileSync(path.join(ROOT, 'api', '_drafter-batch.js'), 'utf8');
-  check('drafter items crop the sketch image', /const d = d0 && \/\^image\\\/\/\.test\(d0\.mime\) && !\/svg\/\.test\(d0\.mime\) \? await require\('\.\/_sketch-fit'\)\.lgFitSketch\(d0\) : d0;/.test(SRC), true);
+  check('drafter items crop the sketch image', /const d = d0 && \/\^image\\\/\/\.test\(d0\.mime\) && !\/svg\/\.test\(d0\.mime\) \? await lgSlimImage\(await require\('\.\/_sketch-fit'\)\.lgFitSketch\(d0\)\) : d0;/.test(SRC), true);
 
   //  7. ניקוי (בן, 23/11): צילום עם נייר אפור ועט חלש → נייר לבן, קו כהה; רקע שחור — לא נוגעים
   const grey = jpg(x => { const g = x.createLinearGradient(0, 0, 1080, 0); g.addColorStop(0, '#9a9a9a'); g.addColorStop(1, '#c8c8c8');

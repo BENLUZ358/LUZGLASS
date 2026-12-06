@@ -251,6 +251,30 @@ function lgTextItemsLines(items) {
     kind: 'size' })));
 }
 
+//  קובץ קל (בן, 6/12: "הקבצים יוצאים גדולים… לדעתי זה לא משפיע על האיכות").
+//  תמונה מהטלפון נכנסה לקובץ בגודל המלא שלה (4000 פיקסלים ויותר). עמוד A4
+//  מודפס לא צריך יותר מ-SLIM_PX בצד הארוך (~150 נקודות לאינץ') — מקטינים
+//  ושומרים כ-JPEG באיכות 60 (בדקנו על משלוח 20: 5.8MB → 2.9MB, הכתב נקרא אותו דבר). אם זה לא יוצא קטן יותר / תקלה → התמונה כמו שהיא.
+const SLIM_PX = 1800, SLIM_Q = 60;
+async function lgSlimImage(img) {
+  if (!img || !img.buf || !/^image\/(jpeg|png|webp|gif|bmp)/.test(String(img.mime || ''))) return img;
+  //  ⚠️ קובץ שבור מפיל את @napi-rs/canvas עם panic שלא נתפס — אותה בדיקה כמו בחיתוך
+  if (!require('./_sketch-fit')._looksOk(img.buf)) return img;
+  try {
+    const { loadImage, createCanvas } = require('@napi-rs/canvas');
+    const im = await loadImage(img.buf);
+    const w = im.width, h = im.height;
+    if (!w || !h) return img;
+    const k = Math.min(1, SLIM_PX / Math.max(w, h));
+    const W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+    const c = createCanvas(W, H), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);          // PNG שקוף → רקע לבן, לא שחור
+    g.drawImage(im, 0, 0, W, H);
+    const buf = c.toBuffer('image/jpeg', SLIM_Q);
+    return buf.length < img.buf.length ? { ...img, buf, mime: 'image/jpeg' } : img;
+  } catch (_) { return img; }
+}
+
 async function _items(db, b) {
   const { _sketch, _dataUrl } = require('./_invoice-deliver');
   const out = [];
@@ -259,11 +283,11 @@ async function _items(db, b) {
     const raw = await _sketch(db, id);
     const d0 = _dataUrl(raw);
     //  תמונה מהטלפון של דף על שולחן (המקום לאמבט, 19/11) — חותכים לציור כדי שימלא את העמוד
-    const d = d0 && /^image\//.test(d0.mime) && !/svg/.test(d0.mime) ? await require('./_sketch-fit').lgFitSketch(d0) : d0;
+    const d = d0 && /^image\//.test(d0.mime) && !/svg/.test(d0.mime) ? await lgSlimImage(await require('./_sketch-fit').lgFitSketch(d0)) : d0;
     //  הזמנה מהודעת טקסט: "הסקיצה" היא SVG, ש-pdf-lib לא מצייר — עמוד עם שורות ההודעה (בן, 14/11)
     const lines = d ? null : require('./_wa-text-order').lgWaTextSvgLines(raw);
     //  צרופות (בן, 10/11) — עמוד לכל אחת מיד אחרי הסקיצה
-    const atts = (await require('./_order-attachments').lgAttOf(db, id)).map(a => ({ label: a.label, img: a.img }));
+    const atts = await Promise.all((await require('./_order-attachments').lgAttOf(db, id)).map(async a => ({ label: a.label, img: await lgSlimImage(a.img) })));
     out.push({ id, orderNum: String(o.orderNum || ''), client: String(o.orderClient || o.client || ''),
                sketchName: String(o.sketchName || ''), img: lines ? { lines: lines.concat(lgTextItemsLines(o.items)) } : d && /^image\//.test(d.mime) ? d : null, atts });
   }
@@ -383,4 +407,4 @@ async function lgDrafterEnqueueEmail(db, n, now) {
   return r;
 }
 
-module.exports = { lgDrafterSyncCheck, lgDrafterInBasket: _inBasket, lgDrafterDoneSet: _doneSet, lgDrafterPreview, lgDrafterHold, lgDrafterResend, lgDrafterStoredFile, lgDrafterPdf, MAX_PDF_BYTES, LG_DRAFTER_EMAIL, lgDrafterBasket, lgDrafterSend, lgDrafterDone, lgDrafterStatus, lgDrafterEnqueueEmail, _build, lgTextItemsLines };   // _build — לבדיקות
+module.exports = { lgDrafterSyncCheck, lgDrafterInBasket: _inBasket, lgDrafterDoneSet: _doneSet, lgDrafterPreview, lgDrafterHold, lgDrafterResend, lgDrafterStoredFile, lgDrafterPdf, MAX_PDF_BYTES, LG_DRAFTER_EMAIL, lgDrafterBasket, lgDrafterSend, lgDrafterDone, lgDrafterStatus, lgDrafterEnqueueEmail, _build, lgTextItemsLines, lgSlimImage };   // _build — לבדיקות

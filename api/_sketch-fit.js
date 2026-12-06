@@ -292,4 +292,4 @@ async function lgFitSketch(img) {
   }
 }
 
-module.exports = { lgFitSketch, lgSketchCropBox, lgPaperBg };
+module.exports = { lgFitSketch, lgSketchCropBox, lgPaperBg, _looksOk };
