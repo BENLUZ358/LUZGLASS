@@ -55,7 +55,7 @@
       //  כשהסקיצה מוצמדת (טלפון): ההוספה הרגילה שולחת את הסמן לשדה המק"ט וגוללת אל
       //  השורה החדשה — השדות נעלמים מתחת לסקיצה והמקלדת מתחלפת (בן 6/12: "קופץ למעלה").
       //  בזמן ההוספה: בלי מעבר לשדה המק"ט, ובלי הגלילה של הרשימה (חצי שנייה).
-      const pinned = document.body.classList.contains('sqp-on') || document.body.classList.contains('sqs-on');
+      const pinned = entryOn() || document.body.classList.contains('sqs-on');
       const ci = $('iwCode'), ciFocus = ci && ci.focus;
       if (pinned) {
         if (ci) ci.focus = function () {};
@@ -76,6 +76,7 @@
         render();
         const w = $('iwW'); if (w) w.focus();
         if (pinned) { setTimeout(fieldVisible, 80); setTimeout(fieldVisible, 400); }
+        if (entryOn()) { entryName(); listToEnd(); setTimeout(listToEnd, 80); }
       }
       return out;
     };
@@ -111,40 +112,114 @@
     peekInit();
   }
 
-  //  ── הסקיצה למעלה בזמן הקלדה (בן 6/12: "אני לא רואה את הסקיצה, כל פעם צריך לעלות") ──
-  //  בטלפון, כשהסמן בשדות הפריטים: הסקיצה מוצמדת לראש המסך — כל רוחב המסך וכל הגובה
-  //  שמעל השדה; גוללים בה למעלה/למטה, 🔍 = פי 2 (וגוללים גם הצידה). ✕ מסתיר עד ההזמנה הבאה.
-  //  אייפד (מסך מגע רחב): במקום סקיצה מעל השדות — מסך מפוצל, ראה "אייפד" למטה.
-  //  window.__sqTab=true מדמה אייפד בבדיקה במחשב.
+  //  ── טלפון: מסך הזנה מלא (בן 6/12: "קופץ, והגלילה מאחורה עובדת — תעשה משהו נוח") ──
+  //  לחיצה על שדה / כפתור בפריטים פותחת מסך משלו בגובה של מה שמעל המקלדת בדיוק:
+  //  למעלה הסקיצה (כולה, בגודל הכי גדול שנכנס; 🔍 = פי 2), למטה שורת הזנה קומפקטית
+  //  ושלוש השורות האחרונות. הדף שמאחור נעול — לא זז ולא נגלל. "✓ סיום" סוגר.
+  //  אייפד (מסך מגע רחב): מסך מפוצל, ראה "אייפד" למטה. window.__sqTab=true מדמה אייפד.
   const TABLET = () => window.__sqTab === true || window.matchMedia('(any-pointer:coarse) and (min-width:700px) and (max-width:1400px)').matches;
   const PHONE = () => !TABLET() && window.matchMedia('(max-width:900px)').matches;
-  let peekOff = '', hideT = 0;
-  function peekEl() {
-    let p = $('sqPeek');
-    if (p) return p;
-    p = document.createElement('div');
-    p.id = 'sqPeek'; p.hidden = true;
-    p.innerHTML = '<div class="sqp-scroll"><img alt="סקיצה"></div>' +
-      '<button type="button" class="sqp-x" aria-label="הסתר סקיצה">✕</button>' +
-      '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>' +
-      '<button type="button" class="sqp-n">הבא ←</button>';
-    document.body.appendChild(p);
-    //  לחיצה על כפתור בסקיצה לא מוציאה את הסמן מהשדה (המקלדת נשארת)
-    p.addEventListener('mousedown', e => e.preventDefault());
-    p.addEventListener('touchstart', e => { if (e.target.closest('button')) e.preventDefault(); }, { passive: false });
-    const zoom = () => p.classList.toggle('big');
-    p.querySelector('.sqp-z').addEventListener('click', zoom);
-    p.querySelector('.sqp-z').addEventListener('touchend', e => { e.preventDefault(); zoom(); });
-    const hide = () => { peekOff = curId(); p.hidden = true; document.body.classList.remove('sqp-on'); };
-    p.querySelector('.sqp-x').addEventListener('click', hide);
-    p.querySelector('.sqp-x').addEventListener('touchend', e => { e.preventDefault(); hide(); });
-    p.querySelector('img').addEventListener('click', zoom);
-    //  "הבא" (בן 6/12: במקלדת המספרים של האייפון אין "הבא") — כמו Tab במחשב:
-    //  מק"ט → רוחב → גובה → (הוסף שורה, חזרה לרוחב)
-    const next = nextStep;
-    p.querySelector('.sqp-n').addEventListener('click', next);
-    p.querySelector('.sqp-n').addEventListener('touchend', e => { e.preventDefault(); next(); });
-    return p;
+  let peekOff = '';
+  const marks = {};
+  function moveTo(el, parent) {
+    if (!el || !parent) return;
+    if (!marks[el.id]) { marks[el.id] = document.createComment(el.id); el.parentNode.insertBefore(marks[el.id], el); }
+    parent.appendChild(el);
+  }
+  function moveHome(el) {
+    const m = el && marks[el.id];
+    if (m && m.parentNode) m.parentNode.insertBefore(el, m.nextSibling);
+  }
+  const entryOn = () => document.body.classList.contains('sqe-on');
+  //  כפתור שנלחץ לא מוציא את הסמן מהשדה (המקלדת נשארת); הלחיצה עצמה ב-touchend
+  function keepFocusButtons(root) {
+    root.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
+    root.addEventListener('touchstart', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      e.preventDefault();
+      const end = ev => { root.removeEventListener('touchend', end, true); ev.preventDefault(); b.click(); };
+      root.addEventListener('touchend', end, true);
+    }, { passive: false });
+  }
+  function entryEl() {
+    let e = $('sqEntry');
+    if (e) return e;
+    e = document.createElement('div');
+    e.id = 'sqEntry'; e.hidden = true;
+    e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', 'הזנת פריטים');
+    e.innerHTML = '<div class="sqe-top"><button type="button" class="sqe-done">✓ סיום</button>' +
+      '<div class="sqe-name"></div><button type="button" class="sqe-z" aria-label="הגדל סקיצה">🔍</button></div>' +
+      '<div class="sqe-img"></div><button type="button" class="sqp-n">הבא ←</button>' +
+      '<div class="sqe-form"></div>';
+    document.body.appendChild(e);
+    keepFocusButtons(e);
+    e.querySelector('.sqe-done').addEventListener('click', entryClose);
+    e.querySelector('.sqe-z').addEventListener('click', () => { e.classList.toggle('big'); fitEntry(); });
+    e.querySelector('.sqp-n').addEventListener('click', nextStep);
+    return e;
+  }
+  let lockY = 0;
+  function lockPage(on) {
+    const b = document.body;
+    if (on) {
+      lockY = window.scrollY || 0;
+      b.style.position = 'fixed'; b.style.top = (-lockY) + 'px'; b.style.left = '0'; b.style.right = '0'; b.style.overflow = 'hidden';
+      document.documentElement.classList.add('sqe-lock');
+    } else {
+      b.style.position = ''; b.style.top = ''; b.style.left = ''; b.style.right = ''; b.style.overflow = '';
+      document.documentElement.classList.remove('sqe-lock');
+      window.scrollTo(0, lockY);
+    }
+  }
+  function entryName() {
+    const e = $('sqEntry'); if (!e) return;
+    const n = (($('sqDClient') || {}).textContent || '').trim();
+    const c = (typeof sqCurrentItems !== 'undefined' && sqCurrentItems) ? sqCurrentItems.length : 0;
+    e.querySelector('.sqe-name').textContent = n + (c ? ' · ' + c + ' שורות' : '');
+  }
+  function entryOpen() {
+    if (entryOn()) return;
+    const e = entryEl();
+    moveTo($('sqImgWrap'), e.querySelector('.sqe-img'));
+    moveTo($('sqItemsWrap'), e.querySelector('.sqe-form'));
+    e.classList.remove('big');
+    lockPage(true);
+    document.body.classList.add('sqe-on');
+    e.hidden = false;
+    entryName();
+    placeEntry();
+    nextLabel();
+    listToEnd();
+  }
+  function entryClose() {
+    if (!entryOn()) return;
+    const a = document.activeElement; if (a && a.blur) a.blur();
+    moveHome($('sqImgWrap')); moveHome($('sqItemsWrap'));
+    const e = $('sqEntry'); if (e) e.hidden = true;
+    document.body.classList.remove('sqe-on');
+    const im = $('sqImg'); if (im) { im.style.width = ''; im.style.maxWidth = ''; im.style.maxHeight = ''; }
+    lockPage(false);
+  }
+  //  המסך = בדיוק החלק שמעל המקלדת
+  function placeEntry() {
+    const e = $('sqEntry'); if (!e || e.hidden) return;
+    const vv = window.visualViewport;
+    e.style.top = (vv ? vv.offsetTop : 0) + 'px';
+    e.style.height = (vv ? vv.height : window.innerHeight) + 'px';
+    const f = e.querySelector('.sqe-form');
+    e.style.setProperty('--sqe-form-h', (f ? f.offsetHeight : 150) + 'px');
+    fitEntry();
+  }
+  function fitEntry() {
+    const e = $('sqEntry'), im = $('sqImg');
+    if (!e || e.hidden || !im || !im.naturalWidth) return;
+    const a = e.querySelector('.sqe-img');
+    const k = Math.max(0.05, Math.min((a.clientWidth - 12) / im.naturalWidth, (a.clientHeight - 12) / im.naturalHeight));
+    im.style.maxWidth = 'none'; im.style.maxHeight = 'none';
+    im.style.width = Math.floor(im.naturalWidth * k * (e.classList.contains('big') ? 2 : 1)) + 'px';
+  }
+  function listToEnd() {
+    const l = $('iwList'); if (l && entryOn()) l.scrollTop = l.scrollHeight;
   }
   //  "הבא" — כמו Tab במחשב: מק"ט → רוחב → גובה → (הוסף שורה, חזרה לרוחב)
   function nextStep() {
@@ -157,52 +232,19 @@
   }
   function nextLabel() {
     const id = (document.activeElement || {}).id;
-    document.querySelectorAll('#sqPeek .sqp-n, #sqSide .sqp-n').forEach(b => {
+    document.querySelectorAll('#sqEntry .sqp-n, #sqSide .sqp-n').forEach(b => {
       b.textContent = (id === 'iwH' || id === 'iwQty') ? '✓ הוסף' : 'הבא ←';
       b.classList.toggle('add', id === 'iwH' || id === 'iwQty');
     });
   }
-  function fieldVisible() { if (document.body.classList.contains('sqs-on')) fieldInView(); else fieldUnderPeek(); }
-  //  השדה הפעיל מיד מתחת לסקיצה — רק אם הוא מוסתר (מאחוריה או מתחת למקלדת)
-  function fieldUnderPeek() {
-    const p = $('sqPeek'), a = document.activeElement;
-    if (!p || p.hidden || !a || !a.closest || !a.closest('#sqItemsWrap')) return;
-    place();
-    const vv = window.visualViewport, r = a.getBoundingClientRect();
-    const top = (vv ? vv.offsetTop : 0) + p.offsetHeight, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight);
-    if (r.top < top || r.bottom > bottom) a.scrollIntoView({ block: 'start' });
-  }
+  function fieldVisible() { if (document.body.classList.contains('sqs-on')) fieldInView(); }
   const curId = () => (typeof sqCurrent !== 'undefined' && sqCurrent ? String(sqCurrent.id) : '');
-  function place() {
-    const p = $('sqPeek'); if (!p || p.hidden) return;
-    const vv = window.visualViewport;
-    //  כל הגובה שמעל המקלדת, חוץ משורה אחת לשדה שמקלידים בו (בן 6/12: "גדול יותר")
-    const vh = vv ? vv.height : window.innerHeight;
-    const hgt = Math.max(220, Math.round(vh - 120));
-    p.style.top = (vv ? vv.offsetTop : 0) + 'px';
-    p.style.height = hgt + 'px';
-    document.documentElement.style.setProperty('--sqp-h', (hgt + 12) + 'px');
-  }
-  function peekShow() {
-    if (!PHONE()) return;
-    const src = ($('sqImg') || {}).src || '';
-    if (!src || /^about:|^$/.test(src) || peekOff === curId()) return;
-    clearTimeout(hideT);
-    const p = peekEl(), img = p.querySelector('img');
-    if (img.getAttribute('src') !== src) { img.src = src; p.classList.remove('big'); }
-    p.hidden = false; document.body.classList.add('sqp-on');
-    place();
-    nextLabel();
-    //  השדה מתחת לסקיצה — גוללים רק אם הוא באמת מוסתר (בן 6/12: "כל פעם זה יורד למטה")
-    setTimeout(fieldUnderPeek, 60); setTimeout(fieldUnderPeek, 450);
-  }
 
   //  ── אייפד (בן 6/12: "משהו כזה גם מותאם לאייפד, יש שם יותר מקום") ──────────
   //  כשהסמן נכנס לשדות הפריטים: המסך מתפצל — הסקיצה האמיתית (#sqImgWrap, עם
   //  מעבר בין תמונות ולחיצה למסך מלא) עוברת לחצי הימני ונשארת במקום, רשימת
   //  ההזמנות נעלמת, והשדות והפריטים בחצי השמאלי. נשאר מפוצל גם כשהמקלדת נסגרת
   //  ובמעבר להזמנה הבאה; ✕ מחזיר את הרשימה (עד ההזמנה הבאה).
-  let homeMark = null;
   function sideEl() {
     let s = $('sqSide');
     if (s) return s;
@@ -215,15 +257,8 @@
       '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>' +
       '<button type="button" class="sqp-n">הבא ←</button>';
     body.insertBefore(s, det);
-    const im0 = $('sqImg');
-    if (im0) im0.addEventListener('load', () => { if (document.body.classList.contains('sqs-on')) { s.classList.remove('big'); layFor = ''; placeSide(); } });
-    s.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
-    s.addEventListener('touchstart', e => { if (e.target.closest('button')) e.preventDefault(); }, { passive: false });
-    const on = (sel, fn) => {
-      const b = s.querySelector(sel);
-      b.addEventListener('click', fn);
-      b.addEventListener('touchend', e => { e.preventDefault(); fn(); });
-    };
+    keepFocusButtons(s);
+    const on = (sel, fn) => s.querySelector(sel).addEventListener('click', fn);
     on('.sqp-z', () => { s.classList.toggle('big'); fitImg(); });
     on('.sqp-x', () => { peekOff = curId(); tabOff(); });
     on('.sqp-n', nextStep);
@@ -234,20 +269,21 @@
     if (peekOff === curId()) return;
     const s = sideEl(), w = $('sqImgWrap');
     if (!s || !w) return;
-    if (!homeMark) { homeMark = document.createComment('sqImgWrap'); w.parentNode.insertBefore(homeMark, w); }
-    s.querySelector('.sqs-scroll').appendChild(w);
+    moveTo(w, s.querySelector('.sqs-scroll'));
     s.classList.remove('big');
+    lockPage(true);
     document.body.classList.add('sqs-on');
     placeSide();
     nextLabel();
   }
   function tabOff() {
-    const w = $('sqImgWrap');
-    if (w && homeMark && homeMark.parentNode) homeMark.parentNode.insertBefore(w, homeMark.nextSibling);
+    if (!document.body.classList.contains('sqs-on')) return;
+    moveHome($('sqImgWrap'));
     document.body.classList.remove('sqs-on', 'sqs-top');
     const s = $('sqSide'); if (s) s.style.height = '';
     const im = $('sqImg'); if (im) { im.style.width = ''; im.style.maxWidth = ''; im.style.maxHeight = ''; }
     layFor = '';
+    lockPage(false);
   }
   //  גובה החצי של הסקיצה = עד המקלדת (כשהיא פתוחה), כדי שהכפתורים וסוף הסקיצה ייראו
   //  כל סקיצה לפי הצורה שלה (בן 6/12: "תתאים כל סקיצה והגודל שלה"):
@@ -325,39 +361,62 @@
   function wrapShowDetail() {
     const orig = window.sqShowDetail;
     if (typeof orig !== 'function' || orig._sqs) return;
-    const w = function () { const out = orig.apply(this, arguments); try { tabCheck(); } catch (_) {} return out; };
+    const w = function () { const out = orig.apply(this, arguments); try { tabCheck(); entryCheck(); } catch (_) {} return out; };
     w._sqs = true;
     window.sqShowDetail = w;
   }
-  function peekHideSoon() {
-    clearTimeout(hideT);
-    hideT = setTimeout(() => {
-      const a = document.activeElement;
-      if (a && a.closest && a.closest('#sqItemsWrap')) return;   // עבר לשדה הבא
-      const p = $('sqPeek'); if (p) p.hidden = true;
-      document.body.classList.remove('sqp-on');
-    }, 250);
+  //  הזמנה אחרת → השם מתעדכן (הסקיצה מתחלפת לבד); אין הזמנה / מצב בדיקה → נסגר
+  function entryCheck() {
+    if (!entryOn()) return;
+    const sc = $('sqDetailScroll');
+    if (!curId() || !PHONE() || (sc && (sc.style.display === 'none' || sc.classList.contains('sq-review')))) entryClose();
+    else { entryName(); fitEntry(); }
   }
   function peekInit() {
     const wrap = $('sqItemsWrap'); if (!wrap || wrap._sqp) return;
     wrap._sqp = true;
+    //  טלפון: נגיעה בשדה/כפתור בפריטים → מסך ההזנה נפתח, ורק אז הסמן נכנס לשדה
+    //  (אם הסמן נכנס קודם, האייפון גולל את כל הדף ומראה את מה שמאחור)
+    wrap.addEventListener('touchstart', e => {
+      if (!PHONE() || entryOn()) return;
+      const t = e.target.closest('input,button'); if (!t) return;
+      e.preventDefault();
+      entryOpen();
+      const end = ev => {
+        document.removeEventListener('touchend', end, true);
+        ev.preventDefault();
+        if (t.matches('input')) { t.focus(); if (t.select && t.value) t.select(); } else t.click();
+        nextLabel();
+      };
+      document.addEventListener('touchend', end, true);
+    }, { passive: false });
+    wrap.addEventListener('mousedown', e => {
+      if (!PHONE() || entryOn()) return;
+      const t = e.target.closest('input'); if (!t) return;
+      e.preventDefault(); entryOpen(); t.focus(); nextLabel();
+    });
     wrap.addEventListener('focusin', e => {
       if (!e.target.matches('input')) return;
-      if (TABLET()) tabShow(); else peekShow();
+      if (TABLET()) tabShow();
+      else if (PHONE() && !entryOn()) { const t = e.target; entryOpen(); setTimeout(() => t.focus(), 0); }
       nextLabel();
     });
     //  לחיצה על שדה שהסמן כבר בו (אחרי ✕ / מעבר הזמנה) — אין focusin, אז גם לחיצה פותחת
     wrap.addEventListener('click', e => {
       if (!e.target.matches || !e.target.matches('input') || e.target !== document.activeElement) return;
-      if (TABLET()) { if (!document.body.classList.contains('sqs-on')) tabShow(); }
-      else if (!document.body.classList.contains('sqp-on')) peekShow();
+      if (TABLET() && !document.body.classList.contains('sqs-on')) tabShow();
     });
-    wrap.addEventListener('focusout', () => { if (!TABLET()) peekHideSoon(); setTimeout(nextLabel, 0); });
+    wrap.addEventListener('focusout', () => setTimeout(nextLabel, 0));
+    const im0 = $('sqImg');
+    if (im0) im0.addEventListener('load', () => {
+      if (document.body.classList.contains('sqs-on')) { const s = $('sqSide'); if (s) s.classList.remove('big'); layFor = ''; placeSide(); }
+      if (entryOn()) { $('sqEntry').classList.remove('big'); fitEntry(); }
+    });
     if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => { place(); placeSide(); });
-      window.visualViewport.addEventListener('scroll', () => { place(); placeSide(); });
+      window.visualViewport.addEventListener('resize', () => { placeEntry(); placeSide(); });
+      window.visualViewport.addEventListener('scroll', () => { placeEntry(); placeSide(); });
     }
-    window.addEventListener('resize', () => { tabCheck(); });
+    window.addEventListener('resize', () => { tabCheck(); entryCheck(); });
     wrapShowDetail();
   }
 
@@ -368,20 +427,39 @@
   color:#1a1714;font:600 14px Heebo,sans-serif;cursor:pointer;white-space:nowrap;}
 #sqQuickBar .sqq-fixed{font-weight:800;}
 #sqQuickBar .sqq-chip.on{background:#b8922a;border-color:#b8922a;color:#1a1714;}
-#sqPeek{position:fixed;left:0;right:0;top:0;height:40vh;z-index:9000;background:#fff;border-bottom:3px solid #b8922a;
-  box-shadow:0 4px 14px rgba(0,0,0,.25);}
-#sqPeek[hidden]{display:none;}
-#sqPeek .sqp-scroll{width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;}
-#sqPeek img{display:block;width:100%;height:auto;}
-#sqPeek.big img{width:200%;max-width:none;}
-#sqPeek .sqp-x,#sqPeek .sqp-z{position:absolute;bottom:8px;width:44px;height:44px;border-radius:22px;border:none;
-  background:rgba(26,23,20,.8);color:#fff;font-size:18px;cursor:pointer;}
-#sqPeek .sqp-x{left:8px;}
-#sqPeek .sqp-z{left:60px;}
-#sqPeek .sqp-n{position:absolute;bottom:8px;right:8px;min-width:120px;height:52px;padding:0 18px;border-radius:26px;border:none;
-  background:#1a1714;color:#fff;font:800 18px Heebo,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);}
-#sqPeek .sqp-n.add{background:#1e8449;}
-body.sqp-on #sqItemsWrap input{scroll-margin-top:var(--sqp-h,44vh);}
+/* טלפון — מסך הזנה מלא, בגובה שמעל המקלדת */
+html.sqe-lock,html.sqe-lock body{overscroll-behavior:none;}
+#sqEntry{position:fixed;left:0;right:0;top:0;height:100%;z-index:9000;background:#f0ede8;display:flex;flex-direction:column;
+  direction:rtl;font-family:Heebo,sans-serif;overscroll-behavior:contain;}
+#sqEntry[hidden]{display:none;}
+#sqEntry .sqe-top{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1a1714;color:#f0ede8;}
+#sqEntry .sqe-name{flex:1;min-width:0;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#sqEntry .sqe-done{height:40px;padding:0 16px;border-radius:20px;border:none;background:#1e8449;color:#fff;font:800 16px Heebo,sans-serif;}
+#sqEntry .sqe-z{width:40px;height:40px;border-radius:20px;border:none;background:rgba(255,255,255,.15);color:#fff;font-size:18px;}
+#sqEntry .sqe-img{flex:1 1 auto;min-height:90px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#fff;position:relative;}
+#sqEntry #sqImgWrap{padding:6px;text-align:center;background:transparent;}
+#sqEntry #sqImg{margin:0 auto;box-shadow:none;}
+#sqEntry .sqp-n{position:absolute;z-index:3;right:10px;min-width:118px;height:50px;padding:0 18px;border-radius:25px;border:none;
+  background:#1a1714;color:#fff;font:800 18px Heebo,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.35);
+  bottom:calc(var(--sqe-form-h,150px) + 8px);}
+#sqEntry .sqp-n.add{background:#1e8449;}
+#sqEntry .sqe-form{flex:0 0 auto;border-top:3px solid #b8922a;background:#f7f4ef;}
+#sqEntry #sqItemsWrap{padding:6px 8px 4px;}
+#sqEntry #sqItemsWrap .iw-title{display:none;}
+#sqEntry #sqQuickBar{flex-wrap:nowrap;overflow-x:auto;margin:0 0 6px;gap:6px;scrollbar-width:none;}
+#sqEntry #sqQuickBar .sqq-chip{flex:0 0 auto;min-height:38px;font-size:15px;padding:0 12px;}
+#sqEntry .iw-input-row{flex-wrap:nowrap;gap:4px;margin-bottom:4px;align-items:center;position:relative;}
+#sqEntry .iw-input-row #iwCode{order:1;flex:1 1 30%;min-width:0;min-height:44px;font-size:16px;padding:6px;}
+#sqEntry .iw-input-row #iwW{order:2;} #sqEntry .iw-input-row .iw-x{order:3;}
+#sqEntry .iw-input-row #iwH{order:4;} #sqEntry .iw-input-row .iw-x2{order:5;}
+#sqEntry .iw-input-row #iwQty{order:6;}
+#sqEntry .iw-input-row #iwW,#sqEntry .iw-input-row #iwH{flex:1 1 22%;width:auto;min-width:0;min-height:44px;font-size:18px;padding:6px 4px;}
+#sqEntry .iw-input-row #iwQty{flex:0 0 44px;width:44px !important;min-height:44px;font-size:16px;padding:6px 2px;}
+#sqEntry .iw-input-row #iwPreview,#sqEntry .iw-input-row #iwWPrev,#sqEntry .iw-input-row #iwHPrev,
+#sqEntry .iw-input-row .iw-unit,#sqEntry .iw-input-row .iw-add{display:none;}
+#sqEntry #iwSkuList{top:auto;bottom:100%;max-height:45vh;overflow:auto;}
+#sqEntry #iwList{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+#sqEntry .iw-item{padding:6px 8px;font-size:13px;}
 /* אייפד — מסך מפוצל: סקיצה מימין, שדות ופריטים משמאל */
 #sqSide{display:none;}
 body.sqs-on #sqListPanel{display:none !important;}
