@@ -2213,10 +2213,18 @@ function renderAll(){
   // שנשלחה נשארה ברשימה עד רענון ידני: Firebase כבר החזיק stage='chash',
   // orders כאן כבר התעדכן, ורק sqItems נשאר מהרגע שהתור נפתח.
   // buildSQItems מסנן החוצה כל הזמנה עם שלב, אז די לבנות מחדש.
+  // תמונה שהחליפה "חסרה תמונה" — לא להציג את הישנה מהזיכרון (sq-tpl-image.js).
+  // גם כשהתור סגור ברגע העדכון (בן 6/12: L1558 נשארה עם הסקיצה הישנה) — לכל הזמנה
+  // נזכר מתי תוקנה, וכל תיקון חדש מוחק את הסקיצה שבזיכרון.
+  if(typeof _lgSketchCache!=='undefined'){
+    const seen = window._sqTplAt || (window._sqTplAt = {});
+    orders.forEach(o => {
+      const at = o.waImageFixed && o.waImageFixed.at; if(!at) return;
+      const k = String(o.id);
+      if(seen[k] !== at){ _lgSketchCache.delete(k); seen[k] = at; }
+    });
+  }
   if(document.getElementById('sqOverlay')?.style.display !== 'none'){
-    // תמונה שהחליפה "חסרה תמונה" — לא להציג את הישנה מהזיכרון (sq-tpl-image.js)
-    if(typeof _lgSketchCache!=='undefined') orders.forEach(o => { if(o.waImageFixed && o.waImageFixed.at > (window._sqTplSeen||0)) _lgSketchCache.delete(String(o.id)); });
-    window._sqTplSeen = Date.now();
     buildSQItems();
     sqRender();
   }
