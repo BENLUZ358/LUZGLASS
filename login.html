@@ -170,11 +170,13 @@ const _loginBtn = document.querySelector('.btn-login');
 // ── התחברות ────────────────────────────────────────────────────────────
 async function doLogin(){
   const phone    = document.getElementById('username').value.trim();
-  const password = document.getElementById('password').value.trim();
+  //  הסיסמה כמו שהוקלדה — בלי trim. שינוי סיסמה שומר אותה בדיוק כמו שהוקלדה, ו-trim כאן
+  //  נעל בחוץ את שמשון ימיני (2/12): רווח בסוף הסיסמה החדשה (מקלדת האייפון מוסיפה) נחתך בכניסה.
+  const password = document.getElementById('password').value;
   const errEl    = document.getElementById('errMsg');
   errEl.style.display = 'none';
 
-  if(!phone || !password){
+  if(!phone || !password.trim()){
     errEl.textContent = 'נא למלא מספר טלפון וסיסמה';
     errEl.style.display = 'block';
     return;
@@ -185,7 +187,15 @@ async function doLogin(){
   _loginBtn.disabled = true;
 
   try {
-    const user = await lgLoginByPhone(phone, password); // זורק שגיאה על פרטים שגויים
+    // זורק שגיאה על פרטים שגויים. נכשל עם רווח בהתחלה/בסוף → ניסיון נוסף בלי הרווח,
+    // כי סיסמאות ישנות נשמרו/הוקלדו גם כך וגם כך.
+    let user;
+    try { user = await lgLoginByPhone(phone, password); }
+    catch(e1){
+      const t = password.trim();
+      if (t === password || !/wrong-password|invalid-credential|invalid-login-credentials/.test(String(e1.code||''))) throw e1;
+      user = await lgLoginByPhone(phone, t);
+    }
 
     // שם עסקי = primaryName לכל המערכת (orderClient, מחירונים, פורטל)
     const primaryName = (user.businessName||'').trim() || user.name;
@@ -205,7 +215,7 @@ async function doLogin(){
     document.getElementById('spinner').style.display  = 'none';
     _loginBtn.disabled = false;
     document.getElementById('password').value = '';
-    const badCreds = ['auth/wrong-password','auth/user-not-found','auth/invalid-credential','auth/invalid-email'].includes(err.code);
+    const badCreds = ['auth/wrong-password','auth/user-not-found','auth/invalid-credential','auth/invalid-email','auth/invalid-login-credentials'].includes(err.code);
     if (badCreds) {
       errEl.textContent = 'מספר טלפון או סיסמה שגויים';
     } else if (err.code === 'lg/timeout') {

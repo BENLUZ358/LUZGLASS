@@ -10,6 +10,9 @@ function lgPwCheck(cur, next, again) {
   if (!String(cur || '')) return 'צריך להקליד את הסיסמה הנוכחית';
   const n = String(next || '');
   if (n.length < 6) return 'הסיסמה החדשה צריכה להיות לפחות 6 תווים';
+  //  רווח בהתחלה/בסוף — לרוב המקלדת הוסיפה אותו, והלקוח לא יודע שהוא חלק מהסיסמה (שמשון, 2/12)
+  if (n !== n.trim()) return 'יש רווח בתחילת הסיסמה החדשה או בסופה — למחוק אותו';
+  if (/[֐-׿]/.test(n)) return 'הסיסמה החדשה באותיות עבריות — כדאי באנגלית ובמספרים, כדי שתעבוד מכל מקלדת';
   if (n !== String(again || '')) return 'הסיסמה החדשה לא זהה בשתי הפעמים';
   if (n === String(cur)) return 'הסיסמה החדשה זהה לנוכחית';
   return '';
@@ -43,7 +46,7 @@ function lgOpenChangePassword() {
   wrap.setAttribute('aria-labelledby', 'lgPwTitle');
   wrap.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Heebo,sans-serif';
   const fld = (id, label, ac) => `<label style="display:block;margin:0 0 12px;font-size:14px;font-weight:600;color:#333">${label}
-      <input id="${id}" type="password" autocomplete="${ac}" dir="ltr" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px 12px;font-size:16px;border:1px solid #bbb;border-radius:6px;font-family:inherit"></label>`;
+      <input id="${id}" type="password" autocomplete="${ac}" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:11px 12px;font-size:16px;border:1px solid #bbb;border-radius:6px;font-family:inherit"></label>`;
   wrap.innerHTML = `<form id="lgPwForm" style="background:#fff;color:#222;width:100%;max-width:380px;border-radius:10px;padding:22px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3)">
       <h2 id="lgPwTitle" style="margin:0 0 16px;font-size:19px">🔑 שינוי סיסמה</h2>
       ${fld('lgPwCur', 'סיסמה נוכחית', 'current-password')}
