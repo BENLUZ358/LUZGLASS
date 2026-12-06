@@ -109,6 +109,24 @@ body.wdc button[onclick^="showSketchPopup"]{
   body.wdc div:has(> button[onclick^="addWholeOrder"]){flex-wrap:wrap;}
   body.wdc div:has(> button[onclick^="addWholeOrder"]) > div:first-child{flex:1 1 100%!important;}
 }
+/* ─ 7. "יום עבודה פעיל" בתצוגת טבלה, בטלפון (בן 6/12: "לא רואה טוב") — כל שורה נהיית כרטיס:
+     זכוכית + סוג למעלה, מידה גדולה, לקוח והזמנה, "ראה עוד" רחב. אותה טבלה — רק המראה ─ */
+@media(max-width:600px){
+  body.wdc #workActiveContent table,body.wdc #workActiveContent tbody{display:block;width:100%;}
+  body.wdc #workActiveContent thead{display:none;}
+  body.wdc #workActiveContent tr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;
+    background:#fff;border:1px solid var(--border)!important;border-radius:12px;padding:12px 14px;margin:0 0 8px;}
+  body.wdc #workActiveContent td{display:block;padding:0!important;min-width:0;}
+  body.wdc #workActiveContent td:nth-child(1){grid-column:1;grid-row:1;font-size:16px;line-height:1.3;}
+  body.wdc #workActiveContent td:nth-child(3){grid-column:2;grid-row:1;align-self:start;}
+  body.wdc #workActiveContent td:nth-child(3) span{font-size:13px!important;border-radius:8px;padding:4px 10px!important;}
+  body.wdc #workActiveContent td:nth-child(2){grid-column:1/-1;grid-row:2;font-size:22px;font-weight:800;color:var(--text);}
+  body.wdc #workActiveContent td:nth-child(4){grid-column:1;grid-row:3;font-size:14px;line-height:1.35;color:var(--text)!important;}
+  body.wdc #workActiveContent td:nth-child(5){grid-column:2;grid-row:3;font-size:14px;font-weight:700;color:var(--text)!important;
+    max-width:45vw;overflow-wrap:anywhere;text-align:left;}
+  body.wdc #workActiveContent td:nth-child(6){grid-column:1/-1;grid-row:4;}
+  body.wdc #workActiveContent td:nth-child(6) button{width:100%;min-height:44px;border-radius:10px;font-size:14px!important;font-weight:700;}
+}
 `;
   const st = document.createElement('style');
   st.id = 'wdcCss'; st.textContent = css;
