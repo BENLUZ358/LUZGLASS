@@ -184,6 +184,8 @@ module.exports = async function handler(req, res) {
   if (req.query && req.query.zgagi === '1') return require('./_zgagi-route')(req, res);
   // איפוס סיסמה ללקוח (בן, 30/11) — מנהל בלבד, מאומת בתוך _user-reset
   if (req.query && req.query.user === 'reset') return require('./_user-reset')(req, res);
+  // לקוח שעוד לא שינה סיסמה מעולם (בן, 6/12) — כל משתמש מחובר, רק קריאה
+  if (req.query && req.query.user === 'pwstate') return require('./_user-pwstate')(req, res);
   try {
     if (!process.env.FIREBASE_SERVICE_ACCOUNT) { res.status(500).json({ error: 'server not configured' }); return; }
     const { waitUntil } = require('@vercel/functions');

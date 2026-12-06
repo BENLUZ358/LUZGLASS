@@ -37,7 +37,7 @@ async function lgChangePassword(cur, next) {
   await u.updatePassword(next);
 }
 
-function lgOpenChangePassword() {
+function lgOpenChangePassword(opts) {
   if (document.getElementById('lgPwBox')) return;
   const wrap = document.createElement('div');
   wrap.id = 'lgPwBox';
@@ -85,7 +85,45 @@ function lgOpenChangePassword() {
       go.disabled = false; go.textContent = 'שמור סיסמה';
     }
   };
-  setTimeout(() => $('lgPwCur').focus(), 30);
+  //  מהחלון "למען ביטחונך": הסיסמה הנוכחית היא כנראה הטלפון — ממלאים, הלקוח יכול לשנות
+  if (opts && opts.cur) $('lgPwCur').value = String(opts.cur);
+  setTimeout(() => $((opts && opts.cur) ? 'lgPwNew' : 'lgPwCur').focus(), 30);
+}
+
+//  לקוח שעוד לא שינה סיסמה מעולם (בן, 6/12) — חלון בכניסה לפורטל. השרת יודע
+//  (/api/user-pwstate). פעם אחת בכל פתיחה של הדפדפן; "אחר כך" → יופיע שוב בכניסה הבאה.
+//  phone — לסיסמה הנוכחית המשוערת (ברירת המחדל שלנו היא הטלפון).
+async function lgPwNudge(phone) {
+  try {
+    if (sessionStorage.getItem('lgPwNudged') === '1') return false;
+  } catch (e) {}
+  let ask = false;
+  try {
+    const r = await _lgAuthFetch('/api/user-pwstate');
+    const j = r.ok ? await r.json() : null;
+    ask = !!(j && j.ok && j.ask);
+  } catch (e) { return false; }
+  if (!ask || document.getElementById('lgPwNudge') || document.getElementById('lgPwBox')) return false;
+  try { sessionStorage.setItem('lgPwNudged', '1'); } catch (e) {}
+  const wrap = document.createElement('div');
+  wrap.id = 'lgPwNudge';
+  wrap.setAttribute('role', 'dialog');
+  wrap.setAttribute('aria-modal', 'true');
+  wrap.setAttribute('aria-labelledby', 'lgPwNudgeT');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Heebo,sans-serif';
+  wrap.innerHTML = `<div style="background:#fff;color:#222;width:100%;max-width:380px;border-radius:10px;padding:24px 20px 20px;box-shadow:0 10px 40px rgba(0,0,0,.3);text-align:center">
+      <div style="font-size:40px;line-height:1;margin-bottom:10px">🔒</div>
+      <h2 id="lgPwNudgeT" style="margin:0 0 10px;font-size:20px">למען ביטחונך</h2>
+      <p style="margin:0 0 18px;font-size:15px;line-height:1.6;color:#444">אתה עדיין נכנס עם הסיסמה שקיבלת מאיתנו.<br>כדאי לבחור עכשיו סיסמה אישית — זה לוקח חצי דקה.</p>
+      <button type="button" id="lgPwNudgeGo" style="display:block;width:100%;min-height:48px;background:#1e7d3a;color:#fff;border:0;border-radius:6px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;margin-bottom:8px">🔑 לשנות סיסמה עכשיו</button>
+      <button type="button" id="lgPwNudgeLater" style="display:block;width:100%;min-height:44px;background:none;color:#555;border:0;font-size:14px;font-family:inherit;cursor:pointer">אחר כך</button>
+    </div>`;
+  document.body.appendChild(wrap);
+  const close = () => wrap.remove();
+  document.getElementById('lgPwNudgeLater').onclick = close;
+  document.getElementById('lgPwNudgeGo').onclick = () => { close(); lgOpenChangePassword({ cur: String(phone || '').replace(/\D/g, '') }); };
+  setTimeout(() => { const g = document.getElementById('lgPwNudgeGo'); if (g) g.focus(); }, 30);
+  return true;
 }
 
 if (typeof module !== 'undefined') module.exports = { lgPwCheck, lgPwErrorText };

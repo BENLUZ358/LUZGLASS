@@ -321,7 +321,7 @@ nav{background:var(--text);padding:0 20px;height:58px;display:flex;align-items:c
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="firebase-db.js?v=20261202p"></script>
   <script src="portal-cards.js?v=20261124a"></script>
-  <script src="change-password.js?v=20261206a"></script>
+  <script src="change-password.js?v=20261206b"></script>
   <!-- אייקוני SVG. עוקב אחרי הוספות DOM, כי הכרטיסים כאן נבנים מ-JS. -->
   <script src="lg-icons.js?v=20260806"></script>
   <script src="order-eta.js?v=20261117a"></script>
@@ -1343,6 +1343,8 @@ const _lgWantTab = lgPortalWantedTab();
 lgRequireAuthAsync('client').then(session => {
   if(!session) return; // כבר הופנה ל-login.html בתוך lgRequireAuthAsync
   init();
+  //  לא שינה סיסמה מעולם → חלון "למען ביטחונך" (בן, 6/12)
+  if(typeof lgPwNudge === 'function') setTimeout(() => lgPwNudge(session.phone || session.id), 1500);
   if(_lgWantTab){
     setTab(_lgWantTab);
     try{ sessionStorage.removeItem('lgPortalTab'); }catch(e){}

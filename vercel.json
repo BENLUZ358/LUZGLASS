@@ -13,7 +13,8 @@
     { "source": "/api/glass", "destination": "/api/wa-inbound?glass=1" },
     { "source": "/api/agent-daily", "destination": "/api/wa-inbound?agent=daily" },
     { "source": "/api/zgagi", "destination": "/api/wa-inbound?zgagi=1" },
-    { "source": "/api/user-reset", "destination": "/api/wa-inbound?user=reset" }
+    { "source": "/api/user-reset", "destination": "/api/wa-inbound?user=reset" },
+    { "source": "/api/user-pwstate", "destination": "/api/wa-inbound?user=pwstate" }
   ],
   "crons": [
     { "path": "/api/agent-daily", "schedule": "0 13 * * *" }
