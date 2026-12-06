@@ -94,6 +94,73 @@
     code.addEventListener('input', render);
     code.addEventListener('change', render);
     render();
+    peekInit();
+  }
+
+  //  ── הסקיצה למעלה בזמן הקלדה (בן 6/12: "אני לא רואה את הסקיצה, כל פעם צריך לעלות") ──
+  //  בטלפון, כשהסמן בשדות הפריטים: הסקיצה מוצמדת לראש המסך (40% גובה), נגללת,
+  //  לחיצה = הגדלה פי 2 (וגוללים בתוכה). ✕ מסתיר עד ההזמנה הבאה.
+  const PHONE = () => window.matchMedia('(max-width:900px)').matches;
+  let peekOff = '', hideT = 0;
+  function peekEl() {
+    let p = $('sqPeek');
+    if (p) return p;
+    p = document.createElement('div');
+    p.id = 'sqPeek'; p.hidden = true;
+    p.innerHTML = '<div class="sqp-scroll"><img alt="סקיצה"></div>' +
+      '<button type="button" class="sqp-x" aria-label="הסתר סקיצה">✕</button>' +
+      '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>';
+    document.body.appendChild(p);
+    //  לחיצה על כפתור בסקיצה לא מוציאה את הסמן מהשדה (המקלדת נשארת)
+    p.addEventListener('mousedown', e => e.preventDefault());
+    p.addEventListener('touchstart', e => { if (e.target.closest('button')) e.preventDefault(); }, { passive: false });
+    const zoom = () => p.classList.toggle('big');
+    p.querySelector('.sqp-z').addEventListener('click', zoom);
+    p.querySelector('.sqp-z').addEventListener('touchend', e => { e.preventDefault(); zoom(); });
+    const hide = () => { peekOff = curId(); p.hidden = true; document.body.classList.remove('sqp-on'); };
+    p.querySelector('.sqp-x').addEventListener('click', hide);
+    p.querySelector('.sqp-x').addEventListener('touchend', e => { e.preventDefault(); hide(); });
+    p.querySelector('img').addEventListener('click', zoom);
+    return p;
+  }
+  const curId = () => (typeof sqCurrent !== 'undefined' && sqCurrent ? String(sqCurrent.id) : '');
+  function place() {
+    const p = $('sqPeek'); if (!p || p.hidden) return;
+    const vv = window.visualViewport;
+    p.style.top = (vv ? vv.offsetTop : 0) + 'px';
+    p.style.height = Math.round((vv ? vv.height : window.innerHeight) * 0.4) + 'px';
+  }
+  function peekShow() {
+    if (!PHONE()) return;
+    const src = ($('sqImg') || {}).src || '';
+    if (!src || /^about:|^$/.test(src) || peekOff === curId()) return;
+    clearTimeout(hideT);
+    const p = peekEl(), img = p.querySelector('img');
+    if (img.getAttribute('src') !== src) { img.src = src; p.classList.remove('big'); }
+    p.hidden = false; document.body.classList.add('sqp-on');
+    place();
+    //  השדה מתחת לסקיצה, לא מוסתר בה
+    const a = document.activeElement;
+    if (a && a.scrollIntoView) setTimeout(() => a.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60);
+  }
+  function peekHideSoon() {
+    clearTimeout(hideT);
+    hideT = setTimeout(() => {
+      const a = document.activeElement;
+      if (a && a.closest && a.closest('#sqItemsWrap')) return;   // עבר לשדה הבא
+      const p = $('sqPeek'); if (p) p.hidden = true;
+      document.body.classList.remove('sqp-on');
+    }, 250);
+  }
+  function peekInit() {
+    const wrap = $('sqItemsWrap'); if (!wrap || wrap._sqp) return;
+    wrap._sqp = true;
+    wrap.addEventListener('focusin', e => { if (e.target.matches('input')) peekShow(); });
+    wrap.addEventListener('focusout', peekHideSoon);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', place);
+      window.visualViewport.addEventListener('scroll', place);
+    }
   }
 
   const css = document.createElement('style');
@@ -103,6 +170,17 @@
   color:#1a1714;font:600 14px Heebo,sans-serif;cursor:pointer;white-space:nowrap;}
 #sqQuickBar .sqq-fixed{font-weight:800;}
 #sqQuickBar .sqq-chip.on{background:#b8922a;border-color:#b8922a;color:#1a1714;}
+#sqPeek{position:fixed;left:0;right:0;top:0;height:40vh;z-index:9000;background:#fff;border-bottom:3px solid #b8922a;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);}
+#sqPeek[hidden]{display:none;}
+#sqPeek .sqp-scroll{width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;}
+#sqPeek img{display:block;width:100%;height:100%;object-fit:contain;}
+#sqPeek.big img{width:220%;height:auto;object-fit:initial;}
+#sqPeek .sqp-x,#sqPeek .sqp-z{position:absolute;bottom:8px;width:44px;height:44px;border-radius:22px;border:none;
+  background:rgba(26,23,20,.8);color:#fff;font-size:18px;cursor:pointer;}
+#sqPeek .sqp-x{left:8px;}
+#sqPeek .sqp-z{left:60px;}
+body.sqp-on #sqItemsWrap input{scroll-margin-top:44vh;}
 @media(max-width:600px){
   #sqQuickBar .sqq-chip{min-height:44px;font-size:15px;flex:1 1 auto;}
   #sqQuickBar .sqq-fixed{flex:1 1 40%;font-size:16px;}

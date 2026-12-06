@@ -171,6 +171,18 @@
   .dlv-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
   .dlv-chip{font-size:12px;padding:3px 8px;border-radius:12px;background:rgba(41,128,185,0.10);color:#1f5f8b;font-weight:600;}
   .dlv-sizes{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:14px;font-weight:700;color:var(--text);direction:ltr;justify-content:flex-end;}
+  /* ── סימון "על העגלה" (אגן, בן 6/12) — כמו בחיסום: שורה לכל זכוכית ── */
+  .dlv-ckbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid rgba(0,0,0,0.06);background:#f5f9fc;}
+  .dlv-ckcount{font-size:15px;font-weight:800;color:var(--text);}
+  .dlv-ckcount.done{color:#1e8449;}
+  .dlv-ckall{margin-inline-start:auto;min-height:44px;padding:0 16px;border:1px solid #2980b9;border-radius:10px;background:#fff;color:#2980b9;
+    font-family:Heebo,sans-serif;font-size:14px;font-weight:800;cursor:pointer;}
+  .dlv-rows{margin-top:8px;display:flex;flex-direction:column;gap:6px;}
+  .dlv-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 12px;border:1px solid rgba(0,0,0,0.10);border-radius:10px;background:#fff;cursor:pointer;}
+  .dlv-row input{width:24px;height:24px;flex:0 0 auto;accent-color:#1e8449;cursor:pointer;}
+  .dlv-row.on{background:#eafaf1;border-color:rgba(30,132,73,0.45);}
+  .dlv-row-g{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--muted);}
+  .dlv-row-d{font-size:18px;font-weight:900;color:var(--text);direction:ltr;white-space:nowrap;}
 
   /* ── אביבי (בן, 17/11) ── כל הזמנה סגורה בשורה אחת, נפתחת לזכוכיות + סקיצה */
   .av-search{display:flex;align-items:center;gap:8px;background:var(--surface);border:2px solid #7a5a2f55;
@@ -440,7 +452,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261202p"></script>
+  <script src="firebase-db.js?v=20261206d"></script>
   <script src="workday-remind.js?v=20261114"></script>
   <script src="order-attachments.js?v=20261112"></script>
   <script src="opty-shape.js?v=20261116d"></script>
@@ -3347,9 +3359,60 @@ function _dlvChips(items){
   return lgQtyByGlass(items, sku).map(g =>
     `<span class="dlv-chip">${lgEsc(g.label)} <b>×${g.qty}</b></span>`).join('');
 }
+// ── "על העגלה" (בן, 6/12): אצל אגן ברזל כל זכוכית נבדקת ומסומנת לפני "סיים הובלה",
+//  כמו הסימון בחיסום. סיום עם זכוכית לא מסומנת = חריג → הודעה, וההובלה לא נסגרת.
+//  הסימון נשמר על ההזמנה (orders/<id>/dlvChecked/<אינדקס>) — אותו דבר בטלפון ובמחשב.
+const LG_DLV_CHECK_CARDS = ['3150'];   // אגן ברזל
+function _dlvNeedsCheck(cOrds){
+  return !!cOrds.length && cOrds.every(o => LG_DLV_CHECK_CARDS.includes(String(o.customerId || '')));
+}
+function _dlvIsOn(o, i){ const m = o && o.dlvChecked; return !!(m && (m[i] === true || m[String(i)] === true)); }
+function _dlvCheckCount(cOrds){
+  let on = 0, total = 0;
+  cOrds.forEach(o => (o.items || []).forEach((it, i) => { total++; if(_dlvIsOn(o, i)) on++; }));
+  return { on, total };
+}
+function _dlvRowsHTML(o){
+  const id = lgEsc(String(o.id));
+  return `<div class="dlv-rows">${(o.items || []).map((it, i) => {
+    const on = _dlvIsOn(o, i);
+    const q = Number(it.quantity) > 1 ? ' ×' + Number(it.quantity) : '';
+    return `<label class="dlv-row${on ? ' on' : ''}">
+      <input type="checkbox" data-ck-oid="${id}" data-ck-idx="${i}"${on ? ' checked' : ''} aria-label="על העגלה">
+      <span class="dlv-row-g">${lgEsc(wdGlassOf(it))}</span>
+      <span class="dlv-row-d">${lgEsc(lgDimsText(it.w, it.h))}${q}</span></label>`;
+  }).join('')}</div>`;
+}
+function _dlvSetChecked(oid, idxs, on){
+  const upd = {};
+  idxs.forEach(i => { upd['orders/' + oid + '/dlvChecked/' + i] = on ? true : null; });
+  return firebase.database().ref().update(upd)
+    .catch(e => { console.error('dlvChecked:', e); showToast('הסימון לא נשמר — בדוק חיבור ונסה שוב'); });
+}
+function _dlvMarkAll(idsCsv){
+  const ords = idsCsv.split(',').map(id => allOrders.find(o => String(o.id) === id)).filter(Boolean);
+  const c = _dlvCheckCount(ords), on = c.on !== c.total;
+  ords.forEach(o => _dlvSetChecked(String(o.id), (o.items || []).map((_, i) => i), on));
+}
+//  true = אפשר לסיים. אחרת מציג את ההודעה ועוצר.
+function _dlvCheckBeforeFinish(idsCsv){
+  const ords = idsCsv.split(',').map(id => allOrders.find(o => String(o.id) === id)).filter(Boolean);
+  if(!_dlvNeedsCheck(ords)) return true;
+  const c = _dlvCheckCount(ords);
+  if(c.on === c.total) return true;
+  const miss = [];
+  ords.forEach(o => (o.items || []).forEach((it, i) => {
+    if(!_dlvIsOn(o, i)) miss.push((o.sketchName || o.orderNum || '') + ' · ' + lgDimsText(it.w, it.h));
+  }));
+  alert('⚠️ לא הכל סומן — ' + (c.total - c.on) + ' זכוכיות לא סומנו כ"על העגלה":' + String.fromCharCode(10,10) +
+    miss.slice(0, 12).join(String.fromCharCode(10)) + (miss.length > 12 ? String.fromCharCode(10) + '…' : '') + String.fromCharCode(10,10) +
+    'זה חריג. בדוק את העגלה, סמן, ורק אז "סיים הובלה".');
+  return false;
+}
 function _deliveryCardHTML(cfg, cn, cOrds){
   const all = cOrds.reduce((a, o) => a.concat(o.items || []), []);
   const ids = cOrds.map(o => String(o.id)).join(',');
+  const ck = _dlvNeedsCheck(cOrds);
   const ordersHtml = cOrds.map(o => {
     const its = o.items || [];
     const sizes = its.map(it => {
@@ -3368,9 +3431,10 @@ function _deliveryCardHTML(cfg, cn, cOrds){
         ${sk}
       </div>
       <div class="dlv-chips">${_dlvChips(its)}</div>
-      <div class="dlv-sizes">${sizes}</div>
+      ${ck ? _dlvRowsHTML(o) : `<div class="dlv-sizes">${sizes}</div>`}
     </div>`;
   }).join('');
+  const ckc = ck ? _dlvCheckCount(cOrds) : null;
   return `<div class="stv-card">
     <div class="stv-head" style="background:${cfg.tint}">
       <div style="min-width:0">
@@ -3379,8 +3443,11 @@ function _deliveryCardHTML(cfg, cn, cOrds){
       </div>
       <span class="stv-chip" style="background:${cfg.chip};color:${cfg.accent}">${cfg.chipText}</span>
     </div>
+    ${ck ? `<div class="dlv-ckbar" data-ck-ids="${ids}">
+      <span class="dlv-ckcount${ckc.on === ckc.total ? ' done' : ''}">${ckc.on === ckc.total ? '✓ הכל על העגלה' : `על העגלה: ${ckc.on} מתוך ${ckc.total}`}</span>
+      <button type="button" class="dlv-ckall" data-ck-all="${ids}">${ckc.on === ckc.total ? 'בטל סימון' : '✓ סמן הכל'}</button></div>` : ''}
     ${ordersHtml}
-    <div class="stv-foot"><button class="stv-act" data-ids="${ids}" style="background:${cfg.accent}">
+    <div class="stv-foot"><button class="stv-act" data-ids="${ids}"${ck ? ' data-ck="1"' : ''} style="background:${cfg.accent}">
       🚚 סיים הובלה${cOrds.length>1?` (${cOrds.length} הזמנות)`:''}</button></div>
   </div>`;
 }
@@ -3431,7 +3498,18 @@ function _renderStageTab(key){
   if(cfg.stage==='paint') el.querySelectorAll('details.stv-det').forEach(d => _hydrateStageSketches(d));
   if(cfg.stage==='delivery'){
     el.querySelectorAll('button[data-ids]').forEach(btn =>
-      btn.addEventListener('click', () => showClientDeliveryPrompt(btn.dataset.ids)));
+      btn.addEventListener('click', () => {
+        if(btn.dataset.ck && !_dlvCheckBeforeFinish(btn.dataset.ids)) return;
+        showClientDeliveryPrompt(btn.dataset.ids);
+      }));
+    //  "על העגלה" — סימון זכוכית / סמן הכל (אגן)
+    el.querySelectorAll('input[data-ck-oid]').forEach(cb =>
+      cb.addEventListener('change', () => {
+        const row = cb.closest('.dlv-row'); if(row) row.classList.toggle('on', cb.checked);
+        _dlvSetChecked(cb.dataset.ckOid, [Number(cb.dataset.ckIdx)], cb.checked);
+      }));
+    el.querySelectorAll('button[data-ck-all]').forEach(b =>
+      b.addEventListener('click', () => _dlvMarkAll(b.dataset.ckAll)));
   }
 }
 
