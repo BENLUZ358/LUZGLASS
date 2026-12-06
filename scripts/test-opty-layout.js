@@ -19,6 +19,10 @@ check('M00290: one sheet 3210×2250, trim 20', [sh.length, sh[0].L, sh[0].H, sh[
 check('M00290: cut order of pieces (pos)', sh[0].pieces.map(p => p.pos), [4, 1, 3, 2]);
 check('M00290: shapes in order', sh[0].pieces.map(p => p.shape), ['274380', '274381', '274379', '274378']);
 check('M00290: first piece 302×2002 at 10,10', (({ w, h, x, y, order }) => ({ w, h, x, y, order }))(sh[0].pieces[0]), { w: 302, h: 2002, x: 10, y: 10, order: 1 });
+{ // M00556 (6/12): T<n> באמצע הלוח, אחרי זכוכית — מדלגים, המיקום לא זז
+  const t = L.lgOptyLayoutParse('[P1H3R7D64R639Cx12Cy12CX1360Y627AN11T5X9CEY627AN13X3868Y6306Z323CW404CN9W1FE0N8]');
+  check('M00556: T in the middle is skipped, pieces placed', t[0].pieces.map(p => [p.pos, p.x, p.w]), [[17, 7.5, 496], [19, 503.5, 251], [9, 754.5, 1286], [8, 754.5, 1286]]);
+}
 const rng = L.lgOptyLayoutParse('[P1H5-6R80E8R639Cx190y190X8020Y32DCZ2724NE]');
 check('H5-6 → two identical sheets, index 5', [rng[0].count, rng[0].index], [2, 5]);
 const rep = L.lgOptyLayoutParse('[P1H1R7D64R639Cx12CX6928V3Y1180Z3494S<n=272350>N1]');

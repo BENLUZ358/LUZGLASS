@@ -32,6 +32,8 @@ function _lgOptySheet(line) {
       header = false;
     }
     if (k === 'V') { rep = v || 1; continue; }
+    //  T<n> באמצע הלוח (M00556, 6/12) — סימון בלי מידה, כמו בכותרת; לא משנה את המיקום
+    if (k === 'T') continue;
     if (k === 'N') { if (cur) cur.pos = v; continue; }
     const d = LG_OPTY_DEPTH[k];
     if (!d) throw new Error('קובץ חיתוך: אות לא מוכרת ' + k);
