@@ -109,7 +109,8 @@
     p.id = 'sqPeek'; p.hidden = true;
     p.innerHTML = '<div class="sqp-scroll"><img alt="סקיצה"></div>' +
       '<button type="button" class="sqp-x" aria-label="הסתר סקיצה">✕</button>' +
-      '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>';
+      '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>' +
+      '<button type="button" class="sqp-n">הבא ←</button>';
     document.body.appendChild(p);
     //  לחיצה על כפתור בסקיצה לא מוציאה את הסמן מהשדה (המקלדת נשארת)
     p.addEventListener('mousedown', e => e.preventDefault());
@@ -121,7 +122,24 @@
     p.querySelector('.sqp-x').addEventListener('click', hide);
     p.querySelector('.sqp-x').addEventListener('touchend', e => { e.preventDefault(); hide(); });
     p.querySelector('img').addEventListener('click', zoom);
+    //  "הבא" (בן 6/12: במקלדת המספרים של האייפון אין "הבא") — כמו Tab במחשב:
+    //  מק"ט → רוחב → גובה → (הוסף שורה, חזרה לרוחב)
+    const next = () => {
+      const a = document.activeElement, id = a && a.id;
+      if (id === 'iwCode') { const w = $('iwW'); w && w.focus(); }
+      else if (id === 'iwW') { const h = $('iwH'); h && h.focus(); }
+      else window.iwAdd();
+      nextLabel();
+    };
+    p.querySelector('.sqp-n').addEventListener('click', next);
+    p.querySelector('.sqp-n').addEventListener('touchend', e => { e.preventDefault(); next(); });
     return p;
+  }
+  function nextLabel() {
+    const b = document.querySelector('#sqPeek .sqp-n'); if (!b) return;
+    const id = (document.activeElement || {}).id;
+    b.textContent = (id === 'iwH' || id === 'iwQty') ? '✓ הוסף' : 'הבא ←';
+    b.classList.toggle('add', id === 'iwH' || id === 'iwQty');
   }
   const curId = () => (typeof sqCurrent !== 'undefined' && sqCurrent ? String(sqCurrent.id) : '');
   function place() {
@@ -143,9 +161,16 @@
     if (img.getAttribute('src') !== src) { img.src = src; p.classList.remove('big'); }
     p.hidden = false; document.body.classList.add('sqp-on');
     place();
-    //  השדה מיד מתחת לסקיצה, לא מוסתר בה (גם אחרי שהמקלדת עולה)
+    nextLabel();
+    //  השדה מתחת לסקיצה — גוללים רק אם הוא באמת מוסתר (בן 6/12: "כל פעם זה יורד למטה")
     const a = document.activeElement;
-    const keep = () => { place(); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'start' }); };
+    const keep = () => {
+      place();
+      if (!a || !a.getBoundingClientRect || document.activeElement !== a) return;
+      const vv = window.visualViewport, r = a.getBoundingClientRect();
+      const top = (vv ? vv.offsetTop : 0) + p.offsetHeight, bottom = (vv ? vv.offsetTop + vv.height : window.innerHeight);
+      if (r.top < top || r.bottom > bottom) a.scrollIntoView({ block: 'start' });
+    };
     setTimeout(keep, 60); setTimeout(keep, 450);
   }
   function peekHideSoon() {
@@ -185,6 +210,9 @@
   background:rgba(26,23,20,.8);color:#fff;font-size:18px;cursor:pointer;}
 #sqPeek .sqp-x{left:8px;}
 #sqPeek .sqp-z{left:60px;}
+#sqPeek .sqp-n{position:absolute;bottom:8px;right:8px;min-width:120px;height:52px;padding:0 18px;border-radius:26px;border:none;
+  background:#1a1714;color:#fff;font:800 18px Heebo,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);}
+#sqPeek .sqp-n.add{background:#1e8449;}
 body.sqp-on #sqItemsWrap input{scroll-margin-top:var(--sqp-h,44vh);}
 @media(max-width:600px){
   #sqQuickBar .sqq-chip{min-height:44px;font-size:15px;flex:1 1 auto;}
