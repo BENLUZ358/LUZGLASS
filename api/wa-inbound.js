@@ -135,6 +135,12 @@ async function handleCustomerInbound(body, deps) {
   let rec;
   try {
     rec = await lgWaInboundRecord(deps.db, p.entry, deps.now);
+    //  בן 6/12: הודעה עסקית "מצורף בתמונה" — ההודעה המלאה כמו שהגיעה, כדי לראות אם התמונה מסתתרת בה
+    if (rec.created && p.entry.kind === 'tplimg') {
+      const T = require('./_wa-tpl-image');
+      await T.lgWaTplProbeSave(deps.db, rec.key, { raw: JSON.stringify(body.messageData || {}).slice(0, T.RAW_MAX),
+        thumb: T.lgWaTplMedia(body.messageData || {}).thumb ? 'yes' : '' });
+    }
   } catch (e) {
     console.error('wa-inbound: record failed', e && e.name);
     return { status: 500, body: { error: 'record failed' } };

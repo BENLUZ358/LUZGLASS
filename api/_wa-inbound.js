@@ -29,6 +29,7 @@ const { waChatToLocal, lgClientFromWaSender, lgClientFromWaGroup } = require('./
 const { lgWaTextIsOrder, lgWaTextParse, lgWaTextItems, lgWaTextSvg } = require('./_wa-text-order');
 const { lgWaFreeTextIsOrder, lgWaFreeTextParse, lgWaFreeTextResolve } = require('./_wa-free-text');
 const { lgWaCaptionNotOrder, WA_NOT_ORDER_NOTE } = require('./_wa-caption');
+const { lgWaTplMedia } = require('./_wa-tpl-image');
 const { lgInboxStillMine, lgInboxRefNum, lgInboxAudit, lgInboxDropNulls } = require('./_inbox-common');
 
 const INBOX = 'waInbound';
@@ -90,7 +91,7 @@ function lgWaInboundParse(body) {
   }
   // הזמנת מראות בהודעת טקסט (בן, 20/10 — אגן ברזל): רק בצ'אט פרטי, ורק כשיש בה מספר
   // הזמנה וגם שורת מידה. כל טקסט אחר — כמו היום, לא נקרא. ר' _wa-text-order.js.
-  let text = '', textMode = '';
+  let text = '', textMode = '', tplUrls = null;
   if (!kind && !groupId) {
     const t = md.typeMessage === 'textMessage' ? (md.textMessageData || {}).textMessage
       : (md.typeMessage === 'extendedTextMessage' || md.typeMessage === 'quotedMessage') ? (md.extendedTextMessageData || {}).text
@@ -102,6 +103,8 @@ function lgWaInboundParse(body) {
     //  נרשמת: בעיבוד מנסים למשוך את התמונה; לא הצליח → כרטיס "חסרה תמונה" בתור.
     else if (t && md.typeMessage === 'templateMessage' && lgWaTplImageRef(t) && /בתמונה|מצורף/.test(t)) {
       kind = 'tplimg'; text = String(t).slice(0, 4000);
+      //  בן 6/12: כל קישור שנמצא בתוך ההודעה עצמה — הדרך הראשונה למשוך (ר' _wa-tpl-image.js)
+      tplUrls = lgWaTplMedia(md).urls;
     }
     // טקסט חופשי (בן, 26/10) — נרשם רק אם הלקוח הוגדר; זה נבדק ב-webhook, כי כאן אין גישה למסד
     else if (t && lgWaFreeTextIsOrder(t)) { kind = 'text'; textMode = 'free'; text = String(t).slice(0, 4000); }
@@ -121,6 +124,7 @@ function lgWaInboundParse(body) {
     timestamp:   (Number(b.timestamp) || 0) * 1000,
     ...(kind === 'text' || kind === 'tplimg' ? { text } : {}),
     ...(textMode ? { textMode } : {}),
+    ...(tplUrls && tplUrls.length ? { tplUrls } : {}),
     // רק בקבוצה — רשומה פרטית נשארת בדיוק בצורה שהייתה
     ...(groupId ? { groupId, groupName: String(sd.chatName || '').slice(0, 120) } : {}),
   } };
@@ -285,10 +289,12 @@ async function lgWaInboundProcess(db, key, opts) {
     let mime = 'image/svg+xml', bytes = null, pages = null;
     if (entry.kind === 'tplimg') {
       //  ניסיון אחד למשוך את התמונה של ההודעה העסקית. כל כשל → כרטיס "חסרה תמונה" (בלי ניסיונות חוזרים)
-      let raw = null;
-      try { raw = await _download({ ...entry, downloadUrl: '' }, fetchImpl); } catch (e) { console.warn('wa-inbound: template image', _redact(e && e.message)); }
-      const m = raw && sniffImage(raw);
-      if (m) { mime = m; bytes = m === 'image/jpeg' ? stripJpegMeta(raw) : raw; }
+      //  בן 6/12: שלוש דרכים (קישור בהודעה → downloadFile → getMessage); כל ניסיון נרשם ב-waMeta/tplProbe
+      const T = require('./_wa-tpl-image');
+      const f = await T.lgWaTplFetch(entry, fetchImpl);
+      await T.lgWaTplProbeSave(db, key, { idMessage: entry.idMessage, tries: f.tries, got: f.got ? f.got.how : '',
+        ...(f.gm ? { getMessage: f.gm } : {}) });
+      if (f.got) { mime = f.got.mime; bytes = f.got.bytes; }
       else { isText = true; missingImg = true; }
     } else if (isPdf) {
       pages = await _pdfPages(await _download(entry, fetchImpl), o);

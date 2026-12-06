@@ -493,6 +493,7 @@ body.bc.bc-all .badge{border-radius:12px;}
   <script src="agents-dash.js?v=20261111c"></script>
   <script src="sq-assign.js?v=20261023h"></script>
   <script src="sq-new-order.js?v=20261113"></script>
+  <script src="sq-tpl-image.js?v=20261206a"></script>
   <script src="sku-picker.js"></script>
   <script src="lg-health.js?v=20261202a"></script>
   <script src="sketch-reader-ui.js?v=20261023h"></script>
@@ -2213,6 +2214,9 @@ function renderAll(){
   // orders כאן כבר התעדכן, ורק sqItems נשאר מהרגע שהתור נפתח.
   // buildSQItems מסנן החוצה כל הזמנה עם שלב, אז די לבנות מחדש.
   if(document.getElementById('sqOverlay')?.style.display !== 'none'){
+    // תמונה שהחליפה "חסרה תמונה" — לא להציג את הישנה מהזיכרון (sq-tpl-image.js)
+    if(typeof _lgSketchCache!=='undefined') orders.forEach(o => { if(o.waImageFixed && o.waImageFixed.at > (window._sqTplSeen||0)) _lgSketchCache.delete(String(o.id)); });
+    window._sqTplSeen = Date.now();
     buildSQItems();
     sqRender();
   }
@@ -2231,6 +2235,12 @@ function renderAll(){
       if(document.activeElement?.id !== 'sqNameInput')
         sqCurrent.sketchName = _live.sketchName || _live.type || '';
       _sqAttFlip(sqCurrent);   // צורפה / הופרדה תמונה מההזמנה הפתוחה
+      // "חסרה תמונה" תוקן (נמשכה / צורפה תמונה — sq-tpl-image.js): הסקיצה החדשה מוצגת
+      if(sqCurrent.waMissingImage && !_live.waMissingImage){
+        sqCurrent.waMissingImage = false;
+        if(typeof _lgSketchCache!=='undefined') _lgSketchCache.delete(String(sqCurrent.id));
+        sqShowDetail();
+      }
     }
     sqRefreshMetrics();
   }
@@ -4261,6 +4271,8 @@ document.addEventListener('visibilitychange', () => {
           <!-- "שייך ללקוח" — רק כשהלקוח לא זוהה (מייל/וואטסאפ). ממולא ע"י sq-assign.js -->
           <div id="sqAssignWrap" hidden></div>
           <div id="sqManualWrap" hidden></div>
+          <!-- "חסרה תמונה" — נסה למשוך שוב / צרף תמונה (sq-tpl-image.js, 6/12) -->
+          <div id="sqTplWrap" hidden></div>
           <!-- check-station status badge -->
           <div id="sqCheckBadge" style="display:none;margin:0 14px 10px;padding:8px 12px;background:rgba(39,174,96,0.1);border:1px solid rgba(39,174,96,0.2);border-radius:6px;font-size:12px;color:#27ae60;font-weight:700;"></div>
           <!-- actions -->
@@ -4758,6 +4770,8 @@ function buildSQItems(){
       // הזמנה ידנית (sq-new-order.js): שורת המצב, ושם הכרטיס למחירון של לקוח מזדמן
       manualNotify:      o.manualNotify || null,
       manualNotifySaved: !!o.manualNotifySaved,
+      // הודעה עסקית בלי התמונה (אגן) — sq-tpl-image.js
+      waMissingImage:    !!o.waMissingImage,
       privateName:       o.privateName || '',
       priceClient:       o.priceClient || '',
     });
@@ -5037,6 +5051,8 @@ function sqShowDetail(){
   if(typeof sqAssignShow==='function') sqAssignShow(o);
   // הזמנה ידנית → "📱 עדכונים ל-…" או "הטלפון לא נשמר" (sq-new-order.js)
   if(typeof sqManualShow==='function') sqManualShow(o);
+  // "חסרה תמונה" → נסה למשוך שוב / צרף תמונה (sq-tpl-image.js)
+  if(typeof sqTplShow==='function') sqTplShow(o);
 
   sqUpdateBtns(o.id);
 

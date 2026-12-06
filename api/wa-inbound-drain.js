@@ -492,6 +492,35 @@ async function handleAdmin(body, deps) {
   }
 
   // ─── הזמנה ידנית עם טלפון לעדכונים: רשומה מהימנה בצד השרת ───
+  // ─── "חסרה תמונה" (הודעה עסקית של אגן, בן 6/12): נסה למשוך שוב / צרף תמונה ───
+  //  רק על הזמנה שמסומנת waMissingImage. מחליף את הסקיצה בתמונה. api/_wa-tpl-image.js
+  if (chName === 'whatsapp' && (action === 'tpl-retry' || action === 'tpl-attach')) {
+    const db = deps.db, by = String(deps.by || '');
+    const T = require('./_wa-tpl-image');
+    const oid = String(b.orderId || '');
+    const order = _keyOk(oid) ? (await db.ref('orders/' + oid).once('value')).val() : null;
+    if (!order || !order.waMissingImage) return { ok: false, code: 'bad-order', message: 'ההזמנה לא נמצאה, או שכבר יש לה תמונה' };
+    if (action === 'tpl-attach') {
+      const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
+      if (!m) return { ok: false, code: 'bad-image', message: 'הקובץ אינו תמונה' };
+      const buf = Buffer.from(m[2], 'base64');
+      const { sniffImage } = require('./_wa-image');
+      const mime = sniffImage(buf);
+      if (!mime || buf.length > T.IMG_MAX) return { ok: false, code: 'bad-image', message: 'הקובץ אינו תמונה או גדול מדי' };
+      await T.lgWaTplApply(db, oid, buf, mime, 'attach', by, deps.now);
+      return { ok: true, code: '', message: '' };
+    }
+    const key = lgWaInboundKey(String(order.waMessageId || ''));
+    const entry = key ? (await db.ref('waInbound/' + key).once('value')).val() : null;
+    if (!entry || !entry.chatId) return { ok: false, code: 'no-entry', message: 'ההודעה המקורית לא נמצאה' };
+    const f = await T.lgWaTplFetch(entry, deps.fetchImpl || fetch);
+    await T.lgWaTplProbeSave(db, key, { retry: { by, tries: f.tries, got: f.got ? f.got.how : '' },
+      ...(f.gm ? { getMessage: f.gm } : {}) });
+    if (!f.got) return { ok: false, code: 'not-found', message: 'וואטסאפ לא מסר את התמונה — צרף צילום מסך' };
+    await T.lgWaTplApply(db, oid, f.got.bytes, f.got.mime, f.got.how, by, deps.now);
+    return { ok: true, code: '', message: '' };
+  }
+
   if (chName === 'whatsapp' && action === 'manual-order-set') {
     const db = deps.db, t = deps.now || Date.now(), by = String(deps.by || '');
     const M = require('./_manual-order');
