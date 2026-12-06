@@ -215,6 +215,8 @@
       '<button type="button" class="sqp-z" aria-label="הגדל">🔍</button>' +
       '<button type="button" class="sqp-n">הבא ←</button>';
     body.insertBefore(s, det);
+    const im0 = $('sqImg');
+    if (im0) im0.addEventListener('load', () => { if (document.body.classList.contains('sqs-on')) { s.classList.remove('big'); layFor = ''; placeSide(); } });
     s.addEventListener('mousedown', e => { if (e.target.closest('button')) e.preventDefault(); });
     s.addEventListener('touchstart', e => { if (e.target.closest('button')) e.preventDefault(); }, { passive: false });
     const on = (sel, fn) => {
@@ -222,7 +224,7 @@
       b.addEventListener('click', fn);
       b.addEventListener('touchend', e => { e.preventDefault(); fn(); });
     };
-    on('.sqp-z', () => s.classList.toggle('big'));
+    on('.sqp-z', () => { s.classList.toggle('big'); fitImg(); });
     on('.sqp-x', () => { peekOff = curId(); tabOff(); });
     on('.sqp-n', nextStep);
     return s;
@@ -242,18 +244,54 @@
   function tabOff() {
     const w = $('sqImgWrap');
     if (w && homeMark && homeMark.parentNode) homeMark.parentNode.insertBefore(w, homeMark.nextSibling);
-    document.body.classList.remove('sqs-on');
+    document.body.classList.remove('sqs-on', 'sqs-top');
     const s = $('sqSide'); if (s) s.style.height = '';
+    const im = $('sqImg'); if (im) { im.style.width = ''; im.style.maxWidth = ''; im.style.maxHeight = ''; }
+    layFor = '';
   }
   //  גובה החצי של הסקיצה = עד המקלדת (כשהיא פתוחה), כדי שהכפתורים וסוף הסקיצה ייראו
+  //  כל סקיצה לפי הצורה שלה (בן 6/12: "תתאים כל סקיצה והגודל שלה"):
+  //  רחבה ונמוכה → למעלה לכל רוחב המסך, השדות מתחת; גבוהה → בצד. הבחירה = איפה
+  //  שהסקיצה יוצאת גדולה יותר, ונקבעת פעם אחת לכל תמונה (לא קופצת כשהמקלדת נפתחת).
+  //  בתוך המקום שלה — הסקיצה כולה נראית, בגודל הכי גדול שנכנס; 🔍 = פי 2 וגוללים.
+  let layFor = '';
+  const RESERVE = 70;   // מקום לכפתורים בתחתית
+  function areaH() {
+    const body = $('sqBody'), vv = window.visualViewport;
+    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+    return Math.max(260, Math.min(body.clientHeight, Math.round(bottom - body.getBoundingClientRect().top)));
+  }
+  function chooseLayout() {
+    const im = $('sqImg'), body = $('sqBody');
+    const src = im && im.getAttribute('src') || '';
+    //  רק אחרי שהתמונה החדשה נטענה — לפני כן המידות הן עוד של הסקיצה הקודמת
+    if (!im || !im.complete || !im.naturalWidth || layFor === src) return;
+    layFor = src;
+    const iw = im.naturalWidth, ih = im.naturalHeight, W = body.clientWidth, H = areaH();
+    const side = Math.min((W * 0.52 - 16) / iw, (H - RESERVE - 16) / ih);
+    const top = Math.min((W - 16) / iw, (H * 0.55 - RESERVE - 16) / ih);
+    document.body.classList.toggle('sqs-top', top > side * 1.1);
+  }
   function placeSide() {
     const s = $('sqSide'), body = $('sqBody');
     if (!s || !body || !document.body.classList.contains('sqs-on')) return;
-    const vv = window.visualViewport;
-    const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    const top = body.getBoundingClientRect().top;
-    const full = body.clientHeight;
-    s.style.height = Math.max(260, Math.min(full, Math.round(bottom - top))) + 'px';
+    chooseLayout();
+    const H = areaH();
+    if (document.body.classList.contains('sqs-top')) {
+      const im = $('sqImg'), W = body.clientWidth;
+      let h = Math.round(H * 0.55);
+      if (im && im.naturalWidth) h = Math.min(h, Math.round(im.naturalHeight * Math.min((W - 16) / im.naturalWidth, (h - RESERVE - 16) / im.naturalHeight)) + RESERVE + 16);
+      s.style.height = Math.max(160, h) + 'px';
+    } else s.style.height = H + 'px';
+    fitImg();
+  }
+  function fitImg() {
+    const s = $('sqSide'), im = $('sqImg');
+    if (!s || !im || !im.naturalWidth || !document.body.classList.contains('sqs-on')) return;
+    const avW = s.clientWidth - 16, avH = s.clientHeight - RESERVE - 16;
+    const k = Math.max(0.05, Math.min(avW / im.naturalWidth, avH / im.naturalHeight));
+    im.style.maxWidth = 'none'; im.style.maxHeight = 'none';
+    im.style.width = Math.floor(im.naturalWidth * k * (s.classList.contains('big') ? 2 : 1)) + 'px';
   }
   //  השדה שמקלידים בו גלוי בחצי השמאלי — רק אם הוא מוסתר (מתחת למקלדת / מעל הכותרת)
   function fieldInView() {
@@ -350,9 +388,11 @@ body.sqs-on #sqListPanel{display:none !important;}
 body.sqs-on #sqSide{display:block;position:relative;flex:0 0 52%;min-width:0;align-self:flex-start;
   background:#f0ede8;border-left:3px solid #b8922a;}
 #sqSide .sqs-scroll{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;}
-#sqSide #sqImgWrap{padding:8px 8px 70px;}
-#sqSide #sqImg{max-height:none;width:100%;}
-#sqSide.big #sqImg{width:200%;max-width:none;}
+#sqSide #sqImgWrap{padding:8px 8px 70px;text-align:center;background:transparent;}
+#sqSide #sqImg{margin:0 auto;}
+body.sqs-on.sqs-top #sqBody{flex-direction:column;}
+body.sqs-on.sqs-top #sqSide{flex:0 0 auto;width:100%;align-self:stretch;border-left:none;border-bottom:3px solid #b8922a;}
+body.sqs-on.sqs-top #sqDetailPanel{min-height:0;}
 #sqSide .sqp-x,#sqSide .sqp-z{position:absolute;bottom:8px;width:48px;height:48px;border-radius:24px;border:none;
   background:rgba(26,23,20,.8);color:#fff;font-size:19px;cursor:pointer;z-index:2;}
 #sqSide .sqp-z{right:8px;}
