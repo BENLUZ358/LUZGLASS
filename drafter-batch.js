@@ -228,6 +228,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     });
     if (bMsg) h += '<div class="drb-msg" role="status">' + esc(bMsg).replace(/\n/g, '<br>') + '</div>';
     box.innerHTML = h;
+    // בן, 7/12: כשאין משלוחים ואין הודעה — הריבוע לא תופס מקום מעל הסקיצה
+    box.hidden = !!(r && r.ok && !open.length && !bMsg);
     box.querySelectorAll('[data-toggle]').forEach(x => { x.onclick = () => { const n = x.dataset.toggle; bOpen[n] = !bOpen[n]; drawBatches(); }; });
     box.querySelectorAll('[data-file]').forEach(x => { x.onclick = async () => {
       const res = await openPdf({ action: 'drafter-file', n: Number(x.dataset.file), idx: 0 });

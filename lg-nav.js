@@ -94,6 +94,8 @@ nav.lgn-list>a .ic{font-size:17px;color:rgba(247,244,239,.5);flex-shrink:0;displ
 .lgn-burger{display:none;background:none;border:none;cursor:pointer;padding:8px 6px;flex-direction:column;gap:4px;min-width:40px;min-height:40px;align-items:center;justify-content:center;}
 .lgn-burger span{display:block;width:20px;height:2px;background:currentColor;border-radius:1px;}
 @media(max-width:900px){ .lgn-top{display:inline-flex;} .lgn-burger{display:flex;} }
+.lgn-top.lgn-show{display:inline-flex;}
+@media(max-width:600px){ .lgn-top.lgn-show .lgn-word{display:none;} }
 @media(max-width:380px){ .lgn-top .lgn-word{font-size:14px;} }
 /* שרטט: הפס הכהה שלו כבר קיים — הלוגו בתוכו בלי רקע נוסף */
 .unav-topbar .lgn-top{background:none;padding:0;}
@@ -140,6 +142,9 @@ nav.lgn-list>a .ic{font-size:17px;color:rgba(247,244,239,.5);flex-shrink:0;displ
     holder.innerHTML = brand('lgn-top');
     const b = holder.firstChild;
     if (ham) { ham.after(b); return; }
+    // מסכים בלי תפריט צד (מאגר עבודה, חשבוניות, הדפסות, מחירונים...) — הלוגו ליד חץ החזרה, תמיד גלוי
+    const back = !document.getElementById('unavSidebar') && tb.querySelector('a[href="admin.html"]');
+    if (back) { b.classList.add('lgn-show'); back.after(b); return; }
     const left = tb.querySelector('.topbar-left');                  // יום עבודה — לא היה כפתור תפריט בטלפון
     if (left && document.getElementById('unavSidebar')) {
       const bg = document.createElement('button');
