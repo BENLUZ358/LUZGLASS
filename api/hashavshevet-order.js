@@ -88,12 +88,31 @@ function areaM2(widthMm, heightMm) {
 const LG_MIN_AREA = {
   '450': { litush: 0.2, chisum: 0.3 },   // אביבי (כרטיס 450 בחשבשבת)
 };
-function billAreaM2(item, accountKey) {
-  const area = areaM2(item.w || 0, item.h || 0);
+// מינימום לכל מק"ט (בן, 7/12) — skuCatalog/<קוד>/minArea, נקבע בדף המחירונים.
+// סדר: frozenMinArea של ההזמנה → המק"ט → LG_MIN_AREA (הכלל הישן) → בלי מינימום.
+// ⚠️ זהה ל-lgItemMinArea ב-firebase-db.js.
+function itemMinArea(item, order, accountKey, skuMin) {
+  const sku = String((item && item.sku) || '').toUpperCase();
+  const fz = (order && order.frozenMinArea) || {};
+  if (sku && fz[sku] != null && isFinite(Number(fz[sku]))) return Number(fz[sku]);
+  const map = skuMin || {};
+  if (sku && map[sku] != null) return Number(map[sku]);
   const rule = LG_MIN_AREA[String(accountKey || '')];
-  if (!rule || !area) return area;
-  const min = item.chisum ? rule.chisum : (item.litush ? rule.litush : 0);
-  return Math.max(area, min || 0);
+  if (!rule) return 0;
+  return (item.chisum ? rule.chisum : (item.litush ? rule.litush : 0)) || 0;
+}
+function billAreaM2(item, accountKey, order, skuMin) {
+  const area = areaM2(item.w || 0, item.h || 0);
+  if (!area) return area;
+  return Math.max(area, itemMinArea(item, order, accountKey, skuMin));
+}
+// skuCatalog → { קוד: minArea }
+function skuMinMap(catalog) {
+  const m = {};
+  Object.values(catalog || {}).forEach(e => {
+    if (e && e.code && e.minArea != null && e.minArea !== '' && isFinite(Number(e.minArea))) m[String(e.code).toUpperCase()] = Number(e.minArea);
+  });
+  return m;
 }
 
 // "L1000" → "1000"  ·  "2026-54321" → "202654321"
@@ -208,11 +227,12 @@ function lgPriceTestOrder(order, sku) {
   const o = Object.assign({}, order || {});
   o.items = [{ sku: String(sku), name: String(sku), w: 1000, h: 1000, quantity: 1 }];
   o.frozenPrices = null;
+  o.frozenMinArea = null;
   delete o.hashavshevet;
   return o;
 }
 
-function buildLines(order, accountKey, reference, documentId, agent, globalPrices, clientPrices) {
+function buildLines(order, accountKey, reference, documentId, agent, globalPrices, clientPrices, skuMin) {
   const cp    = (clientPrices || {})[lgPriceClientName(order)] || {};
   const gp    = globalPrices || {};
   // שם הסקיצה, כפי שנרשם בתור. בן, 19/10/2026: בחשבשבת "שם פריט" נושא אותו ליד
@@ -239,7 +259,7 @@ function buildLines(order, accountKey, reference, documentId, agent, globalPrice
     if (!sku) { skipped.push({ name, reason: 'אין מק"ט (sku) על הפריט' }); return; }
 
     // השטח לחיוב — עם המינימום של הלקוח, אם יש לו (LG_MIN_AREA)
-    const qty = billAreaM2(item, accountKey);
+    const qty = billAreaM2(item, accountKey, order, skuMin);
     if (!qty) { skipped.push({ name, sku, reason: 'שטח 0 — חסרות מידות' }); return; }
 
     // מחירון הלקוח קודם, ואחריו הגלובלי — אותו סדר בדיוק שבו lgCalcOrderTotal
@@ -366,10 +386,12 @@ module.exports = async function handler(req, res) {
   try {
     const db = getDatabase(_adminApp());
 
-    const [orderSnap, pricesSnap] = await Promise.all([
+    const [orderSnap, pricesSnap, catSnap] = await Promise.all([
       db.ref('orders/' + orderId).once('value'),
       db.ref('prices').once('value'),
+      db.ref('skuCatalog').once('value'),
     ]);
+    const skuMin = skuMinMap(catSnap.val());
 
     const orderRaw = orderSnap.val();
     if (!orderRaw) { res.status(404).json({ error: 'הזמנה לא נמצאה' }); return; }
@@ -446,7 +468,7 @@ module.exports = async function handler(req, res) {
     // מחירון הלקוח ל-undefined, וכל מחיר נפל לגלובלי: 190 במקום 171 ל"המקום
     // לאמבט". היא לא הזיקה כל עוד המחיר לא נשלח בכלל.
     const { lines, preview, skipped, hsLines, unpriced } = buildLines(order, accountKey, ref.reference,
-      documentId, agent, prices.global, clientPricesByName(prices));
+      documentId, agent, prices.global, clientPricesByName(prices), skuMin);
 
     if (!lines.length) {
       res.status(422).json({ error: 'אין אף פריט לשליחה', skipped });

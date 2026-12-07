@@ -120,6 +120,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
     <input id="lq" class="inp" type="search" placeholder="🔍 חפש לקוח…" oninput="renderSide()" autocomplete="off">
     <div class="lists" id="lists"></div>
     <button class="newbtn" onclick="newListAsk()">＋ מחירון ללקוח חדש</button>
+    <button class="li glob" id="minBtn" style="margin-top:10px;border-color:var(--border)" onclick="pick('__min')"><b>📐 מינימום למ"ר</b><span>לכל הלקוחות</span></button>
   </aside>
   <section class="main" id="main"><div class="empty">טוען…</div></section>
 </div>
@@ -129,7 +130,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="firebase-db.js?v=20261202p"></script>
+<script src="firebase-db.js?v=20261207m"></script>
 <script src="pricelists-logic.js?v=20261202a"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -163,20 +164,22 @@ async function loadOrders(force){
 function renderSide(){
   const s = ($('lq').value || '').trim();
   const cl = lgPlClients(PR).filter(c => !s || c.name.includes(s) || c.key.includes(s));
+  if($('minBtn')) $('minBtn').classList.toggle('on', SEL === '__min');
   $('lists').innerHTML =
     (!s || 'מחירון כללי'.includes(s) ? `<button class="li glob${SEL === '' ? ' on' : ''}" onclick="pick('')"><b>מחירון כללי</b><span>${Object.keys(PR.global || {}).length} מק"טים</span></button>` : '')
     + cl.map(c => `<button class="li${SEL === c.key ? ' on' : ''}" onclick="pick('${J(c.key)}')"><b>${E(c.name)}</b><span>${c.count ? c.count + ' מיוחדים' : 'לפי הכללי'} · ${E(c.key)}</span></button>`).join('')
     || '<div class="empty">לא נמצא</div>';
 }
 function pick(k){
-  if(dirtyN() && !confirm('יש ' + dirtyN() + ' שינויים שלא נשמרו. לעבור בלי לשמור?')) return;
-  SEL = k; DRAFT = {}; TAB = 'prices';
+  if((dirtyN() || minDirty()) && !confirm('יש שינויים שלא נשמרו. לעבור בלי לשמור?')) return;
+  SEL = k; DRAFT = {}; TAB = 'prices'; MIN_D = null; MIN_OWN = null;
   renderSide(); renderMain();
   if(innerWidth <= 820) $('main').scrollIntoView({ behavior: 'smooth' });
 }
 
 // ── המחירון הפתוח ──
 function renderMain(){
+  if(SEL === '__min') return renderMin();
   const k = SEL;
   const cnt = k ? Object.keys((PR.clients || {})[k] || {}).length : 0;
   const mism = k ? lgPlNameMismatch(ORD, PR, k) : [];
@@ -385,12 +388,99 @@ function renderLog(){
   }).join('') : '<div class="empty">עוד לא שונו מחירים במחירון הזה.</div>';
 }
 
+// ── מינימום למ"ר (בן, 7/12) — "לכל מק"ט אוכל להגדיר מינימום, ולכל סוג עיבוד" ──
+// ברירת מחדל לסוג (prices/minArea) + מינימום משלו למק"ט (skuCatalog/<קוד>/minAreaOwn).
+// חל על כל הלקוחות, רק על הזמנות חדשות. החישוב: lgItemMinArea / lgSaveMinArea ב-firebase-db.js.
+const MIN_T = { chisum: 'מחוסם', litush: 'מלוטש', shaped: 'צורתי', cut: 'חתוך' };
+const MIN_DEF0 = { chisum: 0.3, litush: 0.2, shaped: 0.5, cut: 0 };
+let MIN_D = null, MIN_OWN = null, mq = '';
+function minLoad(){
+  if(MIN_D) return;
+  const d = PR.minArea || MIN_DEF0;
+  MIN_D = {}; Object.keys(MIN_T).forEach(t => MIN_D[t] = d[t] != null ? String(d[t]) : String(MIN_DEF0[t]));
+  MIN_OWN = {}; CAT.forEach(e => { if(e && e.code && e.minAreaOwn && e.minArea != null) MIN_OWN[e.code] = String(e.minArea); });
+}
+function minSavedOwn(){ const o = {}; CAT.forEach(e => { if(e && e.code && e.minAreaOwn && e.minArea != null) o[e.code] = String(e.minArea); }); return o; }
+function minDirty(){
+  if(!MIN_D) return false;
+  const d = PR.minArea, o = minSavedOwn();
+  if(!d) return true;                       // עוד לא נשמר אף פעם — השמירה הראשונה מפעילה
+  if(Object.keys(MIN_T).some(t => Number(MIN_D[t] || 0) !== Number(d[t] || 0))) return true;
+  const a = Object.keys(MIN_OWN), b = Object.keys(o);
+  return a.length !== b.length || a.some(c => Number(MIN_OWN[c]) !== Number(o[c]));
+}
+function minRows(){
+  return CAT.filter(e => e && e.code && e.kind !== 'hardware' && e.active !== false && (lgSkuMinType(e) || MIN_OWN[e.code] != null))
+    .map(e => { const t = lgSkuMinType(e); const own = MIN_OWN[e.code];
+      return { code: e.code, name: e.name || '', t, own, eff: own != null ? Number(own) : (t ? Number(MIN_D[t] || 0) : 0),
+               saved: e.minArea != null ? Number(e.minArea) : null }; })
+    .sort((a, b) => ((b.own != null) - (a.own != null)) || String(a.t).localeCompare(String(b.t)) || a.code.localeCompare(b.code));
+}
+function renderMin(){
+  if(!CAT.length){ $('main').innerHTML = '<div class="empty">טוען מק"טים…</div>'; return; }
+  minLoad();
+  const rows = minRows();
+  const nT = t => rows.filter(r => r.t === t).length;
+  $('main').innerHTML = `
+    <div class="mh"><div style="flex:1"><h2>📐 מינימום למ"ר</h2>
+      <div class="sub">חתיכה קטנה מהמינימום מחויבת כאילו היא בגודל המינימום. לכל חתיכה, לכל הלקוחות.</div></div></div>
+    ${PR.minArea ? '' : '<div class="warn">המינימום עוד לא פעיל — היום יש מינימום רק לאביבי. בדוק את המספרים ולחץ "שמור" כדי להפעיל לכל הלקוחות.</div>'}
+    <h3 style="margin:16px 0 8px;font-size:16px">לפי סוג עיבוד</h3>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      ${Object.entries(MIN_T).map(([t, n]) => `<label style="display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:800">${n} <span class="src" style="display:inline">${nT(t)} מק"טים</span>
+        <input class="pin has" type="number" min="0" step="0.05" inputmode="decimal" value="${E(MIN_D[t])}" aria-label="מינימום ${n}"
+          onchange="minSetT('${t}', this.value)"></label>`).join('')}
+    </div>
+    <p class="note">0 = בלי מינימום. "צורתי" = כל מק"ט שבשם שלו כתוב צורתי (למשל 5MIRS).</p>
+    <h3 style="margin:18px 0 8px;font-size:16px">לפי מק"ט <span class="src" style="display:inline">— כותבים מספר רק למק"ט שצריך מינימום אחר מהסוג שלו</span></h3>
+    <div class="tools"><input id="mq" class="inp" type="search" placeholder="🔍 חפש מק״ט או שם…" value="${E(mq)}" oninput="mq=this.value;minFilter()" autocomplete="off"></div>
+    <table class="pt"><thead><tr><th>מק"ט</th><th>שם</th><th>סוג</th><th>מינימום משלו <span class="src" style="display:inline">(ריק = לפי הסוג)</span></th><th>חל בפועל</th></tr></thead>
+    <tbody id="mrows">${rows.map(r => `<tr data-q="${E((r.code + ' ' + r.name).toLowerCase())}" class="${r.own != null ? 'sp' : ''}">
+      <td class="sku c-sku">${E(r.code)}</td><td class="nm c-nm">${E(r.name)}</td><td class="g">${E(MIN_T[r.t] || '—')}</td>
+      <td class="c-in"><input class="pin${r.own != null ? ' has' : ''}" type="number" min="0" step="0.05" inputmode="decimal" value="${E(r.own != null ? r.own : '')}"
+        placeholder="${r.t ? E(MIN_D[r.t] || 0) : '—'}" aria-label="מינימום ${E(r.code)}" onchange="minSetOwn('${J(r.code)}', this.value)"></td>
+      <td class="c-out"><span class="out">${r.eff ? r.eff + ' מ"ר' : 'בלי'}</span>${r.saved != null && r.saved !== r.eff ? '<span class="pr wait">עכשיו: ' + (r.saved || 'בלי') + '</span>' : ''}</td></tr>`).join('')}</tbody></table>
+    ${minDirty() ? `<div class="savebar"><b>${PR.minArea ? 'יש שינויים לא שמורים' : 'עוד לא הופעל'}</b><button class="btn" onclick="MIN_D=null;MIN_OWN=null;renderMin()">בטל</button><button class="btn gold" onclick="minAsk()">שמור…</button></div>` : ''}`;
+  minFilter();
+}
+function minFilter(){
+  const w = String(mq || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  document.querySelectorAll('#mrows tr').forEach(tr => { tr.style.display = w.every(x => tr.dataset.q.includes(x)) ? '' : 'none'; });
+}
+const minOk = v => v === '' || (isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 5);
+function minSetT(t, v){ v = String(v).trim(); if(v === '') v = '0'; if(!minOk(v)){ toast('⚠ מספר בין 0 ל-5'); } else MIN_D[t] = v; renderMin(); }
+function minSetOwn(c, v){ v = String(v).trim(); if(!minOk(v)){ toast('⚠ מספר בין 0 ל-5'); } else if(v === '') delete MIN_OWN[c]; else MIN_OWN[c] = v; renderMin(); }
+async function minAsk(){
+  await loadOrders(true);
+  const plan = lgPlanMinArea(MIN_D, MIN_OWN, CAT, ORD);
+  openOv(`<h3>לשמור את המינימום למ"ר?</h3>
+    <div class="rows">${Object.entries(MIN_T).map(([t, n]) => n + ': <b>' + (Number(MIN_D[t]) || 'בלי') + '</b>').join(' · ')}<br>
+      ${Object.keys(MIN_OWN).length ? Object.keys(MIN_OWN).length + ' מק"טים עם מינימום משלהם<br>' : ''}${plan.changed.length} מק"טים משתנים</div>
+    <p class="note">✓ חל על כל הלקוחות, רק על הזמנות חדשות.${plan.frozenOrders ? '<br>✓ ' + plan.frozenOrders + ' הזמנות פתוחות יישארו בחישוב הקודם.' : ''}</p>
+    <div class="btns"><button class="btn" onclick="closeOv()">ביטול</button><button class="btn gold" id="okMin" onclick="minDo()">שמור</button></div>`);
+}
+async function minDo(){
+  const b = $('okMin'); if(!b || b.disabled) return; b.disabled = true; b.textContent = 'שומר…';
+  try {
+    await loadOrders(true);
+    const p = await lgSaveMinArea(MIN_D, MIN_OWN, CAT, ORD);
+    PR = (await _lgDb.ref('prices').once('value')).val() || {};
+    CAT = Object.values((await _lgDb.ref('skuCatalog').once('value')).val() || {});
+    closeOv(); MIN_D = null; MIN_OWN = null; renderMin();
+    toast('✓ נשמר · ' + p.changed.length + ' מק"טים' + (p.frozenOrders ? ' · ' + p.frozenOrders + ' הזמנות פתוחות נשארו בחישוב הקודם' : ''));
+  } catch(e){ console.error(e); b.disabled = false; b.textContent = 'שמור'; toast('⚠ לא נשמר: ' + (e.message || e)); }
+}
+
+window.addEventListener('beforeunload', e => { if(minDirty() && PR.minArea){ e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('beforeunload', e => { if(dirtyN()){ e.preventDefault(); e.returnValue = ''; } });
 
 Promise.resolve(lgRequireAuthAsync('admin')).then(u => {
   if(!u) return;
-  _lgDb.ref('prices').on('value', s => { PR = s.val() || {}; renderSide(); if(!dirtyN() && !$('ov').style.display.includes('flex')) renderMain(); });
-  listenSkuCatalog(list => { CAT = list; if(!dirtyN()) renderMain(); });
+  //  בלשונית המינימום — מרעננים רק כשאין עריכה פתוחה (אחרי שמירה הנתונים החדשים מגיעים לכאן)
+  const minBusy = () => SEL === '__min' && MIN_D && minDirty();
+  const minReset = () => { if(SEL === '__min' && !minBusy()){ MIN_D = null; MIN_OWN = null; } };
+  _lgDb.ref('prices').on('value', s => { PR = s.val() || {}; renderSide(); minReset(); if(!dirtyN() && !minBusy() && !$('ov').style.display.includes('flex')) renderMain(); });
+  listenSkuCatalog(list => { CAT = list; minReset(); if(!dirtyN() && !minBusy() && !$('ov').style.display.includes('flex')) renderMain(); });
   listenHashavshevetAccounts(list => { ACC = {}; list.forEach(a => { if(a && a.key) ACC[a.key] = a; }); renderSide(); });
   loadOrders().then(() => { if(!dirtyN()) renderMain(); }).catch(e => console.warn('orders', e));
   const p = new URLSearchParams(location.search).get('c'); if(p) SEL = p;

@@ -1371,6 +1371,7 @@ function lgNormalizeOrder(o) {
     pricesLockedAt:o.pricesLockedAt || null,
     lockedItems:   Array.isArray(o.lockedItems) ? o.lockedItems : [],
     frozenPrices:  (o.frozenPrices && typeof o.frozenPrices === 'object') ? o.frozenPrices : null,
+    frozenMinArea: (o.frozenMinArea && typeof o.frozenMinArea === 'object') ? o.frozenMinArea : null,
     customerId:    o.customerId   || '',
     businessName:  o.businessName || '',
     // הזמנה ידנית (sq-new-order.js, 13/11). priceClient — שם הכרטיס למחירון
@@ -2853,7 +2854,11 @@ async function getSkuCatalog() {
 // האזנה בזמן אמת — מחזיר פונקציית ניתוק, אותו דפוס כמו listenAllPrices
 function listenSkuCatalog(callback) {
   const ref     = _lgDb.ref('skuCatalog');
-  const handler = snap => callback(snap.exists() ? Object.values(snap.val()) : []);
+  const handler = snap => {
+    const list = snap.exists() ? Object.values(snap.val()) : [];
+    lgSetSkuMins(list);                  // המינימום למ"ר של כל מק"ט — לחישוב המחיר במסך
+    callback(list);
+  };
   ref.on('value', handler);
   return () => ref.off('value', handler);
 }
@@ -2899,6 +2904,14 @@ async function syncSkuCatalogFromHashavshevet(code, businessFields) {
   const opFill = {};
   LG_SKU_OPERATIONAL_FIELDS.forEach(k => { if (existing[k] === undefined && guess[k] !== undefined) opFill[k] = guess[k]; });
   if (Object.keys(opFill).length) opFill.opAuto = true;
+  //  מק"ט חדש מחשבשבת — מקבל את המינימום למ"ר של הסוג שלו (prices/minArea)
+  if (existing.minArea === undefined) {
+    try {
+      const d = (await _lgDb.ref('prices/minArea').once('value')).val();
+      const t = lgSkuMinType({ ...existing, ...safe, ...opFill });
+      if (d && t && d[t] != null) opFill.minArea = Number(d[t]) || 0;
+    } catch (_) {}
+  }
   const record   = _lgClean({
     ...existing, ...safe, ...opFill,
     code:      c,
@@ -3155,7 +3168,7 @@ function lgCalcOrderTotal(order, globalP, clientP){
     const ppm2 = lgOrderPpm2(order, pid, cp, gp);
     if(!ppm2) return;
     priced++;
-    const area = lgBillAreaM2(item, order.customerId);
+    const area = lgBillAreaM2(item, order);
     total += area * ppm2;
   });
   if(!priced) return order.total||0;
@@ -3331,6 +3344,67 @@ function lgPlanPriceChange(change, prices, orders){
   return { upd, log, frozenOrders };
 }
 
+// ── מינימום למ"ר (בן, 7/12) — ר' lgItemMinArea ───────────────────────
+// defaults = { chisum, litush, shaped, cut } — ברירת מחדל לכל סוג
+// own      = { CODE: מספר } — כל המק"טים שיש להם מינימום משלהם (המצב המלא אחרי העריכה)
+// catalog  = רשימת skuCatalog כפי שהיא עכשיו. מחזיר { upd, changed, frozenOrders }.
+// הזמנה פתוחה שהמינימום שלה למק"ט היה זז מקבלת frozenMinArea/<קוד> = הישן —
+// באותה כתיבה, כמו frozenPrices.
+const LG_MIN_TYPES = ['chisum', 'litush', 'shaped', 'cut'];
+function lgPlanMinArea(defaults, own, catalog, orders){
+  const num = v => (v == null || v === '' || !isFinite(Number(v)) || Number(v) < 0) ? null : Math.round(Number(v) * 1000) / 1000;
+  const d = {};
+  LG_MIN_TYPES.forEach(t => { const v = num((defaults || {})[t]); d[t] = v == null ? 0 : v; });
+  const ownN = {};
+  Object.entries(own || {}).forEach(([c, v]) => { const n = num(v); if (n != null) ownN[String(c).toUpperCase()] = n; });
+  const upd = { 'prices/minArea': d };
+  const curMap = {}, newMap = {}, changed = [];
+  (Array.isArray(catalog) ? catalog : Object.values(catalog || {})).forEach(e => {
+    if (!e || !e.code) return;
+    const c = String(e.code).toUpperCase();
+    const cur = (e.minArea != null && e.minArea !== '' && isFinite(Number(e.minArea))) ? Number(e.minArea) : null;
+    if (cur != null) curMap[c] = cur;
+    const t = lgSkuMinType(e);
+    if (!t && ownN[c] == null) { if (cur != null) newMap[c] = cur; return; }   // פרזול / סוג לא ידוע — לא נוגעים
+    const to = ownN[c] != null ? ownN[c] : (d[t] || 0);
+    newMap[c] = to;
+    const isOwn = ownN[c] != null;
+    if (to !== cur) { upd['skuCatalog/' + c + '/minArea'] = to; changed.push({ code: c, name: e.name || '', from: cur, to }); }
+    if (isOwn !== !!e.minAreaOwn) upd['skuCatalog/' + c + '/minAreaOwn'] = isOwn ? true : null;
+  });
+  let frozenOrders = 0;
+  (orders || []).forEach(o => {
+    if (!o || !o.id || o.pricesLockedAt) return;
+    const items = Array.isArray(o.items) ? o.items : Object.values(o.items || {});
+    const fz = o.frozenMinArea || {};
+    let touched = false;
+    const seen = {};
+    items.forEach(it => {
+      const c = String((it && it.sku) || '').toUpperCase();
+      if (!c || seen[c] || fz[c] != null) return;
+      seen[c] = 1;
+      const before = lgItemMinArea(it, o, curMap);
+      const after  = lgItemMinArea(it, o, newMap);
+      if (before === after) return;
+      upd['orders/' + o.id + '/frozenMinArea/' + c] = before;
+      touched = true;
+    });
+    if (touched) frozenOrders++;
+  });
+  return { upd, changed, frozenOrders };
+}
+async function lgSaveMinArea(defaults, own, catalog, orders){
+  const plan = lgPlanMinArea(defaults, own, catalog, orders);
+  const u = (typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser) || null;
+  const key = _lgDb.ref('prices/log').push().key;
+  plan.upd['prices/log/' + key] = {
+    at: Date.now(), by: (u && u.email ? String(u.email).replace('@luzglass.local', '') : ''),
+    note: 'מינימום למ"ר · ' + plan.changed.length + ' מק"טים', frozenOrders: plan.frozenOrders,
+  };
+  await _lgDb.ref().update(plan.upd);
+  return plan;
+}
+
 async function lgSavePriceChange(change, prices, orders){
   const plan = lgPlanPriceChange(change, prices, orders);
   if (!plan.log.length && !Object.keys(plan.upd).length) return plan;
@@ -3453,12 +3527,42 @@ function lgCalcAreaM2(widthMm, heightMm) {
 const LG_MIN_AREA = {
   '450': { litush: 0.2, chisum: 0.3 },   // אביבי (כרטיס 450 בחשבשבת)
 };
-function lgBillAreaM2(item, accountKey) {
+//
+// מינימום לכל מק"ט (בן, 7/12: "לכל מק"ט אוכל להגדיר מינימום, ולכל סוג עיבוד —
+// חיסום 0.30, מלוטש 0.20, צורתי 0.50", על כל הלקוחות). נקבע בדף המחירונים:
+// ברירת מחדל לסוג ב-prices/minArea, ולכל מק"ט המינימום שחל עליו נכתב ב-
+// skuCatalog/<קוד>/minArea (minAreaOwn = נקבע ידנית למק"ט). שינוי — רק להזמנות
+// חדשות: הזמנה פתוחה מקבלת frozenMinArea/<קוד> = מה שחל עליה לפני השינוי.
+// סדר: frozenMinArea → skuCatalog.minArea → LG_MIN_AREA (הכלל הישן) → בלי מינימום.
+// ⚠️ זהה ל-itemMinArea ב-api/hashavshevet-order.js.
+let LG_SKU_MIN = {};                     // קוד → minArea, מתמלא מ-listenSkuCatalog
+function lgSkuMinType(e) {
+  if (!e || e.kind === 'hardware') return '';
+  if (/צורת/.test(String(e.name || ''))) return 'shaped';
+  return ({ chisum: 'chisum', litush: 'litush', cut: 'cut' })[e.proc] || '';
+}
+function lgSetSkuMins(list) {
+  const m = {};
+  (Array.isArray(list) ? list : Object.values(list || {})).forEach(e => {
+    if (e && e.code && e.minArea != null && e.minArea !== '' && isFinite(Number(e.minArea))) m[String(e.code).toUpperCase()] = Number(e.minArea);
+  });
+  LG_SKU_MIN = m;
+}
+function lgItemMinArea(item, order, skuMin) {
+  const sku = String((item && item.sku) || '').toUpperCase();
+  const fz = (order && order.frozenMinArea) || {};
+  if (sku && fz[sku] != null && isFinite(Number(fz[sku]))) return Number(fz[sku]);
+  const map = skuMin || LG_SKU_MIN || {};
+  if (sku && map[sku] != null) return Number(map[sku]);
+  const acc = order && typeof order === 'object' ? order.customerId : order;
+  const rule = LG_MIN_AREA[String(acc || '')];
+  if (!rule) return 0;
+  return (item.chisum ? rule.chisum : (item.litush ? rule.litush : 0)) || 0;
+}
+function lgBillAreaM2(item, order, skuMin) {
   const area = lgCalcAreaM2(item.w || 0, item.h || 0);
-  const rule = LG_MIN_AREA[String(accountKey || '')];
-  if (!rule || !area) return area;
-  const min = item.chisum ? rule.chisum : (item.litush ? rule.litush : 0);
-  return Math.max(area, min || 0);
+  if (!area) return area;
+  return Math.max(area, lgItemMinArea(item, order, skuMin));
 }
 
 // עיצוב מ"מ לתצוגה בכרטיסים (ללא יחידה — הקורא מוסיף " מ"מ")

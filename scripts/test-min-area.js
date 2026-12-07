@@ -20,7 +20,7 @@ const check = (name, actual, expected) => JSON.stringify(actual) === JSON.string
 
 const ctx = {};
 vm.createContext(ctx);
-for (const re of [/function lgPriceClientName[\s\S]*?\n}/, /function areaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /function billAreaM2[\s\S]*?\n}/,
+for (const re of [/function lgPriceClientName[\s\S]*?\n}/, /function areaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /function itemMinArea[\s\S]*?\n}/, /function billAreaM2[\s\S]*?\n}/, /function skuMinMap[\s\S]*?\n}/,
                   /const LG_LINE_TEXT_MAX = \d+;/, /const LG_HS_SEND_ITEMNAME = (?:true|false);/, /function lineText[\s\S]*?\n}/,
                   /function buildLines[\s\S]*?\n  return \{ lines, preview, skipped, hsLines, unpriced \};\n}/]) {
   const m = SRC.match(re);
@@ -29,11 +29,12 @@ for (const re of [/function lgPriceClientName[\s\S]*?\n}/, /function areaM2[\s\S
 }
 const bctx = {};
 vm.createContext(bctx);
-for (const re of [/function lgPriceClientName[\s\S]*?\n}/, /function lgCalcAreaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /function lgBillAreaM2[\s\S]*?\n}/,
+for (const re of [/function lgPriceClientName[\s\S]*?\n}/, /function lgCalcAreaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /let LG_SKU_MIN = \{\};/, /function lgSkuMinType[\s\S]*?\n}/, /function lgSetSkuMins[\s\S]*?\n}/,
+                  /function lgItemMinArea[\s\S]*?\n}/, /function lgBillAreaM2[\s\S]*?\n}/, /const LG_MIN_TYPES = .*;/, /function lgPlanMinArea[\s\S]*?\n}/,
                   /function lgOrderPpm2[\s\S]*?\n}/, /function lgCalcOrderTotal[\s\S]*?\n}/]) {
   const m = DB.match(re);
   if (!m) { console.error('FAIL  could not find in firebase-db ' + re); process.exit(1); }
-  vm.runInContext(m[0].replace(/^const /, 'var '), bctx);
+  vm.runInContext(m[0].replace(/^(const|let) /, 'var '), bctx);
 }
 bctx.lgFindPriceItem = () => null;
 
@@ -63,6 +64,46 @@ check('a piece with no size is still skipped', ctx.buildLines({ orderNum: 'L1', 
 check('screen total uses the minimum', bctx.lgCalcOrderTotal({ customerId: 'T1', items: [LIT, CHI] }, { '8CM': 100, '8CMH': 120 }, {}), Math.round(0.2 * 100 + 0.3 * 120));
 check('Avivi order (450) on the screen uses the minimum', bctx.lgCalcOrderTotal({ customerId: '450', items: [LIT] }, { '8CM': 100 }, {}), 20);
 check('screen total for another customer is the real area', bctx.lgCalcOrderTotal({ customerId: '999', items: [LIT] }, { '8CM': 100 }, {}), 6);
+
+// ── מינימום לכל מק"ט (בן, 7/12) — לכל הלקוחות ──────────────────────
+const CAT = [
+  { code: '8SMH', name: '8 שקוף מחוסם', proc: 'chisum' },
+  { code: '8SM',  name: '8 שקוף מלוטש', proc: 'litush' },
+  { code: '5MIRS', name: '5 מראה צורתית', proc: 'chisum' },
+  { code: '6S', name: '6 שקוף חתוך', proc: 'cut' },
+  { code: 'HNG', name: 'ציר', kind: 'hardware' },
+];
+check('type: tempered', bctx.lgSkuMinType(CAT[0]), 'chisum');
+check('type: polished', bctx.lgSkuMinType(CAT[1]), 'litush');
+check('type: shaped wins over tempered', bctx.lgSkuMinType(CAT[2]), 'shaped');
+check('type: hardware has none', bctx.lgSkuMinType(CAT[4]), '');
+const D = { chisum: 0.3, litush: 0.2, shaped: 0.5, cut: 0 };
+const ORD0 = { id: 'o1', customerId: '999', items: [{ sku: '8SMH', w: 300, h: 200, chisum: true }, { sku: '5MIRS', w: 300, h: 200 }] };
+const LOCK = { id: 'o2', pricesLockedAt: 1, items: [{ sku: '8SMH', w: 300, h: 200 }] };
+const AV = { id: 'o3', customerId: '450', items: [{ sku: '8SM', w: 300, h: 200, litush: true }] };
+const plan = bctx.lgPlanMinArea(D, { '6S': 0.1 }, CAT, [ORD0, LOCK, AV]);
+check('plan writes the type defaults', plan.upd['prices/minArea'], { chisum: 0.3, litush: 0.2, shaped: 0.5, cut: 0 });
+check('plan writes each SKU', [plan.upd['skuCatalog/8SMH/minArea'], plan.upd['skuCatalog/8SM/minArea'], plan.upd['skuCatalog/5MIRS/minArea']], [0.3, 0.2, 0.5]);
+check('own value wins over the type', [plan.upd['skuCatalog/6S/minArea'], plan.upd['skuCatalog/6S/minAreaOwn']], [0.1, true]);
+check('hardware untouched', plan.upd['skuCatalog/HNG/minArea'], undefined);
+check('open order keeps the old (no minimum) per SKU', [plan.upd['orders/o1/frozenMinArea/8SMH'], plan.upd['orders/o1/frozenMinArea/5MIRS']], [0, 0]);
+check('locked order not touched', plan.upd['orders/o2/frozenMinArea/8SMH'], undefined);
+check('Avivi open order: same 0.20 before and after → nothing frozen', plan.upd['orders/o3/frozenMinArea/8SM'], undefined);
+check('frozen orders count', plan.frozenOrders, 1);
+
+const CAT1 = CAT.map(e => Object.assign({}, e, plan.upd['skuCatalog/' + e.code + '/minArea'] != null ? { minArea: plan.upd['skuCatalog/' + e.code + '/minArea'] } : {}));
+const plan2 = bctx.lgPlanMinArea(D, { '6S': 0.1 }, CAT1.map(e => e.code === '6S' ? Object.assign({}, e, { minAreaOwn: true }) : e), [ORD0]);
+check('saving again with no change changes nothing', plan2.changed.length, 0);
+bctx.lgSetSkuMins(CAT1);
+const NEW = { customerId: '999', items: [{ sku: '5MIRS', w: 300, h: 200 }] };
+check('screen: new order, shaped small piece → 0.5', bctx.lgCalcOrderTotal(NEW, { '5MIRS': 100 }, {}), 50);
+const OLD = Object.assign({}, NEW, { frozenMinArea: { '5MIRS': 0 } });
+check('screen: old order frozen → real area', bctx.lgCalcOrderTotal(OLD, { '5MIRS': 100 }, {}), 6);
+const SM = ctx.skuMinMap(Object.fromEntries(CAT1.map(e => [e.code, e])));
+check('server: new order → 0.500', ctx.buildLines({ orderNum: 'L1', items: NEW.items }, '999', '1', '31', '1', { '5MIRS': 100 }, {}, SM).lines[0].Quantity, '0.500');
+check('server: frozen order → 0.060', ctx.buildLines({ orderNum: 'L1', items: NEW.items, frozenMinArea: { '5MIRS': 0 } }, '999', '1', '31', '1', { '5MIRS': 100 }, {}, SM).lines[0].Quantity, '0.060');
+check('server: big piece keeps real area', ctx.buildLines({ orderNum: 'L1', items: [{ sku: '8SMH', w: 1000, h: 1000 }] }, '999', '1', '31', '1', { '8SMH': 100 }, {}, SM).lines[0].Quantity, '1.000');
+bctx.lgSetSkuMins([]);
 
 if (failed) { console.error(`\n${failed} check(s) failed.`); process.exit(1); }
 console.log('\nAll min-area checks passed.');

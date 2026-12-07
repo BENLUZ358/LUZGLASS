@@ -484,7 +484,7 @@ body.bc.bc-all .badge{border-radius:12px;}
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261202p"></script>
+  <script src="firebase-db.js?v=20261207m"></script>
   <script src="change-password.js?v=20261206b"></script>
   <script src="workday-remind.js?v=20261114"></script>
   <script src="order-attachments.js?v=20261112"></script>
@@ -4757,6 +4757,7 @@ function buildSQItems(){
       total:        o.total || 0,
       totalFinal:   o.totalFinal || 0,
       frozenPrices: o.frozenPrices || null,
+      frozenMinArea: o.frozenMinArea || null,
       date:         o.date || '',
       panels:       o.panels || [],
       notes:        o.notes || '',

@@ -121,7 +121,9 @@ function lgQuotePrice({ items, catalog, clientPrices, globalPrices } = {}) {
     const ppm2 = c ? (_price((clientPrices || {})[it.sku]) ?? _price((globalPrices || {})[it.sku])) : null;
     if (ppm2 == null) { if (!missing.includes(it.sku)) missing.push(it.sku); continue; }
     const qty = Number(it.qty) || 1;
-    const min = MIN_AREA[c.proc] || MIN_AREA_DEFAULT;
+    //  מינימום של המק"ט מדף המחירונים (בן, 7/12); בלי — הקבועים הישנים
+    const min = (c.minArea != null && c.minArea !== '' && isFinite(Number(c.minArea))) ? Number(c.minArea)
+              : (MIN_AREA[c.proc] || MIN_AREA_DEFAULT);
     const area = Math.max((Number(it.w) / 100) * (Number(it.h) / 100), min);
     // חורים ופינויים — לכל יחידה, ורק במראה. ⚠️ חור בזכוכית שאינה מראה = 0 ₪
     //  בכוונה — החלטה מפורשת של בן (R13), לא שכחה.

@@ -319,7 +319,7 @@ nav{background:var(--text);padding:0 20px;height:58px;display:flex;align-items:c
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261202p"></script>
+  <script src="firebase-db.js?v=20261207m"></script>
   <script src="portal-cards.js?v=20261124a"></script>
   <script src="change-password.js?v=20261206b"></script>
   <!-- אייקוני SVG. עוקב אחרי הוספות DOM, כי הכרטיסים כאן נבנים מ-JS. -->
@@ -551,7 +551,7 @@ function init(){
     _portalClientPrices = Object.assign({}, cp, _portalClientPrices);
     ORDERS.forEach(o => {
       // העבר totalFinal כדי ש-lgCalcOrderTotal יחזיר מחיר נעול לנאספות
-      const calc = lgCalcOrderTotal({items: o.items, orderClient: o.orderClient, totalFinal: o._totalFinal, frozenPrices: o._frozenPrices}, gp, cp);
+      const calc = lgCalcOrderTotal({items: o.items, orderClient: o.orderClient, totalFinal: o._totalFinal, frozenPrices: o._frozenPrices, frozenMinArea: o._frozenMinArea}, gp, cp);
       o.total = calc || o._rawTotal || 0;
     });
     renderAll();
@@ -561,6 +561,14 @@ function init(){
   listenSkuCatalog(list => {
     _portalSkuCatalog = {};
     list.forEach(e => { if (e && e.code && e.active !== false) _portalSkuCatalog[e.code] = e; });
+    //  המינימום למ"ר של כל מק"ט הגיע (lgSetSkuMins) — לחשב שוב את הסכומים
+    if (_portalGlobalPrices && ORDERS.length) {
+      ORDERS.forEach(o => {
+        const calc = lgCalcOrderTotal({items: o.items, orderClient: o.orderClient, totalFinal: o._totalFinal, frozenPrices: o._frozenPrices, frozenMinArea: o._frozenMinArea}, _portalGlobalPrices, _portalClientPrices);
+        o.total = calc || o._rawTotal || 0;
+      });
+      renderAll();
+    }
     if (document.getElementById('view-price')?.style.display !== 'none') renderClientPrice();
   });
 
@@ -621,6 +629,7 @@ function _subscribePortalOrders(clientPhone) {
         _rawTotal:  Number(o.total) || 0,
         _totalFinal:o.totalFinal   || 0,
         _frozenPrices:o.frozenPrices || null,
+        _frozenMinArea:o.frozenMinArea || null,
         invoice:    o.invoice    || null,
         orderClient:o.orderClient || clientName,
         date:       o.date      || '',

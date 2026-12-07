@@ -27,18 +27,20 @@ vm.createContext(ctx);
 const load = (src, re) => {
   const m = src.match(re);
   if (!m) { console.error('FAIL  could not find ' + re); process.exit(1); }
-  vm.runInContext(m[0].replace(/^const /, 'var '), ctx);
+  vm.runInContext(m[0].replace(/^(const|let) /, 'var '), ctx);
 };
 load(DB, /function lgPriceClientName[\s\S]*?\n}/);
 load(DB, /function _buildClientP[\s\S]*?\n}/);
 load(DB, /function lgCalcAreaM2[\s\S]*?\n}/);
 load(DB, /const LG_MIN_AREA = \{[\s\S]*?\n\};/);
+load(DB, /let LG_SKU_MIN = \{\};/);
+load(DB, /function lgItemMinArea[\s\S]*?\n}/);
 load(DB, /function lgBillAreaM2[\s\S]*?\n}/);
 load(DB, /function lgOrderPpm2[\s\S]*?\n}/);
 load(DB, /function lgCalcOrderTotal[\s\S]*?\n}/);
 load(DB, /function lgPlanPriceChange[\s\S]*?\n  return \{ upd, log, frozenOrders \};\n}/);
 load(ADMIN, /function lgBulkPriceChange[\s\S]*?\n  return \{ change, n, sample \};\n}/);
-for (const re of [/function areaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /function billAreaM2[\s\S]*?\n}/, /function clientPricesByName[\s\S]*?\n}/,
+for (const re of [/function areaM2[\s\S]*?\n}/, /const LG_MIN_AREA = \{[\s\S]*?\n\};/, /function itemMinArea[\s\S]*?\n}/, /function billAreaM2[\s\S]*?\n}/, /function clientPricesByName[\s\S]*?\n}/,
                   /const LG_LINE_TEXT_MAX = \d+;/, /const LG_HS_SEND_ITEMNAME = (?:true|false);/, /function lineText[\s\S]*?\n}/,
                   /function buildLines[\s\S]*?\n  return \{ lines, preview, skipped, hsLines, unpriced \};\n}/]) load(API, re);
 
