@@ -536,11 +536,11 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261206a"></script>
 <script src="opty-hub.js?v=20261202a"></script>
-<script src="opty-report.js?v=20261203c"></script>
+<script src="opty-report.js?v=20261207a"></script>
 <script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
-<script src="print-labels.js?v=20261203a"></script>
+<script src="print-labels.js?v=20261207a"></script>
 <script src="order-labels.js?v=20261117"></script>
 <script src="lg-icons.js?v=20261103"></script>
 <script>
@@ -1516,7 +1516,7 @@ async function repBreakAsk(no) {
         st('✓ ' + what + ' — שבר, בתחנת הבדיקה · מדפיס מדבקה…', 'ok');
         build(); draw();
         //  מדבקת שבר (בן, 3/12) — אחרי שהשבר נשמר; אם ההדפסה נכשלת, השבר נשאר
-        try { await optyLabelsSend([lgOptyRepBreakLabel(x)], 'שבר · דוח ' + no + ' · ' + x.client, x.orderId ? [x.orderId] : []);
+        try { await optyLabelsSend([lgOptyRepBreakLabel(x, MATS)], 'שבר · דוח ' + no + ' · ' + x.client, x.orderId ? [x.orderId] : []);
           st('✓ ' + what + ' — שבר, בתחנת הבדיקה · 🏷 מדבקה נשלחה למדפסת המדבקות', 'ok'); }
         catch (pe) { console.error(pe); st('✓ השבר נשמר, אבל ✗ המדבקה לא נשלחה: ' + (pe.message || '') + ' — בדוק בלוח ההדפסות', 'bad'); }
         return;
@@ -1759,7 +1759,7 @@ function repLabelsAsk(no, kind) {
   document.body.appendChild(ov);
   const boxes = [...ov.querySelectorAll('[data-c]')], go = ov.querySelector('[data-a="go"]');
   const chosen = () => boxes.filter(x => x.checked).map(x => cl[Number(x.dataset.c)].client);
-  const upd = () => { const n = lgOptyRepLabels(repRowsOf(b), chosen(), kind).length; go.disabled = !n; go.textContent = n ? '🖨 הדפס ' + n + ' מדבקות' : 'בחר לקוח'; };
+  const upd = () => { const n = lgOptyRepLabels(repRowsOf(b), chosen(), kind, MATS).length; go.disabled = !n; go.textContent = n ? '🖨 הדפס ' + n + ' מדבקות' : 'בחר לקוח'; };
   ov.addEventListener('change', upd);
   ov.addEventListener('click', e => {
     const a = e.target.closest('[data-a]');
@@ -1773,7 +1773,7 @@ function repLabelsAsk(no, kind) {
 let repLabelsBusy = false;
 async function repLabelsPrint(no, clients, kind) {
   if (repLabelsBusy) return;
-  const b = repBatch(no), labels = b ? lgOptyRepLabels(repRowsOf(b), clients, kind) : [];
+  const b = repBatch(no), labels = b ? lgOptyRepLabels(repRowsOf(b), clients, kind, MATS) : [];
   if (!labels.length) { st('אין מה להדפיס', 'bad'); return; }
   repLabelsBusy = true; st('שולח ' + labels.length + ' מדבקות…');
   try {

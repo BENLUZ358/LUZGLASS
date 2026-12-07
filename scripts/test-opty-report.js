@@ -84,10 +84,13 @@ check('G2 report groups follow that order', R.lgOptyReportByClient([{ client: '�
 //  מדבקות לפי לקוח (בן, 29/11)
 check('L1 clients in the report (chisum only), in report order, with units', R.lgOptyRepLabelClients(rows), [{ client: 'BathPlace', units: 1 }, { client: 'H.B.GLASS', units: 1 }, { client: 'P', units: 1 }, { client: 'X', units: 1 }, { client: 'ידני', units: 4 }]);
 const lb = R.lgOptyRepLabels(rows, ['ידני', 'H.B.GLASS']);
-check('L2 only chosen clients, one label per unit, small × big (net, as on the report), client + sketch name only', lb, [
-  { title: 'H.B.GLASS', dims: '658 × 1883', sketchName: 'אורלי' },
-  { title: 'ידני', dims: '660 × 1885', sketchName: '' }, { title: 'ידני', dims: '660 × 1885', sketchName: '' }, { title: 'ידני', dims: '660 × 1885', sketchName: '' },
-  { title: 'ידני', dims: '650 × 650', sketchName: '' }]);
+//  בן, 7/12: + סוג הזכוכית בעברית, כמו במדבקה מהחיסום
+check('L2 only chosen clients, one label per unit, small × big (net, as on the report), client + sketch name + glass', lb, [
+  { title: 'H.B.GLASS', dims: '658 × 1883', sketchName: 'אורלי', glass: '8 שקוף' },
+  { title: 'ידני', dims: '660 × 1885', sketchName: '', glass: '8 שקוף' }, { title: 'ידני', dims: '660 × 1885', sketchName: '', glass: '8 שקוף' }, { title: 'ידני', dims: '660 × 1885', sketchName: '', glass: '8 שקוף' },
+  { title: 'ידני', dims: '650 × 650', sketchName: '', glass: '8' }]);
+check('L5 glass name saved in settings wins (8AC → 8 חלבי, no "mm")', [R.lgOptyGlassHe('08AC', '8 mm acid', { '08AC': { he: '8 חלבי' } }), R.lgOptyGlassHe('10AC', '10mm acid', { '10AC': { he: '10mm חלבי' } })], ['8 חלבי', '10 חלבי']);
+check('L6 broken label from a report: glass in Hebrew', R.lgOptyRepBreakLabel({ client: 'X', w: 500, h: 900, glass: '8 mm acid', mat: '08AC' }, { '08AC': { he: '8 חלבי' } }).glass, '8 חלבי');
 check('L3 triplex / hidden / no-chisum rows never get a label', R.lgOptyRepLabels(rows, ['T', 'C']).length + R.lgOptyRepLabels(rows, ['BathPlace']).length, 1);
 check('L4 nothing chosen → nothing', R.lgOptyRepLabels(rows, []), []);
 //  ידני / שבר בדוח (בן, 29/11): "י" / "ש" קטן, סוג זכוכית מהשבר, רק שברים שנבדקו
@@ -121,7 +124,7 @@ check('PC4 Brother paint note: client line before its rows', ppm.pages[0].map(l 
 check('PC5 paint label clients = only paint glass', R.lgOptyRepLabelClients(rows, 'paint'), [{ client: 'P', units: 1 }, { client: 'ידני', units: 1 }]);
 check('PC6 paint label: client, size, colour + thickness', R.lgOptyRepLabels(rows, ['P', 'ידני'], 'paint'), [
   { title: 'P', dims: '398 × 898', sketchName: 'פ', glass: 'צבע 7016 · 8 מ"מ' }, { title: 'ידני', dims: '650 × 650', sketchName: '', glass: 'צבע 040NWC · 8 מ"מ' }]);
-check('PC7 regular labels unchanged (no glass line)', R.lgOptyRepLabels(rows, ['P']).map(l => l.glass), [undefined]);
+check('PC7 regular labels: plain glass line, not the paint one', R.lgOptyRepLabels(rows, ['P']).map(l => /צבע/.test(l.glass || '')), [false]);
 //  מקור + העתק, דו-צדדי (בן, 1/12)
 check('DC1 1-page note: original+blank, copy+blank (copy on its own sheet)', R.lgOptyNoteCopies(['o1'], ['c1'], '_'), [['o1', '_'], ['c1', '_']]);
 check('DC2 2-page note: no padding', R.lgOptyNoteCopies(['o1', 'o2'], ['c1', 'c2'], '_'), [['o1', 'o2'], ['c1', 'c2']]);
