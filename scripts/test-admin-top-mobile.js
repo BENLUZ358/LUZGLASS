@@ -32,6 +32,9 @@ check('search is no longer hidden on the phone', /\.search-wrap\{display:none;?\
 const css = (A.match(/\/\* ─ חיפוש באדמין בטלפון[\s\S]*?\r?\n}\r?\n/) || [''])[0];
 check('the phone search gets its own full row', /\.search-wrap\{[^}]*flex:1 1 100%/.test(css), true);
 check('16px, so iOS does not zoom into it', /#srch\{[^}]*font-size:16px/.test(css), true);
+/* בן, 7/12: לוח | טבלה גם בטלפון — אחרי חסימת ה"אייפון" (שמסתירה) */
+check('board/table switch shown on the phone, after the block that hides it',
+  /\.view-toggle\{display:flex;order:11;flex:1 1 100%/.test(css) && A.indexOf(css) > A.indexOf(iphone), true);
 
 if (failed) { console.error(`\n${failed} check(s) failed.`); process.exit(1); }
 console.log('\nAll admin-top checks passed.');
