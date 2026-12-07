@@ -568,7 +568,7 @@ body.bc.bc-all .badge{border-radius:12px;}
     <div class="topbar-right">
       <div class="search-wrap">
         <span style="color:var(--muted)" data-icon="search"></span>
-        <input type="text" id="srch" placeholder="חיפוש..." oninput="renderAll()" autocomplete="off" name="admin-search">
+        <input type="text" id="srch" placeholder="חיפוש..." oninput="_srchInput(event)" onkeydown="_srchTouched=true" onpaste="_srchTouched=true" autocomplete="off" name="admin-search-q">
       </div>
       <div class="view-toggle">
         <button class="vt" id="vtK" onclick="setView('kanban',this)"><span data-icon="kanban"></span> לוח</button>
@@ -2207,6 +2207,22 @@ function buildOrderFilters(){
   lgFillFilterSelect(document.getElementById('cf'),
     lgClientsInOrders(orders), 'כל הלקוחות');
 }
+
+// ── הדפדפן ממלא את מספר הטלפון של המשתמש בתיבת החיפוש של הלוח (בן, 7/12) ──
+//  שומר הסיסמאות רואה בדף שדה סיסמה (הוספת אדמין) ומנחש שתיבת החיפוש היא
+//  "שם משתמש". מילוי של הדפדפן לא בא מהמקלדת — מנקים אותו. חיפוש שבן מקליד
+//  או מדביק נשאר כרגיל.
+let _srchTouched = false;
+function _srchInput(e){
+  const el = document.getElementById('srch');
+  if (el && !_srchTouched && !(e && e.inputType)) { el.value = ''; }
+  renderAll();
+}
+function _srchClearAutofill(){
+  const el = document.getElementById('srch');
+  if (el && el.value && !_srchTouched) { el.value = ''; renderAll(); }
+}
+[0, 400, 1200, 3000].forEach(ms => setTimeout(_srchClearAutofill, ms));
 
 function renderAll(){
   buildOrderFilters();
@@ -6628,9 +6644,9 @@ async function umToggleActive(userId, clientName, currentlyActive){
         <div id="umListAdmins" style="margin-bottom:16px;border:1px solid var(--border);border-radius:6px;overflow:hidden;"></div>
         <div style="font-size:12px;font-weight:700;color:var(--muted);letter-spacing:0.1em;margin-bottom:8px;">+ אדמין חדש</div>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <input id="umName"  placeholder="שם מלא *" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
-          <input id="umPhone" placeholder="מספר טלפון * (שם משתמש לכניסה)" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
-          <input id="umPass"  placeholder="סיסמה *" type="password" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
+          <input id="umName"  autocomplete="off" placeholder="שם מלא *" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
+          <input id="umPhone" autocomplete="off" placeholder="מספר טלפון * (שם משתמש לכניסה)" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
+          <input id="umPass"  placeholder="סיסמה *" type="password" autocomplete="new-password" style="padding:9px 12px;border:1px solid var(--border);font-family:Heebo,sans-serif;font-size:13px;border-radius:4px;outline:none;">
           <button id="umCreateBtn" onclick="umCreateUser()"
             style="padding:11px;background:#b8922a;color:var(--on-gold);font-family:Heebo,sans-serif;font-size:13px;font-weight:900;border:none;cursor:pointer;border-radius:6px;">
             + צור אדמין
