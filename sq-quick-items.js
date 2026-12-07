@@ -119,6 +119,11 @@
   //  אייפד (מסך מגע רחב): מסך מפוצל, ראה "אייפד" למטה. window.__sqTab=true מדמה אייפד.
   const TABLET = () => window.__sqTab === true || window.matchMedia('(any-pointer:coarse) and (min-width:700px) and (max-width:1400px)').matches;
   const PHONE = () => !TABLET() && window.matchMedia('(max-width:900px)').matches;
+  //  מחשב (בן 7/12: "הסקיצה בגדול מימין, ומשמאל מזין פריטים — מול העיניים בו זמנית"):
+  //  אותו מסך מפוצל של האייפד, נפתח לבד כשנכנסים להזמנה, הסקיצה תמיד בצד ימין
+  const DESK = () => !TABLET() &&
+    window.matchMedia('(min-width:1000px) and (any-pointer:fine)').matches;
+  const SPLIT = () => TABLET() || DESK();
   let peekOff = '';
   const marks = {};
   function moveTo(el, parent) {
@@ -158,9 +163,11 @@
     e.querySelector('.sqp-n').addEventListener('click', nextStep);
     return e;
   }
-  let lockY = 0;
+  let lockY = 0, locked = false;
   function lockPage(on) {
     const b = document.body;
+    if (!on && !locked) return;          // מחשב — הדף לא ננעל, אין מה לשחרר
+    locked = on;
     if (on) {
       lockY = window.scrollY || 0;
       b.style.position = 'fixed'; b.style.top = (-lockY) + 'px'; b.style.left = '0'; b.style.right = '0'; b.style.overflow = 'hidden';
@@ -278,15 +285,16 @@
     if (!s || !w) return;
     moveTo(w, s.querySelector('.sqs-scroll'));
     s.classList.remove('big');
-    lockPage(true);
+    if (TABLET()) lockPage(true);
     document.body.classList.add('sqs-on');
+    document.body.classList.toggle('sqs-desk', DESK());
     placeSide();
     nextLabel();
   }
   function tabOff() {
     if (!document.body.classList.contains('sqs-on')) return;
     moveHome($('sqImgWrap'));
-    document.body.classList.remove('sqs-on', 'sqs-top');
+    document.body.classList.remove('sqs-on', 'sqs-top', 'sqs-desk');
     const s = $('sqSide'); if (s) s.style.height = '';
     const im = $('sqImg'); if (im) { im.style.width = ''; im.style.maxWidth = ''; im.style.maxHeight = ''; }
     layFor = '';
@@ -310,6 +318,7 @@
     //  רק אחרי שהתמונה החדשה נטענה — לפני כן המידות הן עוד של הסקיצה הקודמת
     if (!im || !im.complete || !im.naturalWidth || layFor === src) return;
     layFor = src;
+    if (DESK()) { document.body.classList.remove('sqs-top'); return; }   // במחשב — תמיד מימין
     const iw = im.naturalWidth, ih = im.naturalHeight, W = body.clientWidth, H = areaH();
     const side = Math.min((W * 0.52 - 16) / iw, (H - RESERVE - 16) / ih);
     const top = Math.min((W - 16) / iw, (H * 0.55 - RESERVE - 16) / ih);
@@ -331,7 +340,7 @@
   function fitImg() {
     const s = $('sqSide'), im = $('sqImg');
     if (!s || !im || !im.naturalWidth || !document.body.classList.contains('sqs-on')) return;
-    const avW = s.clientWidth - 16, avH = s.clientHeight - RESERVE - 16;
+    const avW = s.clientWidth - 16, avH = s.clientHeight - (DESK() ? 16 : RESERVE) - 16;
     const k = Math.max(0.05, Math.min(avW / im.naturalWidth, avH / im.naturalHeight));
     im.style.maxWidth = 'none'; im.style.maxHeight = 'none';
     im.style.width = Math.floor(im.naturalWidth * k * (s.classList.contains('big') ? 2 : 1)) + 'px';
@@ -351,7 +360,7 @@
     }
   }
   function tabShow() {
-    if (!TABLET()) return;
+    if (!SPLIT()) return;
     tabOn();
     if (!document.body.classList.contains('sqs-on')) return;
     setTimeout(fieldInView, 60); setTimeout(fieldInView, 450);
@@ -362,13 +371,20 @@
     const wrap = $('sqItemsWrap'), sc = $('sqDetailScroll');
     const shown = wrap && sc && sc.style.display !== 'none' && wrap.offsetParent !== null &&
       !(sc.classList && sc.classList.contains('sq-review'));
-    if (!TABLET() || !shown || !curId()) tabOff();
+    if (!SPLIT() || !shown || !curId()) tabOff();
     else placeSide();
+  }
+  //  מחשב: נכנסים להזמנה → המסך מתפצל מיד, בלי ללחוץ על שדה
+  function deskAuto() {
+    if (!DESK() || document.body.classList.contains('sqs-on') || !curId()) return;
+    const wrap = $('sqItemsWrap'), sc = $('sqDetailScroll');
+    if (!wrap || !sc || sc.style.display === 'none' || wrap.offsetParent === null || sc.classList.contains('sq-review')) return;
+    tabOn();
   }
   function wrapShowDetail() {
     const orig = window.sqShowDetail;
     if (typeof orig !== 'function' || orig._sqs) return;
-    const w = function () { const out = orig.apply(this, arguments); try { tabCheck(); entryCheck(); } catch (_) {} return out; };
+    const w = function () { const out = orig.apply(this, arguments); try { tabCheck(); entryCheck(); deskAuto(); setTimeout(deskAuto, 0); } catch (_) {} return out; };
     w._sqs = true;
     window.sqShowDetail = w;
   }
@@ -404,18 +420,19 @@
     });
     wrap.addEventListener('focusin', e => {
       if (!e.target.matches('input')) return;
-      if (TABLET()) tabShow();
+      if (SPLIT()) tabShow();
       else if (PHONE() && !entryOn()) { const t = e.target; entryOpen(); setTimeout(() => t.focus(), 0); }
       nextLabel();
     });
     //  לחיצה על שדה שהסמן כבר בו (אחרי ✕ / מעבר הזמנה) — אין focusin, אז גם לחיצה פותחת
     wrap.addEventListener('click', e => {
       if (!e.target.matches || !e.target.matches('input') || e.target !== document.activeElement) return;
-      if (TABLET() && !document.body.classList.contains('sqs-on')) tabShow();
+      if (SPLIT() && !document.body.classList.contains('sqs-on')) tabShow();
     });
     wrap.addEventListener('focusout', () => setTimeout(nextLabel, 0));
     const im0 = $('sqImg');
     if (im0) im0.addEventListener('load', () => {
+      deskAuto();
       if (document.body.classList.contains('sqs-on')) { const s = $('sqSide'); if (s) s.classList.remove('big'); layFor = ''; placeSide(); }
       if (entryOn()) { $('sqEntry').classList.remove('big'); fitEntry(); }
     });
@@ -423,8 +440,9 @@
       window.visualViewport.addEventListener('resize', () => { placeEntry(); placeSide(); });
       window.visualViewport.addEventListener('scroll', () => { placeEntry(); placeSide(); });
     }
-    window.addEventListener('resize', () => { tabCheck(); entryCheck(); });
+    window.addEventListener('resize', () => { tabCheck(); entryCheck(); deskAuto(); });
     wrapShowDetail();
+    setTimeout(deskAuto, 0);
   }
 
   const css = document.createElement('style');
@@ -469,6 +487,12 @@ html.sqe-lock,html.sqe-lock body{overscroll-behavior:none;}
 #sqEntry .sku-opt{min-height:48px;font-size:16px;}
 #sqEntry #iwList{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
 #sqEntry .iw-item{padding:6px 8px;font-size:13px;}
+/* מחשב — סקיצה גדולה מימין (60%), השורה בשורה אחת כרגיל, בלי כפתור "הבא" */
+body.sqs-desk #sqSide{flex-basis:60%;}
+body.sqs-desk #sqSide #sqImgWrap{padding:8px;}
+body.sqs-desk #sqSide .sqp-n{display:none;}
+body.sqs-desk #sqSide .sqp-x,body.sqs-desk #sqSide .sqp-z{top:8px;bottom:auto;width:40px;height:40px;font-size:16px;}
+body.sqs-desk #sqSide .sqp-x{right:56px;}
 /* אייפד — מסך מפוצל: סקיצה מימין, שדות ופריטים משמאל */
 #sqSide{display:none;}
 body.sqs-on #sqListPanel{display:none !important;}
