@@ -251,6 +251,15 @@ function lgTextItemsLines(items) {
     kind: 'size' })));
 }
 
+//  בן, 7/12: "נשלח לשרטט 2 מידות… הוא יתבלבל ויכניס את שניהם" — כשהמערכת קלטה מידות,
+//  שורות המידה של הלקוח (ס"מ) יורדות מהעמוד ונשארת רשימה אחת: מה שנקלט (מ"מ).
+//  בלי פריטים שנקלטו — ההודעה כמו שהיא (אין מה להכפיל).
+function lgTextPageLines(lines, items) {
+  const got = lgTextItemsLines(items);
+  if (!got.length) return lines;
+  return lines.filter(l => l.kind !== 'size').concat(got);
+}
+
 //  קובץ קל (בן, 6/12: "הקבצים יוצאים גדולים… לדעתי זה לא משפיע על האיכות").
 //  תמונה מהטלפון נכנסה לקובץ בגודל המלא שלה (4000 פיקסלים ויותר). עמוד A4
 //  מודפס לא צריך יותר מ-SLIM_PX בצד הארוך (~150 נקודות לאינץ') — מקטינים
@@ -289,7 +298,7 @@ async function _items(db, b) {
     //  צרופות (בן, 10/11) — עמוד לכל אחת מיד אחרי הסקיצה
     const atts = await Promise.all((await require('./_order-attachments').lgAttOf(db, id)).map(async a => ({ label: a.label, img: await lgSlimImage(a.img) })));
     out.push({ id, orderNum: String(o.orderNum || ''), client: String(o.orderClient || o.client || ''),
-               sketchName: String(o.sketchName || ''), img: lines ? { lines: lines.concat(lgTextItemsLines(o.items)) } : d && /^image\//.test(d.mime) ? d : null, atts });
+               sketchName: String(o.sketchName || ''), img: lines ? { lines: lgTextPageLines(lines, o.items) } : d && /^image\//.test(d.mime) ? d : null, atts });
   }
   return out;
 }
@@ -407,4 +416,4 @@ async function lgDrafterEnqueueEmail(db, n, now) {
   return r;
 }
 
-module.exports = { lgDrafterSyncCheck, lgDrafterInBasket: _inBasket, lgDrafterDoneSet: _doneSet, lgDrafterPreview, lgDrafterHold, lgDrafterResend, lgDrafterStoredFile, lgDrafterPdf, MAX_PDF_BYTES, LG_DRAFTER_EMAIL, lgDrafterBasket, lgDrafterSend, lgDrafterDone, lgDrafterStatus, lgDrafterEnqueueEmail, _build, lgTextItemsLines, lgSlimImage };   // _build — לבדיקות
+module.exports = { lgDrafterSyncCheck, lgDrafterInBasket: _inBasket, lgDrafterDoneSet: _doneSet, lgDrafterPreview, lgDrafterHold, lgDrafterResend, lgDrafterStoredFile, lgDrafterPdf, MAX_PDF_BYTES, LG_DRAFTER_EMAIL, lgDrafterBasket, lgDrafterSend, lgDrafterDone, lgDrafterStatus, lgDrafterEnqueueEmail, _build, lgTextItemsLines, lgTextPageLines, lgSlimImage };   // _build — לבדיקות
