@@ -186,6 +186,8 @@
     lockPage(true);
     document.body.classList.add('sqe-on');
     e.hidden = false;
+    const ci = $('iwCode');
+    if (ci) { ci.dataset.ph = ci.placeholder; ci.placeholder = '🔍 מק״ט / 8 שקוף'; }
     entryName();
     placeEntry();
     nextLabel();
@@ -197,6 +199,7 @@
     moveHome($('sqImgWrap')); moveHome($('sqItemsWrap'));
     const e = $('sqEntry'); if (e) e.hidden = true;
     document.body.classList.remove('sqe-on');
+    const ci = $('iwCode'); if (ci && ci.dataset.ph) ci.placeholder = ci.dataset.ph;
     const im = $('sqImg'); if (im) { im.style.width = ''; im.style.maxWidth = ''; im.style.maxHeight = ''; }
     lockPage(false);
   }
@@ -208,6 +211,10 @@
     e.style.height = (vv ? vv.height : window.innerHeight) + 'px';
     const f = e.querySelector('.sqe-form');
     e.style.setProperty('--sqe-form-h', (f ? f.offsetHeight : 150) + 'px');
+    //  רשימת החיפוש נפתחת למעלה, על הסקיצה — עד ראש המסך
+    const row = e.querySelector('.iw-input-row'), top = e.querySelector('.sqe-top');
+    if (row) e.style.setProperty('--sqe-list-h', Math.max(120,
+      row.getBoundingClientRect().top - (top ? top.getBoundingClientRect().bottom : 0) - 4) + 'px');
     fitEntry();
   }
   function fitEntry() {
@@ -457,7 +464,9 @@ html.sqe-lock,html.sqe-lock body{overscroll-behavior:none;}
 #sqEntry .iw-input-row #iwQty{flex:0 0 44px;width:44px !important;min-height:44px;font-size:16px;padding:6px 2px;}
 #sqEntry .iw-input-row #iwPreview,#sqEntry .iw-input-row #iwWPrev,#sqEntry .iw-input-row #iwHPrev,
 #sqEntry .iw-input-row .iw-unit,#sqEntry .iw-input-row .iw-add{display:none;}
-#sqEntry #iwSkuList{top:auto;bottom:100%;max-height:45vh;overflow:auto;}
+#sqEntry #iwSkuList{top:auto !important;bottom:100%;left:0 !important;right:0;width:auto !important;
+  max-height:var(--sqe-list-h,40vh);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+#sqEntry .sku-opt{min-height:48px;font-size:16px;}
 #sqEntry #iwList{max-height:96px;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
 #sqEntry .iw-item{padding:6px 8px;font-size:13px;}
 /* אייפד — מסך מפוצל: סקיצה מימין, שדות ופריטים משמאל */
