@@ -282,9 +282,16 @@ function lgOptyDupSameClient(a, b) {
   const A = _lgDupWords(a.client), B = _lgDupWords(b.client);
   const At = _lgDupWords(a.client + ' ' + (a.name || '')), Bt = _lgDupWords(b.client + ' ' + (b.name || ''));
   if (!(A.some(w => Bt.some(v => _lgDupW(w, v))) || B.some(w => At.some(v => _lgDupW(w, v))))) return false;
-  const na = String(a.name || '').trim().toLowerCase(), nb = String(b.name || '').trim().toLowerCase();
-  if (na && nb && !(na.includes(nb) || nb.includes(na))) return false;
+  //  שם ההזמנה — לפי מילים שלמות (בן, 7/12: "נועם" סומן כ"אבינועם" מדוח 5906). "רועי" = "רועי 1", "נועם" ≠ "אבינועם"
+  const na = _lgDupNameWords(a.name), nb = _lgDupNameWords(b.name);
+  if (na.length && nb.length) {
+    const [s, l] = na.length <= nb.length ? [na, nb] : [nb, na];
+    if (!s.every(w => l.some(v => _lgDupW(w, v)))) return false;
+  }
   return true;
+}
+function _lgDupNameWords(s) {
+  return String(s || '').toLowerCase().replace(/["'״׳.\-_/\\,()]/g, ' ').split(/\s+/).filter(Boolean);
 }
 //  row = זכוכית שעומדים להוסיף. pending = הממתין, batches = meta/optyRepBatches. now = לחלון של 14 יום.
 //  מחזיר [{ no ('' = ממתין), when, client, name, w, h, glass, src }] — בלי השורה עצמה (לפי key).

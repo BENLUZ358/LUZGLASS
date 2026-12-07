@@ -145,6 +145,10 @@ check('DU5 "המקום לאמבט / שי" = "המקום שי"', R.lgOptyRepDupes
 check('DU6 older than 14 days ignored', R.lgOptyRepDupes({ w: 630, h: 1970, client: 'סלע', name: '' }, [], BB, NOW).length, 0);
 check('DU7 "רפאלי" = "זכוכיות רפאל"', R.lgOptyDupSameClient({ client: 'רפאלי' }, { client: 'זכוכיות רפאל', name: 'דור' }), true);
 check('DU8 generic words do not match ("גלאס")', R.lgOptyDupSameClient({ client: 'S GLASS' }, { client: 'ויקטורי גלאס' }), false);
+check('DU11 "נועם" ≠ "אבינועם" (בן, 7/12)', R.lgOptyDupSameClient({ client: 'BathPlace', name: 'נועם' }, { client: 'BathPlace', name: 'אבינועם' }), false);
+check('DU12 "רועי 1" = "רועי"', R.lgOptyDupSameClient({ client: 'BathPlace', name: 'רועי 1' }, { client: 'BathPlace', name: 'רועי' }), true);
+check('DU13 "רועי 1" ≠ "רועי 2"', R.lgOptyDupSameClient({ client: 'BathPlace', name: 'רועי 1' }, { client: 'BathPlace', name: 'רועי 2' }), false);
+check('DU14 "המקום לאמבט / שי" with name "שי כהן" = "שי"', R.lgOptyDupSameClient({ client: 'המקום', name: 'שי כהן' }, { client: 'המקום', name: 'שי' }), true);
 const PEND = [{ key: 'b1', src: 'broken', client: 'המקום לאמבט', name: 'שי', w: 750, h: 2475 }, { key: 'm2', src: 'manual', client: 'המקום שי', name: '', w: 750, h: 2475 },
   { key: 'o1', src: 'opty', client: 'א.ש.מקלחונים', name: '0771', w: 782, h: 1887 }, { key: 'o2', src: 'opty', client: 'א.ש.מקלחונים', name: '0771', w: 782, h: 1887 },
   { key: 'o3', src: 'opty', client: 'אלעד טנצר', name: 'קרית נטפים', w: 1378, h: 1535 }];
