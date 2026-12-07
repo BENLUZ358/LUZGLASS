@@ -138,7 +138,9 @@ function lgLabelDraw(ctx, label, W) {
     at(l.title, (M + 136 + qrLeft) / 2, y, qrLeft - M - 136, max, 24, 'rtl');
   };
   //  מספר הצורה גדול, סוג הזכוכית קטן מעליו (בן, 17/11 — "מספר השייפ בגדול, סוג הזכוכית יכול להיות בקטן")
+  //  שבר (בן, 7/12): סוג הזכוכית גדול יותר — "שאדע מה לחתוך"; הצורה קצת קטנה כדי שייכנס
   const lower = y => {
+    if (l.glass && l.broken) { line(l.glass, y + 6, 46, 24, '900', 'rtl'); line('צורה ' + l.shape, y + 66, 60, 32, '700', 'rtl'); return; }
     if (l.glass) line(l.glass, y, 30, 20, '700', 'rtl');
     line('צורה ' + l.shape, l.glass ? y + 54 : y + 40, 72, 36, '700', 'rtl');
   };
@@ -151,14 +153,17 @@ function lgLabelDraw(ctx, label, W) {
     at(l.sketchName, cx + cw / 2, 300, cw, 44, 22, 'rtl');
     ctx.fillRect(M, 376, maxW, 4);
     if (l.shape) lower(406);
-    else if (l.glass) line(l.glass, 432, 58, 26, '700', 'rtl');       // סוג הזכוכית — גדול
+    else if (l.glass) line(l.glass, 440, l.broken ? 76 : 58, 26, l.broken ? '900' : '700', 'rtl');   // סוג הזכוכית — גדול; בשבר גדול יותר
   } else {
     head(70, 60);
     rule(124);
     line(l.dims, 228, 104, 48, '700', 'ltr');                          // המידה — קצת קטנה יותר מבעבר
     ctx.fillRect(M, 326, maxW, 4);
     if (l.shape) { line(l.sketchName, 362, 40, 22, '700', 'rtl'); lower(406); }
-    else if (l.glass) {
+    else if (l.glass && l.broken) {                                    // שבר (בן, 7/12): סוג הזכוכית גדול יותר
+      line(l.sketchName, 364, 38, 22, '700', 'rtl');
+      line(l.glass, 446, 80, 30, '900', 'rtl');
+    } else if (l.glass) {
       line(l.sketchName, 372, 44, 24, '700', 'rtl');                   // שם הסקיצה
       line(l.glass, 442, 58, 26, '700', 'rtl');                        // סוג הזכוכית — גדול
     } else line(l.sketchName, 420, 64, 28, '700', 'rtl');

@@ -132,13 +132,22 @@ function lgOptyRepLabelClients(rows, kind) {
 }
 //  מדבקה לכל יחידה (כמות 3 = 3 מדבקות): שם לקוח, מידה, שם הסקיצה. המידה — הקטנה × הגדולה, כמו במדבקות שהודפסו ב-29/11
 //  צבע (בן, 1/12): אותה מדבקה + שורה גדולה של הצבע והעובי ("צבע 7016 · 8 מ"מ")
-function lgOptyRepLabels(rows, clients, kind) {
+//  סוג הזכוכית בעברית למדבקה (בן, 7/12: "8AC → בעברית"): השם ששמור בהגדרות (meta/optyMats/<קוד>.he);
+//  אין — מתרגמים את האנגלית מאופטי-ווי ("8 mm acid" → "8 חלבי"). בלי "mm".
+function lgOptyGlassHe(mat, glass, mats) {
+  const m = (mats || {})[String(mat || '')];
+  let t = m && m.he ? String(m.he)
+    : glass && typeof lgOptyMatHe === 'function' ? lgOptyMatHe(mat, glass) : String(glass || mat || '');
+  return t.replace(/(\d)\s*mm(?![a-z])/gi, '$1').replace(/\s+/g, ' ').trim();
+}
+function lgOptyRepLabels(rows, clients, kind, mats) {
   const want = new Set(clients || []), out = [], paint = kind === 'paint';
   lgOptyReportFor(rows, paint ? 'paint' : 'report').forEach(r => {
     const c = r.client || 'בלי שם לקוח'; if (!want.has(c)) return;
     const a = Math.round(Number(r.w) || 0), b = Math.round(Number(r.h) || 0);
     const l = { title: c, dims: Math.min(a, b) + ' × ' + Math.max(a, b), sketchName: String(r.name || '') };
     if (paint) { const t = lgOptyReportThick(r.mat, r.glass); l.glass = 'צבע' + (r.paint && r.paint !== 'צבע' ? ' ' + r.paint : '') + (t ? ' · ' + t + ' מ"מ' : ''); }
+    else { const g = lgOptyGlassHe(r.mat, r.glass, mats); if (g) l.glass = g; }   // סוג הזכוכית, כמו במדבקה מהחיסום (בן, 7/12)
     for (let i = 0, n = Math.max(1, Number(r.qty) || 1); i < n; i++) out.push(Object.assign({}, l));
   });
   return out;
@@ -184,7 +193,7 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
     const nBroken = o ? 0 : (waiting[String(r.key)] || 0), inPend = !o && nBroken >= Math.max(1, Number(r.qty) || 1);
     const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
-    const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
+    const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', mat: r.mat || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
       shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why, nBroken };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
@@ -192,9 +201,9 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
 }
 
 //  מדבקת שבר לזכוכית שהוצאה מדוח (בן, 3/12: "כל לחיצה של שבר — גם ידפיס לי מדבקה שאדע לחתוך את זה")
-function lgOptyRepBreakLabel(x) {
+function lgOptyRepBreakLabel(x, mats) {
   const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true, dims: Math.round(Number(x.w) || 0) + ' × ' + Math.round(Number(x.h) || 0),
-    sketchName: String(x.name || x.item || ''), glass: String(x.glass || ''), orderNum: String(x.orderNum || '') };
+    sketchName: String(x.name || x.item || ''), glass: lgOptyGlassHe(x.mat, x.glass, mats), orderNum: String(x.orderNum || '') };   // בעברית (בן, 7/12)
   if (x.shape) { l.shape = String(x.shape); l.withShape = true; }
   if (x.job) l.job = String(x.job);   // מספר האופטימיזציה (M00498) — בן, 3/12: "שאדע באיזה פריט מדובר באופטי-ווי"
   return l;
@@ -535,6 +544,6 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyRepBreakList, lgOptyRepBreakLabel,
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyGlassHe, lgOptyRepBreakList, lgOptyRepBreakLabel,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }
