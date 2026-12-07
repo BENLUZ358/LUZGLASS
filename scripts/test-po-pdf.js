@@ -48,5 +48,22 @@ check('a plain sketch PDF is not an order', lgPoParse(at(500, [[300, 'מקלחו
 check('another supplier\'s purchase order is not read', lgPoSupplier(at(500, [[300, 'הזמנת רכש מספר'], [200, 'PO123456']])), null);
 check('no table header → no rows, a warning', lgPoParse(PAGE.filter(i => i.y !== 617)).rows, []);
 
+//  בן, 7/12 (L1586, PO26H019341): פריסה חדשה של אביבי — "כמות" (מ"ר) מימין ל"אורך", ת. אספקה לפני,
+//  המידות קצת מתחת לשורה, ושורת המשך "מדף זכוכית · יחידה 14". קודם: "לא נמצאו מידות" ותור בלי שם ובלי פריטים.
+const NEW = [
+  ...at(825, [[400, 'יצחק אביבי ייצור בע"מ']]), ...at(768, [[30, 'web site: www.avivi.com']]),
+  ...at(650, [[250, 'הזמנת רכש מספר PO26H019341 - הזמנת לקוח']]),
+  ...at(624, [[563, 'שורה'], [523, 'מק"ט'], [416, 'תאור מוצר'], [319, 'ת. אספקה'], [286, 'כמות'], [251, 'אורך'], [218, 'רוחב'], [183, 'יחידות'], [133, 'מחיר ליחידה'], [52, 'סה"כ מחיר']]),
+  ...at(609, [[561, '1'], [511, '102400009'], [382, 'זכוכית אקסטרה קליר 8 מ"מ ליטוש מסביב'], [321, '16/12/26'], [299, 'מ"ר'], [282, '0.48'], [153, 'ש"ח'], [138, '257.00'], [101, '123.10']]),
+  ...at(605, [[248, '963.00'], [216, '249.00'], [202, '2']]),
+  ...at(600, [[438, 'מדף זכוכית · יחידה 14']]),
+  ...at(575, [[133, 'מחיר כולל'], [101, '123.10']]),
+];
+const pn = lgPoParse(NEW);
+check('7/12 new layout: PO number read', pn.ref, 'PO26H019341');
+check('7/12 new layout: 963 × 249 × 2, m² 0.48 matches', pn.rows.map(r => [r.l, r.w, r.qty, r.m2, r.check, r.code]), [[963, 249, 2, 0.48, true, '102400009']]);
+check('7/12 new layout: description without date/m², no warnings', [pn.rows[0] && pn.rows[0].desc, pn.warnings], ['זכוכית אקסטרה קליר 8 מ"מ ליטוש מסביב', []]);
+check('7/12 new layout: "0.48 מ"ר" in one piece also works', lgPoParse(NEW.filter(i => i.str !== 'מ"ר').map(i => i.str === '0.48' ? { ...i, str: '0.48 מ"ר' } : i)).rows.map(r => [r.l, r.w, r.qty, r.m2]), [[963, 249, 2, 0.48]]);
+
 if (failed) { console.error(`\n${failed} failed`); process.exit(1); }
 console.log('\nall ok');

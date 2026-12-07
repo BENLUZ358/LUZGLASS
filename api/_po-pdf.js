@@ -55,13 +55,20 @@ function lgPoParse(items) {
   const lines = _lines(items);
   const ref = (_txt(items).match(PO_REF) || [])[1] || null;
 
-  // עמודות לפי הכותרת: "אורך" ... "כמות". המידות יושבות בשורת משנה מתחת לשורה,
-  // בטווח ה-x של העמודות האלה (קצת שמאלה מ"כמות" — שם יושב מספר היחידות)
+  // עמודות לפי הכותרת. בן, 7/12 (L1586): אביבי שינו את סדר העמודות — "כמות" (מ"ר) עברה
+  // לימין "אורך", והמידות כבר לא בשורת משנה מתחת. לכן: המידות = מספרים בין העמודות
+  // "אורך" ... "יחידות" (מכל שורות השורה, גם הראשונה), חוץ ממספר שאחריו מ"ר; מימין לשמאל = אורך, רוחב, יחידות.
   const head = lines.find(l => l.some(i => i.str === 'אורך') && l.some(i => i.str === 'רוחב'));
   if (!head) return { supplier, ref, rows: [], warnings: ['לא נמצאה כותרת הטבלה בעמוד'] };
-  const xL = head.find(i => i.str === 'אורך').x;
-  const xQ = (head.find(i => i.str === 'כמות') || head.find(i => i.str === 'רוחב')).x;
-  const inDims = i => i.x <= xL + 20 && i.x >= xQ - 30;
+  const col = w => (head.find(i => i.str === w) || {}).x;
+  const xL = col('אורך'), xW = col('רוחב'), xU = col('יחידות'), xQ = col('כמות');
+  const dimX = [xL, xW, xU].filter(x => x != null);
+  const dLo = Math.min(...dimX) - 25, dHi = Math.max(...dimX) + 25;
+  const xDesc = Math.max(xL, xQ == null ? xL : xQ) + 20;   // התאור — מימין לכל עמודות המספרים
+  //  מספר מ"ר: "0.48 מ"ר" כמחרוזת אחת, או "מ"ר" צמוד אליו משמאל או מימין (תלוי איך ה-PDF נשמר)
+  const M2W = /^מ["״]ר$/;
+  const isM2 = (l, k) => /מ"ר|מ״ר/.test(l[k].str) || (l[k + 1] && M2W.test(l[k + 1].str)) || (k > 0 && M2W.test(l[k - 1].str));
+  const inDims = (l, k) => NUM.test(l[k].str) && l[k].x >= dLo && l[k].x <= dHi && !isM2(l, k);
 
   // תחילת שורה: מספר שורה בצד ימין ומיד אחריו מק"ט
   const starts = [];
@@ -74,18 +81,21 @@ function lgPoParse(items) {
     const first = lines[li];
     const end = k + 1 < starts.length ? starts[k + 1] : lines.length;
     const code = first[1].str;
-    // תאור: הטקסט שבין הברקוד (*...*) לבין התאריך, בשורה הראשונה + שורת ההמשך
-    const desc = first.slice(2).filter(i => !/^\*.*\*$/.test(i.str) && i.x > xL + 20 && !/\d\d\/\d\d\/\d\d/.test(i.str))
+    // תאור: הטקסט שבין הברקוד (*...*) לבין התאריך, בשורה הראשונה
+    const desc = first.slice(2).filter(i => !/^\*.*\*$/.test(i.str) && i.x > xDesc && !/\d\d\/\d\d\/\d\d/.test(i.str))
       .map(i => i.str).join(' ');
-    // הכמות במ"ר בשורה הראשונה — בעמודת "כמות" (המספר הראשון משמאל ל"אורך")
-    const m2Tok = first.find(i => NUM.test(i.str) && i.x <= xL + 20 && i.x >= xQ - 30);
-    const m2 = m2Tok ? Number(m2Tok.str) : null;
-    // המידות: שלושה מספרים בטווח העמודות, בשורות המשנה בלבד
-    let dims = null;
-    for (let j = li + 1; j < end && !dims; j++) {
-      const nums = lines[j].filter(i => NUM.test(i.str) && inDims(i));
-      if (nums.length === 3) dims = nums.map(i => Number(i.str));
+    // הכמות במ"ר בשורה הראשונה — המספר הראשון (מימין) שאחריו מ"ר
+    let m2 = null;
+    for (let j = 0; j < first.length && m2 == null; j++) {
+      const t = first[j].str, mm = t.match(/^(\d+(?:\.\d+)?)\s*מ["״]ר$/);
+      if (mm) m2 = Number(mm[1]); else if (NUM.test(t) && isM2(first, j)) m2 = Number(t);
     }
+    // המידות: שלושה מספרים בעמודות אורך/רוחב/יחידות — בשורה אחת, או בכל שורות השורה יחד
+    let dims = null;
+    const pick = l => l.map((_, q) => q).filter(q => inDims(l, q)).map(q => l[q]);
+    for (let j = li; j < end && !dims; j++) { const n = pick(lines[j]); if (n.length === 3) dims = n; }
+    if (!dims) { const all = []; for (let j = li; j < end; j++) all.push(...pick(lines[j])); if (all.length === 3) dims = all; }
+    if (dims) dims = dims.sort((p, q) => q.x - p.x).map(i => Number(i.str));
     if (!dims) { warnings.push('שורה ' + first[0].str + ': לא נמצאו מידות'); return; }
     const [l, w, qty] = dims;
     const okQty = Number.isInteger(qty) && qty >= 1 && qty <= 200;
