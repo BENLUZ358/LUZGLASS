@@ -35,6 +35,8 @@ body{background:var(--bg);color:var(--text);}
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-4);margin-bottom:var(--space-3);}
 .card h2{font-size:var(--fs-base);font-weight:var(--fw-black);margin:0 0 var(--space-2);}
 .step{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;margin-bottom:var(--space-3);}
+.step[hidden]{display:none;}
+.step.usb .go{font-size:var(--fs-lg,18px);min-height:56px;}
 .step label.pick{display:inline-flex;align-items:center;gap:var(--space-2);min-height:48px;padding:0 var(--space-4);border:2px dashed var(--border);
   border-radius:var(--radius);cursor:pointer;font-weight:var(--fw-bold);background:var(--bg);}
 .step label.pick input{position:absolute;opacity:0;width:1px;height:1px;}
@@ -412,6 +414,11 @@ details.rprev[open] .rprev-open{opacity:.5;}
   <div class="pane" id="pane-imp" hidden>
   <section class="card">
     <h2>1. בחר מהדיסק-און-קי</h2>
+    <div class="step usb" id="usbStep" hidden>
+      <button class="go" id="btnUsb" type="button">🔌 USB מחובר — ייבא הכל</button>
+      <span class="note">לוקח את הכל מהדיסק-און-קי, בודק 14 ימים ושומר. בפעם הראשונה בוחרים את הדיסק-און-קי (D:) ולוחצים "אפשר".</span>
+    </div>
+    <p class="note" id="usbOr" hidden>או בחירה ידנית:</p>
     <div class="step">
       <label class="pick">📁 תיקיית DBLITE<input type="file" id="inDb" webkitdirectory multiple></label>
       <span class="got" id="gotDb">לא נבחר</span>
@@ -610,15 +617,17 @@ document.addEventListener('click', e => { if (!e.target.closest('.tmore')) tabMe
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tabMenu(false); });
 document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tabMenu(false); showTab(b.dataset.tab); } });
 
-$('inDb').addEventListener('change', e => {
-  DB = [...e.target.files].filter(f => /^(pezzi|pezzican|magaz)\.db$/i.test(f.name));
+function setDb(files) {
+  DB = [...files].filter(f => /^(pezzi|pezzican|magaz)\.db$/i.test(f.name));
   $('gotDb').textContent = DB.length ? '✓ ' + DB.map(f => f.name).join(' + ') : 'לא נמצאו Pezzi.DB / PezziCan.DB — בחר את תיקיית DBLITE';
   $('gotDb').className = 'got' + (DB.length ? ' ok' : '');
   $('btnCheck').disabled = !DB.length;
-});
-$('inDat').addEventListener('change', async e => {
-  const fs = [...e.target.files].filter(f => /^\d+\.dat$/i.test(f.name));
-  const rs = [...e.target.files].filter(f => /^M\d+\.R01$/i.test(f.name));
+}
+$('inDb').addEventListener('change', e => setDb(e.target.files));
+$('inDat').addEventListener('change', e => setDat(e.target.files));
+async function setDat(files) {
+  const fs = [...files].filter(f => /^\d+\.dat$/i.test(f.name));
+  const rs = [...files].filter(f => /^M\d+\.R01$/i.test(f.name));
   DAT = {}; R01S = [];
   await Promise.all(fs.map(async f => { const g = lgOptyShapeParse(await f.text()); if (g) DAT[f.name.replace(/\.dat$/i, '')] = g; }));
   await Promise.all(rs.map(async f => { R01S.push({ job: f.name.replace(/\.R01$/i, '').toUpperCase(), text: await f.text(), ms: Number(f.lastModified) || 0 }); }));
@@ -626,7 +635,59 @@ $('inDat').addEventListener('change', async e => {
   const any = fs.length || rs.length;
   $('gotDat').textContent = any ? '✓ ' + Object.keys(DAT).length + ' צורות' + (rs.length ? ' · ' + rs.length + ' קובצי חיתוך' : '') : 'לא נבחרו קבצי .dat';
   $('gotDat').className = 'got' + (any ? ' ok' : '');
-});
+}
+
+//  🔌 "USB מחובר — ייבא" (בן, 8/12): לחיצה אחת במקום לבחור קבצים. בפעם הראשונה בוחרים את הדיסק-און-קי,
+//  כרום זוכר אותו (IndexedDB). קורא DBLITE/Pezzi+Magaz, כל ה-.dat וה-M…R01 מהשורש, 14 ימים, בודק ושומר.
+const USB_DB = () => new Promise((ok, no) => { const r = indexedDB.open('lgOptyUsb', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function usbHandle(v) {
+  const db = await USB_DB();
+  return new Promise((ok, no) => { const tx = db.transaction('h', v === undefined ? 'readonly' : 'readwrite'), s = tx.objectStore('h');
+    const q = v === undefined ? s.get('root') : (v ? s.put(v, 'root') : s.delete('root'));
+    q.onsuccess = () => ok(v === undefined ? q.result : null); q.onerror = () => no(q.error); });
+}
+async function usbRead(root) {
+  const db = [], dat = [];
+  for await (const [n, h] of root.entries()) {
+    if (h.kind === 'file' && /^(\d+\.dat|M\d+\.R01)$/i.test(n)) dat.push(await h.getFile());
+    else if (h.kind === 'directory' && /^dblite$/i.test(n)) {
+      for await (const [m, g] of h.entries()) if (g.kind === 'file' && /^(pezzi|pezzican|magaz)\.db$/i.test(m)) db.push(await g.getFile());
+    } else if (h.kind === 'file' && /^(pezzi|pezzican|magaz)\.db$/i.test(n)) db.push(await h.getFile());   // נבחרה DBLITE עצמה
+  }
+  return { db, dat };
+}
+let usbBusy = false;
+async function usbImport() {
+  if (usbBusy) return; usbBusy = true; const b = $('btnUsb'); b.disabled = true;
+  try {
+    let root = await usbHandle().catch(() => null);
+    if (root && (await root.queryPermission({ mode: 'read' })) !== 'granted' && (await root.requestPermission({ mode: 'read' })) !== 'granted') root = null;
+    if (!root) {
+      st('בחר את הדיסק-און-קי (בדרך כלל D:) ולחץ "בחר תיקייה"');
+      try { root = await window.showDirectoryPicker({ id: 'lgOptyUsb', mode: 'read' }); }
+      catch (e) { st(e && e.name === 'AbortError' ? 'לא נבחר דיסק-און-קי' : '✗ ' + (e.message || 'לא הצלחתי לפתוח'), 'bad'); return; }
+    }
+    st('קורא מהדיסק-און-קי…');
+    let got;
+    try { got = await usbRead(root); }
+    catch (e) { await usbHandle(null).catch(() => {}); st('✗ הדיסק-און-קי לא נמצא — ודא שהוא מחובר ולחץ שוב (תתבקש לבחור אותו מחדש)', 'bad'); return; }
+    if (!got.db.some(f => /^pezzi/i.test(f.name))) {
+      await usbHandle(null).catch(() => {});
+      st('✗ לא מצאתי את התיקייה DBLITE — לחץ שוב ובחר את הדיסק-און-קי עצמו (לא תיקייה בתוכו)', 'bad'); return;
+    }
+    await usbHandle(root).catch(() => {});
+    setDb(got.db); await setDat(got.dat);
+    $('days').value = '14';
+    RES = null; await check();
+    if (!RES) return;                                   // check כבר הראה את השגיאה
+    const sv = $('btnSave');
+    if (!sv) { st('✓ נקרא מהדיסק-און-קי — אין שום דבר חדש לשמור', 'ok'); return; }
+    await saveImport(sv);
+  } catch (e) { console.error(e); st('✗ ' + (e.message || 'הייבוא נכשל'), 'bad'); }
+  finally { usbBusy = false; b.disabled = false; }
+}
+if (window.showDirectoryPicker && window.indexedDB) { $('usbStep').hidden = false; $('usbOr').hidden = false; $('btnUsb').addEventListener('click', usbImport); }
 
 //  ההזמנות הגולמיות — כי צריך את מפתח הפריט האמיתי (מערך או אובייקט) לכתיבה
 async function loadOrders() {
