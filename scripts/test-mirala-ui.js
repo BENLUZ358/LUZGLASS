@@ -86,5 +86,27 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   check('U8c checkout posts cart, ship, customer and seen total', posted && [posted.cart.length, posted.ship.city, posted.customer.phone, posted.seen_total],
     [1, 'רמת גן', '0501234567', Math.round(C.miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, prices, settings).total) + 150]);
 
+  //  U9 — מסך מעקב: #status/<token>
+  const TK = 'A'.repeat(24);
+  w = await open(catalog(), 'https://luzglass.vercel.app/mirala/#status/' + TK);
+  const view = { num: 'M-1501', name: 'דנה', total: 501, lead: 4, eta: '2026-12-14', ship: 'delivery', stageStep: 1, canCancel: true, cancelled: false,
+    items: [{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }] };
+  let cancelled = null;
+  w.fetch = async (u, o) => { u = String(u);
+    if (u.includes('a=catalog')) return { ok: true, json: async () => catalog() };
+    if (u.includes('a=status')) return { ok: true, status: 200, json: async () => view };
+    if (u.includes('a=cancel')) { cancelled = JSON.parse(o.body); return { ok: true, status: 200, json: async () => Object.assign({}, view, { cancelled: true, canCancel: false }) }; }
+    return { ok: false, json: async () => ({}) }; };
+  w.confirm = () => true;
+  await nav(w, 'home'); await nav(w, 'status/' + TK); await tick(60);
+  check('U9a status: name, order number, step 2 of 5 is "now"', [/דנה/.test($(w, '#stHead').textContent), /M-1501/.test($(w, '#stHead').textContent),
+    [...w.document.querySelectorAll('#stTl .st')].map(x => x.className.replace('st', '').trim())], [true, true, ['done', 'now', '', '', '']]);
+  check('U9b cancel shown while allowed; items listed', [$(w, '#stCancel').hidden, w.document.querySelectorAll('#stItems .citem').length], [false, 1]);
+  $(w, '#cancelBtn').click(); await tick(60);
+  check('U9c cancel sends the token, screen shows cancelled', [cancelled && cancelled.t, /בוטלה/.test($(w, '#stHead').textContent), $(w, '#stCancel').hidden], [TK, true, true]);
+  w.fetch = async u => ({ ok: false, status: 404, json: async () => ({ error: 'ההזמנה לא נמצאה' }) });
+  await nav(w, 'home'); await nav(w, 'status/' + 'B'.repeat(24)); await tick(60);
+  check('U9d unknown link → friendly message', /לא נמצאה/.test($(w, '#stHead').textContent), true);
+
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

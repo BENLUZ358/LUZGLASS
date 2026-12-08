@@ -76,5 +76,30 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   const realCat = ['4MIRM', '5MIRM', '5MIRS', '5MIRR', '6MIRM', '6MIRS'].map(code => ({ code }));
   check('P11 mirror code from the catalog: shape→MIRS, round→MIRR, rect→MIRM, 4mm shape (no 4MIRS)→4MIRM',
     [mir(), mir({ shape: 'round' }), mir({ shape: 'rect' }), mir({ thick: 4 })].map(it => M.lgMiralaMirSku(it, settings, realCat)), ['5MIRS', '5MIRR', '5MIRM', '4MIRM']);
+  //  S — מעקב וביטול
+  db = seed();
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
+  const p2 = await call(db, 'paytest', { pid: r.body.pid, ok: true }), oid = p2.body.orderId, tk = db._data.waMeta.miralaPending[r.body.pid].token;
+  check('S1 unknown token → 404', (await call(db, 'status', null, { t: 'x'.repeat(24) })).status, 404);
+  let st = await call(db, 'status', null, { t: tk });
+  check('S2a new order: step 0, can cancel, items + total, no phone', [st.status, st.body.stageStep, st.body.canCancel, st.body.items.length, st.body.total, JSON.stringify(st.body).includes('0501234567')],
+    [200, 0, true, 1, total([mir()]), false]);
+  db._data.orders[oid].stage = 'drafter';
+  check('S2b drafter → step 1, can cancel', [(await call(db, 'status', null, { t: tk })).body.stageStep, (await call(db, 'status', null, { t: tk })).body.canCancel], [1, true]);
+  db._data.orders[oid].stage = 'opty';
+  st = await call(db, 'status', null, { t: tk });
+  const cx = await call(db, 'cancel', { t: tk });
+  check('S2c opty → step 2, cannot cancel, cancel 409 and order untouched', [st.body.stageStep, st.body.canCancel, cx.status, db._data.orders[oid].stage], [2, false, 409, 'opty']);
+  db._data.orders[oid].stage = 'done';
+  check('S2d done = ready → step 3; collected → step 4', [(await call(db, 'status', null, { t: tk })).body.stageStep, (db._data.orders[oid].stage = 'collected', (await call(db, 'status', null, { t: tk })).body.stageStep)], [3, 4]);
+  db._data.orders[oid].stage = 'chash';
+  const ok = await call(db, 'cancel', { t: tk });
+  const rf = (db._data.waMeta.miralaRefunds || {})[oid] || {};
+  check('S3 cancel: order removed, copy kept, refund to do with the amount, customer told', [ok.status, db._data.orders[oid], !!db._data.waMeta.miralaCancels[oid].order, rf.amount, rf.done,
+    Object.values(db._data.waOutbox).filter(m => m.kind === 'mirala').length], [200, undefined, true, total([mir()]), false, 2]);
+  st = await call(db, 'status', null, { t: tk });
+  check('S4 after cancel: status says cancelled, cancel again 409', [st.body.cancelled, (await call(db, 'cancel', { t: tk })).status], [true, 409]);
+  check('S5 eta skips Friday/Saturday', M.lgMiralaEta(Date.UTC(2026, 11, 10, 8), 2), '2026-12-14');
+
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

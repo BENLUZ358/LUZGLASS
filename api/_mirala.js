@@ -192,3 +192,4 @@ module.exports = route;
 module.exports.handleMirala = handleMirala;
 module.exports.lgMiralaFinalize = lgMiralaFinalize;
 module.exports.lgMiralaMirSku = lgMiralaMirSku;
+module.exports.lgMiralaEta = (...a) => require('./_mirala-status').lgMiralaEta(...a);

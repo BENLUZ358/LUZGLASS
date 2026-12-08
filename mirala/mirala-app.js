@@ -389,8 +389,46 @@ $('s-checkout').addEventListener('click', e => {
 });
 $('s-checkout').addEventListener('input', e => { if (e.target.id === 'cCity') { clearTimeout(renderCo._t); renderCo._t = setTimeout(renderCo, 250); } });
 
-// ===== מצב הזמנה (שלב 5 ממלא) =====
-function renderStatus() { if (window.MiralaStatus) window.MiralaStatus(ROUTE_ARG); }
+// ===== מצב הזמנה: #status/<token> — הקישור הפרטי מהוואטסאפ =====
+const ST_STEPS = ['ההזמנה התקבלה', 'בתור לייצור', 'בחיתוך ובליטוש', 'מוכנה', 'אצלך'];
+let STV = null, ST_TOKEN = '';
+const dayHe = iso => { if (!iso) return ''; const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' }); };
+async function renderStatus() {
+  ST_TOKEN = ROUTE_ARG; STV = null; gid = 800;
+  $('stHead').innerHTML = '<h1>טוען…</h1>'; $('stTl').innerHTML = ''; $('stItems').innerHTML = ''; $('stCancel').hidden = true;
+  if (!/^[A-Za-z0-9]{24}$/.test(ST_TOKEN)) return stMissing();
+  try {
+    const r = await fetch(API('status', '&t=' + ST_TOKEN)); const j = await r.json();
+    if (!r.ok || !j || j.error) return stMissing(j && j.error);
+    STV = j; drawStatus();
+  } catch (e) { $('stHead').innerHTML = '<h1>אין חיבור</h1><p>נסו לרענן את הדף.</p>'; }
+}
+function stMissing(msg) { $('stHead').innerHTML = `<h1>ההזמנה לא נמצאה</h1><p>${esc(msg && msg !== 'ההזמנה לא נמצאה' ? msg : 'בדקו שהקישור מההודעה בוואטסאפ הועתק בשלמותו, או כתבו לנו.')}</p>`; }
+function drawStatus() {
+  const v = STV, last = v.ship === 'pickup' ? 'נאספה' : 'אצלך';
+  $('stHead').innerHTML = v.cancelled
+    ? `<div class="eyebrow">הזמנה ${esc(v.num)}</div><h1>ההזמנה בוטלה</h1><p>הכסף יחזור לכרטיס שבו שילמת. שאלות — כתבו לנו בוואטסאפ.</p>`
+    : `<div class="eyebrow">הזמנה ${esc(v.num)}</div><h1>תודה, ${esc(v.name)}!</h1><p>שמרנו את ההזמנה. הקישור הזה נשלח אליך גם בוואטסאפ.</p>`;
+  $('stTl').innerHTML = v.cancelled ? '' : ST_STEPS.map((t, i) => {
+    const cls = i < v.stageStep ? 'done' : i === v.stageStep ? 'now' : '';
+    const sub = i === 1 && v.stageStep <= 1 && v.eta ? `צפי מוכן: ${dayHe(v.eta)}` : i === 3 && v.stageStep === 3 ? (v.ship === 'pickup' ? 'מחכה לך במפעל' : 'נתאם איתך משלוח בוואטסאפ') : '';
+    return `<div class="st ${cls}"><b>${i === 4 ? last : t}</b>${sub ? `<span>${sub}</span>` : ''}</div>`; }).join('');
+  $('stTl').parentElement.hidden = !!v.cancelled;
+  $('stItems').innerHTML = (v.items || []).map((c, i) => { const l = itemLine(c); return `<div class="citem" ${i ? 'style="border-top:1px solid var(--muted)"' : ''}><div class="th">${l.art}</div><div class="tx"><b>${l.t}</b>${l.d}</div></div>`; }).join('');
+  $('stCancel').hidden = !v.canCancel;
+}
+$('cancelBtn').onclick = async () => {
+  if (!STV || !STV.canCancel) return;
+  if (!confirm(`לבטל את ההזמנה? הכסף (${fmt(STV.total)}) יחזור לכרטיס.`)) return;
+  const b = $('cancelBtn'); b.disabled = true;
+  try {
+    const r = await fetch(API('cancel'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: ST_TOKEN }) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j && j.cancelled) { STV = j; drawStatus(); toast('ההזמנה בוטלה'); }
+    else { toast((j && j.error) || 'לא הצלחנו לבטל — כתבו לנו בוואטסאפ'); renderStatus(); }
+  } catch (e) { toast('אין חיבור. נסו שוב.'); }
+  b.disabled = false;
+};
 
 // ===== עזרה + תפריט =====
 function renderHelp() {
