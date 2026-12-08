@@ -1230,6 +1230,12 @@ function lgNormalizeOrder(o) {
     drafterBatch:  o.drafterBatch ?? null,
     drafterHold:   o.drafterHold ?? null,
     source:        o.source       || 'sketch',
+    // הזמנה מאתר Mirala (בן, 8/12) — סיכום לתצוגה בלבד; בלי קישור המעקב (token)
+    mirala:        o.mirala ? {
+      num:       String(o.mirala.num || ''), total: Number(o.mirala.total) || 0, shipPrice: Number(o.mirala.shipPrice) || 0,
+      ship:      o.mirala.ship || {}, email: String(o.mirala.email || ''), biz: o.mirala.biz || null, paidAt: Number(o.mirala.paidAt) || 0,
+      phone:     String((o.manualNotify && o.manualNotify.phone) || ''),
+    } : null,
     // סקיצה שהגיעה ב-WhatsApp (source:'whatsapp') — אפיון 2026-10-04 §4.
     // נכתבים רק בשרת, ונקראים בתור: פילטר לקוח, "לא מזוהה", ו"טופל וטרם
     // נשלח עדכון". waPage/waPages — עמוד מתוך PDF; בתמונה 1/1.

@@ -36,5 +36,13 @@ const tick = () => new Promise(r => setTimeout(r, 20));
   check('U5 saved: numbers as numbers, table sku shown, site still off', [m.prices && m.prices.mir[5].rect, m.prices && m.prices.tbl['08S'], m.settings && m.settings.tblSkus['08S'], m.settings && m.settings.on],
     [500, { plain: 380, temp: 520, shapeAdd: 0 }, true, false]);
   check('U6 after save the bar is gone', $('#mirBar').textContent.trim(), '');
+  //  U7 — החזרים לביצוע (הזמנה שבוטלה באתר)
+  db._data.waMeta = { miralaRefunds: { o1: { amount: 501, num: 'M-1501', name: 'דנה כהן', phone: '0501234567', paidAt: 1, at: 2, done: false },
+    o2: { amount: 90, num: 'M-1400', name: 'ישן', at: 1, done: true } } };
+  w.eval(`pick('__mir')`); await tick(); await tick();
+  const rf = $('#mirRefunds');
+  check('U7 open refunds listed (done ones hidden)', [!!rf, rf && /M-1501/.test(rf.textContent), rf && /₪501/.test(rf.textContent), rf && /M-1400/.test(rf.textContent)], [true, true, true, false]);
+  $('[aria-label="הוחזר M-1501"]').click(); await tick(); await tick();
+  check('U7b "returned" marks it done and it leaves the list', [db._data.waMeta.miralaRefunds.o1.done, !!db._data.waMeta.miralaRefunds.o1.doneAt, !$('#mirRefunds')], [true, true, true]);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

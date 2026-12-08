@@ -129,6 +129,8 @@ ${BUSINESS}`;
   //  התראת תקלה לבן (_agent-ben.js) — מייל פנימי, הטקסט קבוע של המערכת
   if (kind === 'agent-alarm') return extra.join('\n');
   //  הודעה כללית ללקוח פורטל (בן, 24/11) — השורות כמו שהן, כולל שורות ריקות בין פסקאות
+  //  Mirala (בן, 8/12): הנוסח כולו מוכן ב-_mirala-msg.js
+  if (kind === 'mirala') return (extraLines || []).map(s => String(s == null ? '' : s)).join('\n').trim();
   if (kind === 'notice') return (extraLines || []).map(s => String(s == null ? '' : s)).join('\n').trim();
   //  סקיצות בלי חשבונית (בן, 27/11): הרשימה — שם הסקיצה, או מספר ההזמנה כשאין שם.
   //  לקוח הובלות → "בהובלה הבאה"; שבר בחיסום → "שימו לב" (extraLines מ-_broken.js);

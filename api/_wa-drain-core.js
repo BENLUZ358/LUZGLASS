@@ -209,6 +209,11 @@ async function drainKeys(db, provider, keys, by, started, budgetMs = BUDGET_MS) 
         if (o && o.source === 'manual') { firstId = id; order = o; break; }
       }
     }
+    //  Mirala (בן, 8/12): הזמנה שבוטלה מהאתר כבר נמחקה — הודעת הביטול נפתרת מהעותק
+    if (!order && entry.kind === 'mirala' && firstId) {
+      const c = (await db.ref('waMeta/miralaCancels/' + firstId).once('value')).val();
+      if (c && c.order && c.order.mirala) order = c.order;
+    }
     //  המזהה מהנתיב (הרשומה הידנית נמצאת לפיו)
     if (order) order = { ...order, id: firstId };
 
@@ -254,6 +259,10 @@ async function drainKeys(db, provider, keys, by, started, budgetMs = BUDGET_MS) 
       : entry.kind === 'sketches-only' ? await _sendSketchesOnly(db, provider, live.phone, entry)
       : zgFiles ? await provider.sendFiles({ to: live.phone, kind: entry.kind, clientName: entry.clientName,
                                              orderNums: entry.orderNums, sketchNames: entry.sketchNames || [], files: zgFiles })
+      : order.mirala && entry.kind === 'ready'
+        //  Mirala (בן, 8/12): "מוכן" ללקוח מהאתר — בנוסח Mirala עם קישור המעקב, בלי שם המפעל
+        ? await provider.send({ to: live.phone, kind: 'mirala', clientName: entry.clientName, orderNums: entry.orderNums, sketchNames: [],
+                                extraLines: require('./_mirala-msg').lgMiralaMsg('ready', order).split('\n') })
       : await provider.send({
       to:          live.phone,
       kind:        entry.kind,

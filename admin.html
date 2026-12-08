@@ -484,7 +484,7 @@ body.bc.bc-all .badge{border-radius:12px;}
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-  <script src="firebase-db.js?v=20261207m"></script>
+  <script src="firebase-db.js?v=20261208a"></script>
   <script src="change-password.js?v=20261206b"></script>
   <script src="workday-remind.js?v=20261114"></script>
   <script src="order-attachments.js?v=20261112"></script>
@@ -1146,6 +1146,7 @@ function openMod(id) {
         <button type="button" id="modPrintSkBtn" class="mit-lbl-all" onclick="modPrintSketch()">🖨 הדפס</button></div>
       <img data-sketch-for="${lgEsc(String(o.id))}" alt="סקיצת ההזמנה" class="mimg"/>
     </div>` : ''}
+    ${_miralaBox(o)}
     ${lgOrderInvoiceDocs(o).length ? `<div class="msec" id="modInv"><div class="msec-t">חשבונית</div>
       <div id="modInvBody" style="font-size:13px;color:var(--muted)">טוען…</div></div>` : ''}
     <div class="msec" id="mStage">
@@ -1323,6 +1324,22 @@ async function lgPrintSketchImg(o, img, btn, label){
     showToast('✓ הסקיצה נשלחה למדפסת Brother');
   } catch (e) { console.error('sketch print:', e); showToast('⚠️ ההדפסה לא נשלחה: ' + (e.message || '')); }
   finally { if (btn) setTimeout(() => { btn.disabled = false; btn.textContent = label || '🖨 הדפס'; }, 3000); }
+}
+
+// ── 🛒 הזמנה מאתר Mirala (בן, 8/12) ──
+function _miralaTag(o){
+  if (!o || !o.mirala) return '';
+  return `<span class="tag" title="הזמנה ששולמה באתר Mirala" style="background:rgba(161,98,7,0.14);color:#8a5a06">🛒 אתר ${lgEsc(o.mirala.num || '')}</span>`;
+}
+function _miralaBox(o){
+  const m = o && o.mirala; if (!m) return '';
+  const sh = m.ship || {}, ph = String(m.phone || '');
+  const where = sh.kind === 'pickup' ? 'איסוף עצמי'
+    : `משלוח: ${lgEsc(sh.city || '')}, ${lgEsc(sh.street || '')}${sh.floor ? ', קומה ' + lgEsc(sh.floor) : ''}${sh.lift ? ', מעלית: ' + lgEsc(sh.lift) : ''}`;
+  const wa = /^05\d{8}$/.test(ph) ? `<a href="https://wa.me/972${ph.slice(1)}" target="_blank" rel="noopener">💬 ${lgEsc(ph)}</a>` : lgEsc(ph || '—');
+  return `<div class="msec" id="modMirala"><div class="msec-t">🛒 הזמנה מהאתר ${lgEsc(m.num || '')}</div>
+    <div style="font-size:14px;line-height:1.8">שולם: <b>₪${Math.round(m.total || 0)}</b>${m.shipPrice ? ' (כולל משלוח ₪' + Math.round(m.shipPrice) + ')' : ''}<br>
+    ${where}<br>טלפון: ${wa}${m.email ? '<br>מייל: ' + lgEsc(m.email) : ''}${m.biz ? '<br>חשבונית לעסק: ' + lgEsc(m.biz.name || '') + ' ח.פ ' + lgEsc(m.biz.id || '') : ''}</div></div>`;
 }
 
 // ── 🧾 חשבונית בלוח (בן, 19/11) ──
@@ -2088,6 +2105,7 @@ function card(o) {
     <div class="c-client">${lgEsc(o.orderClient||'לקוח')}</div>
     <div class="c-name">${lgEsc(o.sketchName||o.type||'—')}</div>
     <div class="c-tags">
+      ${_miralaTag(o)}
       ${_invTag(o)}
       ${lgNotInRepTag(o)}
       ${subBadge}
@@ -2360,7 +2378,7 @@ function renderTable(){
                onchange="invToggle('${o.id}','${lgJsStr(o.orderClient||'')}',event)">`
           : (i+1)
       }</td>
-      <td class="ot-client"><strong>${lgEsc(o.orderClient||'—')}</strong>${_invTag(o) ? ' ' + _invTag(o) : ''}${lgNotInRepTag(o) ? ' ' + lgNotInRepTag(o) : ''}${o.isTest?' <span class="tag" style="background:rgba(184,146,42,0.18);color:var(--gold-text)">🧪 פיקטיבית</span>':''}</td>
+      <td class="ot-client"><strong>${lgEsc(o.orderClient||'—')}</strong>${_miralaTag(o) ? ' ' + `${_miralaTag(o)}` : ''}${_invTag(o) ? ' ' + _invTag(o) : ''}${lgNotInRepTag(o) ? ' ' + lgNotInRepTag(o) : ''}${o.isTest?' <span class="tag" style="background:rgba(184,146,42,0.18);color:var(--gold-text)">🧪 פיקטיבית</span>':''}</td>
       <td class="ot-num" style="font-size:12px;color:var(--muted)">${lgEsc(o.orderNum||'—')}<br><span style="font-size:12px">${lgEsc(o.sketchName||'')}</span></td>
       <td class="ot-type" style="font-size:12px">${lgEsc(o.type)}</td>
       <td class="ot-glass"><span class="tag tg">${lgEsc(o.glass)}</span></td>

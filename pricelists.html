@@ -133,7 +133,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="firebase-db.js?v=20261207m"></script>
+<script src="firebase-db.js?v=20261208a"></script>
 <script src="pricelists-logic.js?v=20261202a"></script>
 <script src="mirala-core.js?v=20261208a"></script>
 <script src="mirala-admin.js?v=20261208a"></script>
@@ -513,6 +513,7 @@ async function renderMir(){
       .mon{background:#ecf8ef;border-color:#8fcf9d}.moff{background:#fff7e6;border-color:#f0c36d}</style>
     <div class="mh"><div style="flex:1"><h2>🛒 Mirala — אתר ללקוחות פרטיים</h2>
       <div class="sub">מחירים למ"ר, כולל מע"מ. כל שינוי נשמר רק בלחיצה על "שמור".</div></div></div>
+    <div id="mirRefHost"></div>
     <div class="mbox ${S.on ? 'mon' : 'moff'}">
       ${mirChk('S.on', S.on, S.on ? '🟢 האתר פתוח ללקוחות' : '🟡 האתר סגור ללקוחות')}
       <div class="mgrid" style="align-items:flex-end">
@@ -556,7 +557,24 @@ async function renderMir(){
       <button class="btn" onclick="MIR.S.lacobel.push({name:'',code:'',hex:'#000000'});renderMir()">＋ צבע</button></div>
     <div class="mbox"><h3>דוגמה — מה הלקוח רואה</h3><div id="mirPrev"></div></div>
     <div id="mirBar"></div>`;
-  mirFilter(); mirPreview(); mirBar();
+  mirFilter(); mirPreview(); mirBar(); mirRefunds();
+}
+//  החזרים לביצוע (בן, 8/12): הזמנה שהלקוח ביטל באתר — הכסף מוחזר ידנית אצל חברת הסליקה, ואז "הוחזר"
+async function mirRefunds(){
+  const host = $('mirRefHost'); if(!host) return;
+  let all = {};
+  try { all = (await _lgDb.ref('waMeta/miralaRefunds').once('value')).val() || {}; } catch(e) { return; }
+  const open = Object.entries(all).filter(([, r]) => r && !r.done).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+  if(!$('mirRefHost')) return;
+  $('mirRefHost').innerHTML = !open.length ? '' : `<div class="mbox moff" id="mirRefunds"><h3>💸 להחזיר כסף — ${open.length === 1 ? 'הזמנה אחת בוטלה' : open.length + ' הזמנות בוטלו'}</h3>
+    ${open.map(([id, r]) => `<div class="mgrid" style="align-items:center;margin:8px 0">
+      <div style="flex:1;font-size:15px"><b>${E(r.num || '')}</b> · ${E(r.name || '')} · ${E(r.phone || '')}<br>להחזיר <b>₪${Math.round(Number(r.amount) || 0)}</b> לכרטיס, אצל חברת הסליקה${r.hsSent ? '<br>⚠️ ההזמנה כבר נשלחה לחשבשבת — לבטל גם שם' : ''}</div>
+      <button class="btn" aria-label="הוחזר ${E(r.num || id)}" onclick="mirRefundDone('${E(id)}')">✓ הוחזר</button></div>`).join('')}</div>`;
+}
+async function mirRefundDone(id){
+  if(!confirm('הכסף הוחזר ללקוח?')) return;
+  await _lgDb.ref('waMeta/miralaRefunds/' + id).update({ done: true, doneAt: Date.now() });
+  mirRefunds();
 }
 function mirFilter(){
   const w = String(mirq || '').toLowerCase().trim().split(/\s+/).filter(Boolean);

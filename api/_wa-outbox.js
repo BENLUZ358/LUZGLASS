@@ -299,7 +299,8 @@ async function lgWaPending(db, limit, base) {
 //  הדילוג "כבר נשלחה הודעת מוכן לאיסוף".
 //  'sketches-received' (מרכזן, 10/11) — לעולם לא 'whatsapp': זה השדה של "מוכן לאיסוף"
 const _LG_WA_STAMP = { dispatched: 'whatsappDispatch', 'sketches-handled': 'sketchAck', invoice: 'whatsappInvoice',
-                       'sketches-received': 'intakeAck', 'sketches-only': 'sketchesOnlyWa' };
+                       'sketches-received': 'intakeAck', 'sketches-only': 'sketchesOnlyWa',
+                       mirala: 'miralaWa' };   // Mirala (בן, 8/12) — לא נוגע בסימון 'מוכן'
 function lgWaStampField(kind) { return _LG_WA_STAMP[kind] || 'whatsapp'; }
 
 module.exports = {

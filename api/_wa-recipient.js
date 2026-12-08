@@ -250,7 +250,8 @@ async function resolveRecipientWa(db, order, kind) {
   if (order && order.source === 'manual') {
     const M = require('./_manual-order');
     const acct = order.customerId ? String(order.customerId) : null;
-    if (!M.LG_MANUAL_KINDS.includes(kind))
+    //  Mirala (בן, 8/12): הודעות האתר (התקבלה / בוטלה) — רק להזמנה שבאה מהאתר
+    if (!M.LG_MANUAL_KINDS.includes(kind) && !(kind === 'mirala' && order.mirala))
       return { phone: '', source: 'manual-kind-blocked', accountKey: acct, linked: false, channel: 'whatsapp' };
     //  רשומה של כרטיס אחר = כאילו אין רשומה (הגנה כפולה)
     const rec = await M.lgManualRecFor(db, order);
