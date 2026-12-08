@@ -39,22 +39,37 @@ const tick = () => new Promise(r => setTimeout(r, 30));
   check('dialog lists the 3 glasses + warns the note was printed', [dlg().querySelectorAll('[data-k]').length, /כבר הודפסה/.test(dlg().textContent)], [3, true]);
   const q = dlg().querySelector('[data-q]'); q.value = '2000x452'; q.dispatchEvent(new w.Event('input'));
   check('search by size (either way round) leaves only משה לוי', [...dlg().querySelectorAll('[data-txt]')].filter(x => x.style.display !== 'none').length, 1);
-  //  אופטי-ווי → חוזר לממתין
+  //  בן, 8/12: הסרה = יורדת לגמרי (לא חוזרת לממתין) ונשמרת ב"🗑 הוסרו מדוחות"
   dlg().querySelector('[data-k="M9_1"]').click();
-  check('asks: back to pending / remove for good', [!!dlg().querySelector('[data-m="back"]'), !!dlg().querySelector('[data-m="del"]')], [true, true]);
-  dlg().querySelector('[data-m="back"]').click();
-  for (let i = 0; i < 40 && dlg().querySelectorAll('[data-k]').length !== 2; i++) await tick();
+  check('asks with one remove button (no "back to pending")', [!!dlg().querySelector('[data-m="back"]'), !!dlg().querySelector('[data-m="del"]')], [false, true]);
   const B = () => db._data.meta.optyRepBatches['5909'];
   const keysOf = b => (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).map(r => r.key);
-  check('opty glass out of report, back in pending', [keysOf(B()), (B().keys || {}).M9_1, w.eval('repPending().map(r => r.key)')], [['m_z', 'b_o1_0'], undefined, ['M9_1']]);
-  //  ידני → הורד לגמרי
-  dlg().querySelector('[data-k="m_z"]').click(); dlg().querySelector('[data-m="del"]').click();
-  for (let i = 0; i < 40 && dlg().querySelectorAll('[data-k]').length !== 1; i++) await tick();
-  check('manual glass removed for good, not in pending', [keysOf(B()), w.eval('repPending().map(r => r.key)')], [['b_o1_0'], ['M9_1']]);
-  //  שבר → ממתין, הסימון על ההזמנה מתעדכן
-  dlg().querySelector('[data-k="b_o1_0"]').click(); dlg().querySelector('[data-m="back"]').click();
-  for (let i = 0; i < 40 && !/אין זכוכיות בדוח הזה/.test(dlg().textContent); i++) await tick();
-  check('broken back → pending manual row + order mark "pending"', [keysOf(B()).length, Object.values(db._data.meta.optyRepPending.manual).map(m => m.src + ':' + m.orderId), db._data.orders.o1.brokenChisum[0].optyRepNo], [0, ['broken:o1'], 'pending']);
-  check('every removal is logged on the report', Object.values(B().removed).map(x => x.row.key + ':' + x.mode), ['M9_1:back', 'm_z:del', 'b_o1_0:back']);
+  const RM = () => Object.values(db._data.meta.optyRepRemoved || {}).map(x => x.row.key + '@' + x.from).sort();
+  for (const k of ['M9_1', 'm_z', 'b_o1_0']) {
+    if (k !== 'M9_1') dlg().querySelector(`[data-k="${k}"]`).click();
+    const n = dlg().querySelectorAll('[data-k]').length;
+    dlg().querySelector('[data-m="del"]').click();
+    for (let i = 0; i < 40 && dlg().querySelectorAll('[data-k]').length !== n - 1; i++) await tick();
+  }
+  check('all 3 out of the report, nothing came back to pending', [keysOf(B()), w.eval('repPending().length')], [[], 0]);
+  check('all 3 kept in "removed from reports"', RM(), ['M9_1@5909', 'b_o1_0@5909', 'm_z@5909'].sort());
+  check('broken order mark = skip while removed', db._data.orders.o1.brokenChisum[0].optyRepNo, 'skip');
+  check('every removal is logged on the report', Object.values(B().removed).map(x => x.row.key + ':' + x.mode), ['M9_1:del', 'm_z:del', 'b_o1_0:del']);
+  doc.querySelector('.rask [data-a="no"]').click();
+  for (let i = 0; i < 40 && !doc.querySelector('[data-rrmv]'); i++) await tick();
+  check('button "🗑 הוסרו מדוחות (3)"', (doc.querySelector('[data-rrmv]') || {}).textContent, '🗑 הוסרו מדוחות (3)');
+  //  M9_1 → בחזרה לדוח 5909
+  const openRm = async () => { doc.querySelector('[data-rrmv]').click(); await tick(); return dlg(); };
+  const pick = (d, key) => { const list = w.eval('lgOptyRemovedList(REPRM)'); const i = list.findIndex(x => x.row.key === key); d.querySelector(`[data-i="${i}"]`).checked = true; };
+  let d = await openRm(); pick(d, 'M9_1'); d.querySelector('[data-to]').value = '5909'; d.querySelector('[data-a="go"]').click();
+  for (let i = 0; i < 60 && RM().length !== 2; i++) await tick(); await tick(); await tick();
+  check('M9_1 back in report 5909 (same report), off the list', [keysOf(B()), RM()], [['M9_1'], ['b_o1_0@5909', 'm_z@5909']]);
+  //  ידני + שבר → ממתין
+  for (let i = 0; i < 40 && !doc.querySelector('[data-rrmv]'); i++) await tick();
+  d = await openRm(); pick(d, 'm_z'); pick(d, 'b_o1_0'); d.querySelector('[data-to]').value = 'pend'; d.querySelector('[data-a="go"]').click();
+  for (let i = 0; i < 60 && RM().length; i++) await tick();
+  await tick(); await tick();
+  check('manual + broken → pending, order mark "pending", list empty', [w.eval('repPending().map(r => r.src + ":" + r.client).sort()'), db._data.orders.o1.brokenChisum[0].optyRepNo, RM()],
+    [['broken:בית', 'manual:טום גלאס'], 'pending', []]);
   if (failed) { console.error(`\n${failed} failed`); process.exit(1); } else console.log('\nall passed');
 })().catch(e => { console.error(e); process.exit(1); });

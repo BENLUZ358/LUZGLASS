@@ -236,4 +236,16 @@ check('NR6 marked optyRepNo / skip → not listed', R.lgOptyMissingFromReports([
   check('BK6 hidden rows skipped; search text has order#, shape, size both ways', [L.length, /l1/.test(L[0].txt) && /501/.test(L[0].txt) && /700x500/.test(L[0].txt)], [5, true]);
   check('BK7 order not cut yet → cannot break', R.lgOptyRepBreakList([{ key: 'M9_1', src: 'opty', job: 'M9' }], { M9: { pieces: { 1: { shape: '7' } } } }, O)[0].why, 'ההזמנה עוד לא נחתכה');
 }
+//  🗑 הוסרו מדוחות (בן, 8/12)
+{
+  const rmB = R.lgOptyBatchRemove(RB, 'M9_1', 'del', meta).batch;
+  const back = R.lgOptyRemovedToBatch(rmB, RB.rows[0], { at: 5, by: 'ben' });
+  check('RV1 re-add to the same report it was removed from', [back.added, back.batch.rows.length, back.batch.keys.M9_1, back.batch.rows[3].addedBy], [true, 4, true, 'ben']);
+  check('RV2 already in report → not twice', [R.lgOptyRemovedToBatch(RB, RB.rows[0], {}).added, R.lgOptyRemovedToBatch(RB, RB.rows[0], {}).batch.rows.length], [false, 4]);
+  check('RV3 into another report', R.lgOptyRemovedToBatch({ no: 5914, rows: {}, keys: {} }, RB.rows[1], {}).batch.rows.map(r => r.key), ['m_z']);
+  check('RV4 list newest first, skips empty', R.lgOptyRemovedList({ a: { row: { key: 1 }, at: 1 }, b: { row: { key: 2 }, at: 9 }, c: null }).map(x => x.id), ['b', 'a']);
+  check('RV5 x_ row to pending keeps order link', [R.lgOptyRowToPend({ key: 'x_o5_2', src: 'manual', orderId: 'o5', idx: 2, w: 1, h: 2, chisum: true }, {}).miss, R.lgOptyRowToPend({ src: 'manual', w: 1, h: 2, ow: 9, oh: 8 }, {}).ow], [true, 9]);
+  const ord = [{ id: 'o5', stage: 'chisum', createdAt: Date.now(), stationManualAt: 1, items: [{ chisum: true, w: 300, h: 400 }, null, { chisum: true, w: 777, h: 888 }] }];
+  check('RV6 removed on purpose → not "missing from reports"', [R.lgOptyMissingFromReports(ord, { inStation: ['o5'] }).length, R.lgOptyMissingFromReports(ord, { inStation: ['o5'], removed: [{ key: 'x_o5_2', orderId: 'o5', idx: 2 }] }).map(x => x.idx)], [2, [0]]);
+}
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

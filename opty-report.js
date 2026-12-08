@@ -232,7 +232,7 @@ function lgOptyPendingRows(jobs, mats, pend, batches, legacy) {
 //  זכוכית לחיסום בתחנה / בחיסום שלא נמצאת בשום דוח ולא בממתין. "לא בדוח" רק אם כל הבדיקות אומרות לא:
 //  (1) החיתוך באופטי-ווי (עבודה_מיקום) לא בשום דוח ולא בממתין, (2) אין שורה שסומנה עם ההזמנה והפריט,
 //  (3) אין זכוכית באותה מידה לאותו לקוח בדוחות / בממתין (lgOptyRepDupes). שבר בטיפול — לא כאן (יש לו רשימה משלו).
-//  opts: { inStation: [orderId], pending: rows, batches, jobs, now, days (45), mats }
+//  opts: { inStation: [orderId], pending: rows, batches, jobs, now, days (45), mats, removed: rows }
 //  מפתח שורה בדוח = <עבודה>_<מספר החתיכה באופטי-ווי>. זכוכית מחוברת בצורה (optyShape) → מוצאים את החתיכה בעבודה.
 //  המידות באופטי-ווי שונות לפעמים מההזמנה (232×2002 מול 210×2000), ולכן החיבור קודם למידה.
 //  רק מה שנחתך מאז שהדוחות התחילו (LG_REP_START_DAY) — לפני כן הדוחות היו ידניים.
@@ -250,6 +250,7 @@ function lgOptyMissingFromReports(orders, opts) {
   const keys = new Set(), oi = new Set();
   const see = r => { if (!r) return; if (r.key) keys.add(String(r.key)); if (r.orderId && r.idx !== '' && r.idx != null) oi.add(String(r.orderId) + '_' + r.idx); };
   pend.forEach(see);
+  (o.removed || []).forEach(see);   //  הוסר מדוח בכוונה (בן, 8/12) — לא 'חסר'
   Object.values(bat).forEach(b => { if (b) (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).forEach(see); });
   const out = [];
   (orders || []).forEach(ord => {
@@ -548,19 +549,40 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
   b.rows = rows; b.keys = b.keys || {};
   const back = mode === 'back';
   if (back || row.src !== 'opty') delete b.keys[key];
-  let pend = null;
-  if (back && row.src !== 'opty') {
-    const kind = row.triplex ? 'triplex' : row.cnc ? 'cnc' : row.paint ? 'paint' : 'chisum';
-    pend = { w: row.w, h: row.h, qty: Number(row.qty) || 1, glass: row.glass || '', client: row.client || '', name: row.name || '', kind,
-      color: row.paint && row.paint !== 'צבע' ? row.paint : '', at: m.at || Date.now(), by: m.by || '' };
-    if (row.src === 'broken') Object.assign(pend, { src: 'broken', orderId: row.orderId || '', idx: row.idx != null ? row.idx : '' });
-  }
+  const pend = back && row.src !== 'opty' ? lgOptyRowToPend(row, m) : null;
   b.removed = Object.assign({}, b.removed, { [m.id || ('r' + (m.at || Date.now()))]: { row, mode: back ? 'back' : 'del', at: m.at || Date.now(), by: m.by || '' } });
   return { batch: b, row, pend };
 }
 
+//  שורת דוח ידנית/שבר → שורה ידנית בממתין (אותם נתונים). אופטי-ווי לא צריך — היא חוזרת לבד כשהמפתח יורד מהדוח
+function lgOptyRowToPend(row, meta) {
+  const m = meta || {}, kind = row.triplex ? 'triplex' : row.cnc ? 'cnc' : row.paint ? 'paint' : 'chisum';
+  const pend = { w: row.w, h: row.h, qty: Number(row.qty) || 1, glass: row.glass || '', client: row.client || '', name: row.name || '', kind,
+    color: row.paint && row.paint !== 'צבע' ? row.paint : '', at: m.at || Date.now(), by: m.by || '' };
+  if (Number(row.ow) > 0) Object.assign(pend, { ow: row.ow, oh: row.oh });
+  if (row.src === 'broken') Object.assign(pend, { src: 'broken', orderId: row.orderId || '', idx: row.idx != null ? row.idx : '' });
+  else if (row.orderId && row.idx !== '' && row.idx != null) Object.assign(pend, { src: 'manual', miss: true, orderId: row.orderId, idx: row.idx });
+  return pend;
+}
+//  ─── 🗑 הוסרו מדוחות (בן, 8/12: "שיימחק לגמרי ולא יפתח חדש, ושיהיה לי בטיוטה מה שביטלתי — להוסיף לדוח מסוים בלחיצה") ───
+//  meta/optyRepRemoved/<id> = { row, from, at, by }. החזרה לדוח שיצא: השורה נכנסת לדוח עם אותו מפתח (גם לאותו דוח שממנו הוסרה).
+//  מחזיר עותק חדש של הדוח; added=false אם השורה כבר בדוח
+function lgOptyRemovedToBatch(batch, row, meta) {
+  const b = JSON.parse(JSON.stringify(batch || {})), m = meta || {};
+  const rows = (Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})).filter(Boolean);
+  b.keys = b.keys || {};
+  if (rows.some(r => r.key === row.key)) { b.rows = rows; b.keys[row.key] = true; return { batch: b, added: false }; }
+  rows.push(Object.assign({}, row, { addedAt: m.at || Date.now(), addedBy: m.by || '' }));
+  b.rows = rows; b.keys[row.key] = true;
+  return { batch: b, added: true };
+}
+//  רשימת "הוסרו מדוחות" — החדש למעלה
+function lgOptyRemovedList(removed) {
+  return Object.entries(removed || {}).filter(([, v]) => v && v.row).map(([id, v]) => Object.assign({ id }, v)).sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
+  module.exports = { lgOptyBatchRemove, lgOptyRowToPend, lgOptyRemovedToBatch, lgOptyRemovedList, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
     lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepFilter, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyGlassHe, lgOptyRepBreakList, lgOptyRepBreakLabel,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }
