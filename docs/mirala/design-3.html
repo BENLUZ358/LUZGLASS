@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FAF7F2">
+<title>Mirala — מראות וזכוכית בדיוק במידה שלך</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Assistant:wght@400;600;700;800&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FAF7F2; --surface:#FFFFFF; --muted:#F2ECE3; --line:#E7DFD3;
+  --ink:#1C1917; --ink2:#57534E; --ink3:#6E655C;
+  --brass:#A16207; --brass-2:#C9A66B; --brass-bg:#F6EBD7;
+  --ok:#2F6B4F; --bad:#B42318;
+  --r-sm:12px; --r:18px; --r-lg:26px;
+  --sh:0 1px 2px rgba(28,25,23,.04),0 6px 20px rgba(28,25,23,.06);
+  --nav-h:68px; --ease:cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+a.cta{text-decoration:none}
+html{scroll-behavior:smooth}
+body{font-family:Assistant,system-ui,sans-serif;font-size:16px;line-height:1.55;background:var(--bg);color:var(--ink);padding-bottom:calc(var(--nav-h) + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:'Frank Ruhl Libre',serif;font-weight:700;line-height:1.15;letter-spacing:-.2px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;color:inherit}
+.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px}
+@media (min-width:900px){.wrap{max-width:1040px}}
+:focus-visible{outline:2px solid var(--brass);outline-offset:3px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* header */
+.hdr{position:sticky;top:0;z-index:20;background:rgba(250,247,242,.9);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
+.hdr.sc{border-color:var(--line)}
+.hdr .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:26px;letter-spacing:5px;direction:ltr}
+.hbtn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;position:relative}
+.hbtn:active{background:var(--muted)}
+.badge{position:absolute;top:6px;left:6px;min-width:18px;height:18px;border-radius:9px;background:var(--brass);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+
+/* bottom nav */
+.bnav{position:fixed;bottom:0;inset-inline:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.bnav .in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);height:var(--nav-h)}
+.bnav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--ink3);text-decoration:none;font-weight:600;position:relative}
+.bnav a.on{color:var(--ink)}
+.bnav a.on::before{content:"";position:absolute;top:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--brass)}
+
+/* screens */
+.scr{display:none;animation:in .32s var(--ease)}
+.scr.on{display:block}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* home */
+.hero{padding:26px 0 8px}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:1.5px;color:#7E5205}
+.hero h1{font-size:40px;margin:8px 0 12px}
+.hero p{color:var(--ink2);font-size:17px;max-width:34ch}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:0 26px;border-radius:16px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;transition:transform .15s var(--ease),background .2s}
+.cta:active{transform:scale(.98)}
+.cta.brass{background:var(--brass)}
+.cta.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.cta.full{width:100%}
+.hero .cta{margin-top:22px}
+.stage{margin:26px 0 6px;border-radius:var(--r-lg);background:linear-gradient(180deg,#EFE6D8,#F7F1E7);height:300px;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;gap:26px;padding-bottom:58px}
+.stage::after{content:"";position:absolute;bottom:0;inset-inline:0;height:58px;background:#E4D8C5}
+.stage .ph{position:absolute;top:12px;inset-inline-start:12px;font-size:12px;color:var(--ink3);background:rgba(255,255,255,.7);padding:4px 10px;border-radius:99px}
+.promise{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.promise div{background:var(--surface);border-radius:var(--r);padding:16px 8px;text-align:center;font-size:14px;line-height:1.35;color:var(--ink2);box-shadow:var(--sh)}
+.promise .ic{color:var(--brass);width:26px;height:26px;margin-bottom:6px}
+.promise b{display:block;color:var(--ink);font-size:15px}
+.sec{margin:34px 0 14px;display:flex;justify-content:space-between;align-items:baseline}
+.sec h2{font-size:26px}
+.sec a{color:var(--brass);font-weight:700;text-decoration:none;font-size:15px}
+.hscroll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 10px;margin:0 -20px;scrollbar-width:none}
+.hscroll::-webkit-scrollbar{display:none}
+.card{background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);overflow:hidden;text-decoration:none;color:inherit;display:block;transition:transform .2s var(--ease)}
+.card:active{transform:scale(.985)}
+.pcard{flex:none;width:168px;scroll-snap-align:start}
+.pcard .im{height:190px;background:var(--muted);display:grid;place-items:center}
+.pcard .tx{padding:12px 14px 14px}
+.pcard .nm{font-weight:700;font-size:16px}
+.pcard .pr{color:var(--ink3);font-size:14px}
+.steps{counter-reset:s;display:grid;gap:10px}
+.step{background:var(--surface);border-radius:var(--r);padding:16px 18px;display:flex;gap:14px;align-items:flex-start;box-shadow:var(--sh)}
+.step::before{counter-increment:s;content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;background:var(--brass-bg);color:var(--brass);font-weight:800;display:grid;place-items:center}
+.step b{display:block}
+.step span{color:var(--ink2);font-size:15px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{padding:18px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between}
+.tile h3{font-size:21px}
+.tile p{color:var(--ink2);font-size:14px}
+.tile.dark{background:var(--ink);color:#fff}.tile.dark p{color:#D6D0C8}
+.foot{margin:40px 0 10px;padding:26px 0;border-top:1px solid var(--line);color:var(--ink3);font-size:14px;text-align:center}
+.foot .logo{color:var(--ink);font-size:22px}
+
+/* collection */
+.ptitle{padding:22px 0 4px}
+.ptitle h1{font-size:32px}
+.ptitle p{color:var(--ink2)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 20px;margin:0 -20px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:15px;display:flex;align-items:center}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
+.gcard .im{height:200px;background:var(--muted);display:grid;place-items:center;position:relative}
+.gcard .tag{position:absolute;top:10px;inset-inline-start:10px;background:var(--surface);font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px}
+.gcard .tx{padding:12px 14px 16px}
+.gcard .nm{font-weight:700;font-size:17px}
+.gcard .pr{color:var(--ink3);font-size:14px}
+.gcard .pr b{color:var(--ink);font-weight:700}
+
+/* configurator */
+.cfg-top{padding:10px 0 12px}
+.prog{display:flex;gap:6px}
+.prog i{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .3s}
+.prog i.on{background:var(--brass)}
+.prog-l{display:flex;justify-content:space-between;font-size:13px;color:var(--ink3);margin-top:8px}
+.prog-l b{color:var(--ink)}
+.draw{background:linear-gradient(180deg,#F1E9DC,#F8F3EA);border-radius:var(--r-lg);height:290px;position:relative;display:flex;align-items:flex-end;justify-content:center;padding:18px 18px 34px;overflow:hidden}
+.draw .floor{position:absolute;bottom:0;inset-inline:0;height:22px;background:#E6DAC7}
+.draw svg{transition:all .35s var(--ease)}
+.dlabel{position:absolute;white-space:nowrap;font-size:13px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.85);padding:2px 8px;border-radius:99px}
+.q{margin:22px 0 10px;font-family:'Frank Ruhl Libre',serif;font-size:23px;font-weight:700}
+.sub{color:var(--ink2);font-size:15px;margin-top:-4px;margin-bottom:12px}
+.shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.opt{background:var(--surface);border:2px solid transparent;border-radius:var(--r);padding:14px 10px;text-align:center;box-shadow:var(--sh);transition:border-color .15s,transform .15s var(--ease);min-height:44px}
+.opt:active{transform:scale(.98)}
+.opt.on{border-color:var(--brass);background:#FFFDF8}
+.opt .nm{font-weight:700;font-size:15px;margin-top:6px}
+.opt .ds{color:var(--ink3);font-size:13px;line-height:1.35}
+.opt.off{opacity:.45;pointer-events:none}
+.rows{display:grid;gap:10px}
+.ropt{display:flex;gap:14px;align-items:center;text-align:start;padding:14px 16px}
+.ropt .mk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;transition:all .15s}
+.ropt.on .mk{border-color:var(--brass);background:var(--brass)}
+.ropt.on .mk::after{content:"";width:8px;height:8px;border-radius:50%;background:#fff}
+.ropt.chk .mk{border-radius:7px}
+.ropt.chk.on .mk::after{width:10px;height:6px;border-radius:0;background:none;border:2.5px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.ropt .tx{flex:1}
+.ropt .pr{font-weight:700;color:var(--ink2);font-size:14px;white-space:nowrap}
+.ropt .soon{font-size:12px;background:var(--muted);padding:2px 8px;border-radius:99px;color:var(--ink3);font-weight:700}
+.size{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.fld{min-width:0}
+.fld label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.stp{display:flex;align-items:center;background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);height:60px;border:2px solid transparent}
+.stp:focus-within{border-color:var(--brass)}
+.stp button{width:48px;height:100%;display:grid;place-items:center;color:var(--ink2);font-size:22px}
+.stp input{flex:1;width:100%;min-width:0;border:0;background:none;text-align:center;font-size:24px;font-weight:800;outline:0}
+.unit{font-size:13px;color:var(--ink3);text-align:center;margin-top:4px}
+.err{color:var(--bad);font-size:14px;margin-top:8px;display:none}
+.err.on{display:block}
+.tip{display:flex;gap:12px;background:var(--brass-bg);border-radius:var(--r);padding:14px 16px;margin-top:16px;font-size:15px;color:#5B4210}
+.tip .ic{color:var(--brass)}
+.tip a{color:inherit;font-weight:700}
+.sumbox{background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);padding:6px 18px}
+.sumbox .ln{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--muted);font-size:15px}
+.sumbox .ln:last-child{border:0}
+.sumbox .ln span:first-child{color:var(--ink2)}
+.sumbox .tot{font-weight:800;font-size:18px}
+.note{color:var(--ink3);font-size:14px;margin-top:10px}
+
+/* sticky price bar */
+.pbar{position:fixed;inset-inline:0;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:25;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(28,25,23,.06);transform:translateY(120%);transition:transform .3s var(--ease)}
+.pbar.on{transform:none}
+.pbar .wrap{display:flex;align-items:center;gap:12px;height:78px}
+.pbar .pp{flex:1}
+.pbar .big{font-size:24px;font-weight:800;line-height:1.1}
+.pbar .sm{font-size:13px;color:var(--ink3)}
+.pbar .back{width:48px;height:54px;border-radius:14px;border:1.5px solid var(--line);display:grid;place-items:center}
+.pbar .cta{min-height:54px;padding:0 20px;font-size:16px}
+body.has-pbar{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+body.focus .bnav{display:none}
+body.focus .pbar{bottom:env(safe-area-inset-bottom)}
+body.focus .fab{display:none}
+.sheet{position:fixed;inset-inline:0;bottom:0;z-index:60;background:var(--surface);border-radius:24px 24px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(28,25,23,.18);transform:translateY(110%);transition:transform .3s var(--ease)}
+.sheet.on{transform:none}
+.sheet h3{font-size:22px;margin-bottom:4px}
+.sheet .btns{display:grid;gap:10px;margin-top:16px}
+.scrim{position:fixed;inset:0;background:rgba(28,25,23,.35);z-index:55;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.fe{color:var(--bad);font-size:14px;margin-top:4px;display:none}.fe.on{display:block}
+.in2 input.bad{border-color:var(--bad)}
+.box{background:var(--muted);border-radius:var(--r-sm);padding:10px 14px;font-size:14px;color:var(--ink2);margin-top:8px}
+.linkbtn{color:var(--ink2);text-decoration:underline;font-weight:600;padding:10px;min-height:44px}
+.legal{font-size:13px;color:var(--ink3);line-height:1.7;margin-top:14px}
+.legal a{color:var(--ink2)}
+.cta[aria-busy=true]{opacity:.7;pointer-events:none}
+.weight{display:inline-flex;align-items:center;gap:4px}
+
+/* cart / checkout */
+.citem{display:flex;gap:14px;padding:14px;align-items:center}
+.citem .th{flex:none;width:76px;height:86px;border-radius:var(--r-sm);background:var(--muted);display:grid;place-items:center}
+.citem .tx{flex:1;font-size:14px;color:var(--ink2)}
+.citem .tx b{display:block;color:var(--ink);font-size:16px}
+.citem .pr{font-weight:800}
+.form{display:grid;gap:14px}
+.in2 label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.in2 input{width:100%;height:54px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);padding:0 14px;font-size:17px;outline:0}
+.in2 input:focus{border-color:var(--brass)}
+.in2 .hint{font-size:13px;color:var(--ink3);margin-top:4px}
+.secure{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--ink3);font-size:13px;margin-top:10px}
+
+/* status */
+.tl{position:relative;padding-inline-start:30px}
+.tl::before{content:"";position:absolute;inset-inline-start:11px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.tl .st{position:relative;padding:8px 0 18px}
+.tl .st::before{content:"";position:absolute;inset-inline-start:-25px;top:12px;width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--line)}
+.tl .st.done::before{background:var(--brass);border-color:var(--brass)}
+.tl .st.now::before{background:var(--surface);border-color:var(--brass);box-shadow:0 0 0 5px var(--brass-bg)}
+.tl .st b{display:block}
+.tl .st span{font-size:14px;color:var(--ink3)}
+details.acc{background:var(--surface);border-radius:var(--r);box-shadow:var(--sh);margin-bottom:10px}
+details.acc summary{list-style:none;padding:16px 18px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer;min-height:44px}
+details.acc summary::-webkit-details-marker{display:none}
+details.acc summary::after{content:"+";font-size:22px;color:var(--brass);transition:transform .2s}
+details.acc[open] summary::after{transform:rotate(45deg)}
+details.acc p{padding:0 18px 16px;color:var(--ink2);font-size:15px}
+.measure{display:grid;grid-template-columns:1fr;gap:12px}
+.mcard{padding:16px;display:flex;gap:14px;align-items:center}
+.mcard .ill{flex:none;width:92px;height:92px;border-radius:var(--r-sm);background:var(--muted);display:grid;place-items:center}
+.mcard b{display:block}
+.mcard span{color:var(--ink2);font-size:14px}
+.fab{position:fixed;inset-inline-start:16px;bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom));z-index:24;width:54px;height:54px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(37,211,102,.35);transition:bottom .3s var(--ease)}
+body.has-pbar .fab{display:none}
+.toast{position:fixed;top:70px;inset-inline:0;margin:auto;width:max-content;max-width:90vw;background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:50;opacity:0;transform:translateY(-10px);transition:all .25s var(--ease);pointer-events:none}
+.toast.on{opacity:1;transform:none}
+.demo{background:var(--ink);color:#F6EBD7;font-size:13px;text-align:center;padding:7px 12px}
+.swatch{width:46px;height:46px;border-radius:12px;margin:0 auto;border:1px solid rgba(0,0,0,.08)}
+</style>
+</head>
+<body>
+<div class="demo">דוגמת עיצוב לאישור — מחירים ותמונות לדוגמה</div>
+
+<header class="hdr" id="hdr"><div class="wrap">
+  <button class="hbtn" aria-label="תפריט" data-go="menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <a class="logo" href="#home" style="text-decoration:none;color:inherit">MIRALA</a>
+  <button class="hbtn" aria-label="וואטסאפ" data-wa><svg class="ic"><use href="#i-chat"/></svg></button>
+</div></header>
+
+<main>
+<!-- ========== HOME ========== -->
+<section class="scr on" id="s-home"><div class="wrap">
+  <div class="hero">
+    <div class="eyebrow">ישר מהמפעל · משלוח לכל המרכז</div>
+    <h1>מראה בדיוק<br>במידה שלך.</h1>
+    <p>בוחרים צורה, מקלידים מידה, רואים מחיר מיד. אנחנו חותכים, מלטשים ומביאים.</p>
+    <a class="cta brass" href="#mirrors">לבחור מראה <svg class="ic"><use href="#i-arrow"/></svg></a>
+  </div>
+  <div class="stage"><span class="ph">כאן תבוא תמונה אמיתית</span><div id="heroArt"></div></div>
+  <div class="promise">
+    <div><svg class="ic"><use href="#i-ruler"/></svg><b>כל מידה</b>עד הס"מ</div>
+    <div><svg class="ic"><use href="#i-factory"/></svg><b>מהמפעל</b>בלי מתווכים</div>
+    <div><svg class="ic"><use href="#i-chat"/></svg><b>וואטסאפ</b>עדכון בכל שלב</div>
+  </div>
+
+  <div class="sec"><h2>הקולקציה</h2><a href="#mirrors">לכל הצורות</a></div>
+  <div class="hscroll" id="homeShapes"></div>
+
+  <div class="sec"><h2>מה מחפשים?</h2></div>
+  <div class="two">
+    <a class="card tile" href="#mirrors"><div><h3>מראות</h3><p>בצורות, מלבניות, צפות</p></div><div id="tileMirror"></div></a>
+    <a class="card tile dark" href="#table"><div><h3>זכוכית לשולחן</h3><p>כל סוג, כל צורה, חיסום</p></div><div id="tileTable"></div></a>
+  </div>
+
+  <div class="sec"><h2>איך זה עובד</h2></div>
+  <div class="steps">
+    <div class="step"><div><b>בוחרים ומודדים</b><span>צורה, מידה ותוספות — המחיר מתעדכן מיד.</span></div></div>
+    <div class="step"><div><b>משלמים בבטחה</b><span>ההזמנה עוברת ישר לייצור במפעל.</span></div></div>
+    <div class="step"><div><b>מקבלים הביתה</b><span>מוכן לאיסוף תוך 2–5 ימי עסקים, משלוח יום–יומיים אחרי. עדכונים בוואטסאפ.</span></div></div>
+  </div>
+  <div class="card" style="margin-top:20px;padding:20px;background:var(--ink);color:#fff">
+    <div class="eyebrow" style="color:var(--brass-2)">רק אצלנו</div>
+    <h3 style="font-size:23px;margin:6px 0">לא בטוחים במידה? נבדוק לפני שחותכים.</h3>
+    <p style="color:#D6D0C8;font-size:15px">אחרי ההזמנה, שלחו בוואטסאפ תמונה של הקיר עם מטר. נאשר את המידה לפני שהזכוכית נכנסת לחיתוך — בחינם.</p>
+  </div>
+  <div class="foot"><div class="logo">MIRALA</div><p style="margin-top:6px">מראות וזכוכית לפי מידה · ישר מהמפעל</p>
+    <p class="legal">[שם העסק החוקי] · ח.פ [מספר] · [כתובת המפעל] · [טלפון] · [מייל]<br><a href="#help">תקנון</a> · <a href="#help">מדיניות פרטיות</a> · <a href="#help">הצהרת נגישות</a></p></div>
+</div></section>
+
+<!-- ========== MIRRORS (collection) ========== -->
+<section class="scr" id="s-mirrors"><div class="wrap">
+  <div class="ptitle"><h1>מראות</h1><p>כל צורה, בכל מידה שתבחרו.</p></div>
+  <div class="chips"><button class="chip on" data-f="all">הכל</button><button class="chip" data-f="shape">בצורות</button><button class="chip" data-f="rect">מלבניות</button><button class="chip" data-f="float">מראה צפה</button></div>
+  <div class="grid" id="mirGrid"></div>
+  <div class="tip" style="margin-top:20px"><svg class="ic"><use href="#i-pen"/></svg><div>צורה אחרת? <a href="#" data-wa>שלחו לנו ציור בוואטסאפ</a> ונחזור עם מחיר.</div></div>
+</div></section>
+
+<!-- ========== MIRROR CONFIGURATOR ========== -->
+<section class="scr" id="s-cfg"><div class="wrap">
+  <div class="cfg-top"><div class="prog" id="prog"></div><div class="prog-l" id="progL"></div></div>
+  <div class="draw" id="draw"><div class="floor"></div></div>
+  <div id="stepBody"></div>
+</div></section>
+
+<!-- ========== TABLE GLASS ========== -->
+<section class="scr" id="s-table"><div class="wrap">
+  <div class="cfg-top"><div class="prog" id="tprog"></div><div class="prog-l" id="tprogL"></div></div>
+  <div class="draw" id="tdraw" style="align-items:flex-end;padding-bottom:0"></div>
+  <div id="tBody"></div>
+</div></section>
+
+<!-- ========== CART ========== -->
+<section class="scr" id="s-cart"><div class="wrap">
+  <div class="ptitle"><h1>הסל שלך</h1></div>
+  <div id="cartBody"></div>
+</div></section>
+
+<!-- ========== CHECKOUT ========== -->
+<section class="scr" id="s-checkout"><div class="wrap">
+  <div class="ptitle"><h1>פרטים ותשלום</h1><p>בלי הרשמה ובלי סיסמה.</p></div>
+  <div class="form">
+    <div class="in2"><label for="cName">שם מלא</label><input id="cName" autocomplete="name"><div class="fe" id="eName">צריך שם</div></div>
+    <div class="in2"><label for="cPhone">טלפון נייד</label><input id="cPhone" inputmode="tel" autocomplete="tel" dir="ltr" style="text-align:right"><div class="hint">לכאן נשלח עדכונים בוואטסאפ</div><div class="fe" id="ePhone">מספר נייד בן 10 ספרות, למשל 050-1234567</div></div>
+    <div class="in2"><label for="cMail">מייל לחשבונית</label><input id="cMail" inputmode="email" autocomplete="email" dir="ltr" style="text-align:right"></div>
+    <div class="q" style="margin:10px 0 0">איך לקבל?</div>
+    <div class="rows" id="ship"></div>
+    <div id="addrF" class="form">
+      <div class="in2"><label for="cCity">עיר</label><input id="cCity" autocomplete="address-level2"><div class="hint">משלוח ליישובי המרכז — נבדוק את העיר לפני התשלום</div></div>
+      <div class="in2"><label for="cAddr">רחוב ומספר</label><input id="cAddr" autocomplete="street-address"></div>
+      <div class="size"><div class="in2"><label for="cFloor">קומה</label><input id="cFloor" inputmode="numeric"></div><div class="in2"><label for="cLift">יש מעלית?</label><input id="cLift" placeholder="כן / לא"></div></div>
+    </div>
+    <button class="opt ropt chk" id="biz"><span class="mk"></span><span class="tx"><b>חשבונית לעסק</b><div class="ds">עם שם חברה וח.פ</div></span></button>
+    <div class="sumbox" id="coSum"></div>
+    <button class="opt ropt chk" id="recheck" role="checkbox" aria-checked="false"><span class="mk"></span><span class="tx"><b>בדקתי את המידות</b><div class="ds">המוצר נחתך במיוחד בשבילך, לכן אין החזרה על טעות במדידה. ביטול אפשרי עד שההזמנה נכנסת לחיתוך.</div></span></button>
+    <button class="cta brass full" id="payBtn"><svg class="ic"><use href="#i-lock"/></svg> לתשלום מאובטח</button>
+    <div class="secure"><svg class="ic" style="width:16px;height:16px"><use href="#i-lock"/></svg>התשלום בדף מאובטח של חברת הסליקה — פרטי הכרטיס לא עוברים דרכנו</div>
+  </div>
+</div></section>
+
+<!-- ========== ORDER STATUS ========== -->
+<section class="scr" id="s-status"><div class="wrap">
+  <div class="ptitle"><div class="eyebrow">הזמנה M-1042</div><h1>תודה, דנה!</h1><p>שמרנו את ההזמנה. הקישור הזה נשלח אלייך גם בוואטסאפ.</p></div>
+  <div class="card" style="padding:18px 18px 4px;margin-top:16px"><div class="tl">
+    <div class="st done"><b>ההזמנה התקבלה</b><span>היום 10:02</span></div>
+    <div class="st now"><b>בתור לייצור</b><span>צפי מוכן: יום ה׳ 11/12</span></div>
+    <div class="st"><b>בחיתוך ובליטוש</b></div>
+    <div class="st"><b>מוכנה</b></div>
+    <div class="st"><b>במשלוח אלייך</b></div>
+  </div></div>
+  <div class="sec"><h2 style="font-size:22px">מה הזמנת</h2></div>
+  <div class="card" id="stItems"></div>
+  <div class="tip" style="margin-top:16px"><svg class="ic"><use href="#i-ruler"/></svg><div><b>רוצים שנבדוק את המידה?</b> שלחו תמונה של הקיר עם מטר <a href="#" data-wa>בוואטסאפ</a> — נאשר לפני החיתוך.</div></div>
+  <p class="note" style="text-align:center;margin-top:18px">אפשר לבטל עד שההזמנה נכנסת לחיתוך. <button class="linkbtn" id="cancelBtn">ביטול ההזמנה</button></p>
+</div></section>
+
+<!-- ========== HELP ========== -->
+<section class="scr" id="s-help"><div class="wrap">
+  <div class="ptitle"><h1>עזרה</h1><p>איך מודדים, זמנים, ומה קורה אם משהו לא בסדר.</p></div>
+  <div class="sec"><h2 style="font-size:22px">איך מודדים נכון</h2></div>
+  <div class="measure">
+    <div class="card mcard"><div class="ill" id="m1"></div><div><b>מודדים בס"מ, רוחב ואז גובה</b><span>מטר מתקפל או מטר לייזר. מודדים פעמיים.</span></div></div>
+    <div class="card mcard"><div class="ill" id="m2"></div><div><b>בגומחה — מורידים 1 ס"מ</b><span>מכל צד חצי ס"מ, כדי שהמראה תיכנס בקלות.</span></div></div>
+    <div class="card mcard"><div class="ill" id="m3"></div><div><b>שקעים ומתגים</b><span>בדקו שהמראה לא מסתירה שקע. אם צריך חור — כתבו לנו.</span></div></div>
+  </div>
+  <div class="sec"><h2 style="font-size:22px">שאלות נפוצות</h2></div>
+  <details class="acc"><summary>תוך כמה זמן זה מוכן?</summary><p>חיתוך לפי מידה — 2 ימי עסקים. צורות וליטוש מיוחד — 4. זכוכית מחוסמת — 5. בהזמנה עם כמה פריטים קובע הארוך ביותר.</p></details>
+  <details class="acc"><summary>מה זו מראה צפה?</summary><p>מדביקים למראה קרשים מאחור, והם נתלים על קרש שמחוברים לקיר. המראה "מרחפת" כ-2 ס"מ מהקיר. הקרש לקיר כלול.</p></details>
+  <details class="acc"><summary>מה אם המראה הגיעה שבורה?</summary><p>שלחו תמונה בוואטסאפ. אחרי שנבדוק — נייצר חדשה בלי תשלום.</p></details>
+  <details class="acc"><summary>מדדתי לא נכון. מה עכשיו?</summary><p>המוצר נחתך במיוחד לפי המידה שהזנת, ולכן טעות במדידה באחריות הלקוח. כדאי לקרוא את "איך מודדים" לפני ההזמנה.</p></details>
+  <details class="acc"><summary>אפשר לבטל?</summary><p>כן — עד שההזמנה נכנסת לחיתוך. הקישור לביטול נמצא בהודעת הוואטסאפ.</p></details>
+  <details class="acc"><summary>יש הרכבה?</summary><p>כן, במחיר קבוע לכל מוצר. מסמנים "עם הרכבה" ונתאם איתך יום ושעה בוואטסאפ.</p></details>
+</div></section>
+
+<!-- ========== MENU ========== -->
+<section class="scr" id="s-menu"><div class="wrap">
+  <div class="ptitle"><h1>תפריט</h1></div>
+  <div class="rows" style="margin-top:14px" id="menuList"></div>
+</div></section>
+</main>
+
+<!-- sticky price bar -->
+<div class="pbar" id="pbar"><div class="wrap">
+  <button class="back" id="pBack" aria-label="אחורה"><svg class="ic"><use href="#i-right"/></svg></button>
+  <div class="pp"><div class="big" id="pTot">₪0</div><div class="sm" id="pSub"></div></div>
+  <button class="cta brass" id="pNext">המשך</button>
+</div></div>
+
+<a class="fab" href="#" data-wa aria-label="וואטסאפ"><svg class="ic" style="width:26px;height:26px"><use href="#i-chat"/></svg></a>
+
+<nav class="bnav" aria-label="ניווט ראשי"><div class="in">
+  <a href="#home" data-n="home"><svg class="ic"><use href="#i-home"/></svg>בית</a>
+  <a href="#mirrors" data-n="mirrors"><svg class="ic"><use href="#i-mirror"/></svg>מראות</a>
+  <a href="#table" data-n="table"><svg class="ic"><use href="#i-table"/></svg>לשולחן</a>
+  <a href="#help" data-n="help"><svg class="ic"><use href="#i-help"/></svg>עזרה</a>
+  <a href="#cart" data-n="cart" style="position:relative"><svg class="ic"><use href="#i-bag"/></svg>סל<span class="badge" id="cartN" hidden style="top:8px;left:calc(50% - 22px)">0</span></a>
+</div></nav>
+<div class="toast" id="toast"></div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT"><h3 id="shT">נוסף לסל ✓</h3><p class="note" id="shD" style="margin:0"></p>
+  <div class="btns"><a class="cta brass full" href="#cart" data-close>לסל ולתשלום</a><button class="cta ghost full" data-close data-more>להוסיף עוד מוצר</button></div></div>
+
+<!-- icons (Lucide-style) -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 16 16 3l5 5L8 21z"/><path d="m7 12 2 2M10 9l2 2M13 6l2 2"/></symbol>
+  <symbol id="i-factory" viewBox="0 0 24 24"><path d="M3 21V10l6 4V10l6 4V5h6v16z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.7-5.2A8.5 8.5 0 1 1 21 12z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></symbol>
+  <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M6 21V9a6 6 0 0 1 12 0v12z"/><path d="M10 8.5 12.5 6"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><path d="M3 9h18l-2 3H5z"/><path d="M6 12v8M18 12v8"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+</svg>
+
+<script>
+// ===== נתונים לדוגמה (באתר האמיתי: מהמחירון "לקוח פרטי") =====
+const PRICE = { rect:450, shape:650, float:120, led:300, install:250, minPol:.2, minTmp:.5, ledOn:false };
+const LIMIT = { min:10, maxW:320, maxH:222 };
+const SHAPES = [
+  { id:'arch',    nm:'קשת',      ds:'רוחב וגובה',  kind:'shape' },
+  { id:'pebble',  nm:'אורגנית',  ds:'רוחב וגובה',  kind:'shape' },
+  { id:'round',   nm:'עגולה',    ds:'קוטר בלבד',   kind:'shape', one:true },
+  { id:'capsule', nm:'קפסולה',   ds:'רוחב וגובה',  kind:'shape' },
+  { id:'oval',    nm:'אובלית',   ds:'רוחב וגובה',  kind:'shape' },
+  { id:'rect',    nm:'מלבן',     ds:'רוחב וגובה',  kind:'rect'  },
+];
+const GLASS = [
+  { id:'clear', nm:'שקוף', c:'linear-gradient(135deg,#dfe9ec,#f7fbfc)', p:380 },
+  { id:'xclear',nm:'אקסטרה קליר', c:'linear-gradient(135deg,#eef6f7,#fff)', p:460 },
+  { id:'fume',  nm:'מושחר', c:'linear-gradient(135deg,#5b5f63,#8d9196)', p:480 },
+  { id:'bronze',nm:'ברונזה', c:'linear-gradient(135deg,#8a6a48,#b8957a)', p:480 },
+  { id:'lac',   nm:'לקובל', c:'linear-gradient(135deg,#1c1917,#3f3a35)', p:560 },
+  { id:'mat',   nm:'חלבי', c:'linear-gradient(135deg,#e9ecee,#f6f7f8)', p:440 },
+];
+const LAC = [['#1C1917','שחור'],['#F4F1EA','לבן שמנת'],['#7C8A72','ירוק זית'],['#B5452F','אדום לבנה'],['#2E4B6B','כחול לילה'],['#C9A66B','זהב חול']];
+
+// ===== ציור צורה =====
+const PATH = {
+  arch:(w,h)=>`M0 ${h} V${Math.min(w/2,h)} A${w/2} ${Math.min(w/2,h)} 0 0 1 ${w} ${Math.min(w/2,h)} V${h} Z`,
+  rect:(w,h)=>`M0 0 H${w} V${h} H0 Z`,
+  round:(w,h)=>`M${w/2} 0 A${w/2} ${h/2} 0 1 1 ${w/2} ${h} A${w/2} ${h/2} 0 1 1 ${w/2} 0 Z`,
+  oval:(w,h)=>`M${w/2} 0 A${w/2} ${h/2} 0 1 1 ${w/2} ${h} A${w/2} ${h/2} 0 1 1 ${w/2} 0 Z`,
+  capsule:(w,h)=>{const r=Math.min(w,h)/2;return `M${r} 0 H${w-r} A${r} ${r} 0 0 1 ${w} ${r} V${h-r} A${r} ${r} 0 0 1 ${w-r} ${h} H${r} A${r} ${r} 0 0 1 0 ${h-r} V${r} A${r} ${r} 0 0 1 ${r} 0 Z`;},
+  pebble:(w,h)=>`M${w*.2} ${h*.06} C${w*.6} ${-h*.03} ${w*1.02} ${h*.12} ${w*.97} ${h*.5} C${w*.93} ${h*.88} ${w*.6} ${h*1.01} ${w*.3} ${h*.95} C${-w*.03} ${h*.88} ${-w*.03} ${h*.3} ${w*.2} ${h*.06} Z`,
+};
+let gid=0;
+function mirSvg(shape,w,h,o={}){
+  const id='m'+(gid++), pad=6, frame=o.led?'#E8C27A':'#B8A88E';
+  return `<svg width="${w+pad*2}" height="${h+pad*2}" viewBox="${-pad} ${-pad} ${w+pad*2} ${h+pad*2}" aria-hidden="true" ${o.led?'style="filter:drop-shadow(0 0 12px rgba(232,194,122,.8))"':''}>
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${o.fill1||'#D3DDE1'}"/><stop offset=".5" stop-color="${o.fill2||'#F8FBFC'}"/><stop offset="1" stop-color="${o.fill3||'#B7C4CA'}"/></linearGradient></defs>
+    ${o.shadow!==false?`<path d="${PATH[shape](w,h)}" transform="translate(4 6)" fill="rgba(60,45,30,.14)"/>`:''}
+    <path d="${PATH[shape](w,h)}" fill="url(#${id})" stroke="${frame}" stroke-width="${o.led?2.5:1.2}"/>
+    <path d="M${w*.18} ${h*.62} L${w*.42} ${h*.3}" stroke="#fff" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>
+  </svg>`;
+}
+const person = h => `<svg width="${h*.28}" height="${h}" viewBox="0 0 28 100" aria-hidden="true"><circle cx="14" cy="8" r="7" fill="#CDBFAa" opacity=".8"/><path d="M5 20 Q14 16 23 20 L22 58 L19 100 H15 L14 64 L13 100 H9 L6 58 Z" fill="#CDBFAA" opacity=".8"/></svg>`;
+
+// ===== מצב =====
+const S = { shape:'arch', w:0, h:0, thick:5, hang:'float', led:false, install:false, step:0, flip:false, hole:false, adv:false };
+const T = { glass:'clear', lac:0, thick:8, shape:'rect', w:120, h:70, corners:false, temp:true, under:'legs', step:0 };
+let CART = [];
+const fmt = n => '₪' + Math.round(n).toLocaleString('he-IL');
+const plus = n => `<span dir="ltr">+${fmt(n)}</span>`;
+const kg = (w,h,t) => Math.round(w*h/10000*t*2.5);
+const num = v => { const n=parseFloat(String(v).replace(',','.')); return isFinite(n)? Math.round(n*2)/2 : 0; };
+const sh = id => SHAPES.find(s=>s.id===id);
+
+function mirPrice(s){const m2=(s.w||0)*(s.h||0)/10000, a=Math.max(m2,PRICE.minPol);let t=a*(sh(s.shape).kind==='rect'?PRICE.rect:PRICE.shape);
+  if(s.hang==='float')t+=a*PRICE.float; if(s.led)t+=a*PRICE.led; if(s.install)t+=PRICE.install; return {t,m2,min:m2<PRICE.minPol};}
+function tPrice(t){const m2=t.w*t.h/10000, mn=t.temp?PRICE.minTmp:PRICE.minPol, a=Math.max(m2,mn);const g=GLASS.find(x=>x.id===t.glass);
+  let p=a*(g.p+(t.thick-6)*40)*(t.temp?1.35:1); if(t.shape!=='rect')p*=1.15; if(t.corners)p+=60; return {t:p,m2,min:m2<mn,mn};}
+function lead(isShape,temp,flt){return (temp?5:isShape?4:2)+(flt?1:0);}
+
+// ===== ניווט =====
+const SCR=['home','mirrors','cfg','table','cart','checkout','status','help','menu'];
+function go(name){
+  if(!SCR.includes(name))name='home';
+  document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id==='s-'+name));
+  const nav = name==='cfg'?'mirrors':name==='checkout'||name==='status'?'cart':name;
+  document.querySelectorAll('.bnav a').forEach(a=>a.classList.toggle('on',a.dataset.n===nav));
+  document.body.classList.toggle('focus',['cfg','table','checkout'].includes(name));
+  window.scrollTo({top:0,behavior:'instant'});
+  if(name==='cfg')renderCfg(); else if(name==='table')renderT(); else hideBar();
+  if(name==='cart')renderCart(); if(name==='checkout')renderCo(); if(name==='status')renderStatus();
+}
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+addEventListener('scroll',()=>document.getElementById('hdr').classList.toggle('sc',scrollY>4),{passive:true});
+document.addEventListener('click',e=>{
+  const g=e.target.closest('[data-go]'); if(g){location.hash=g.dataset.go;return;}
+  if(e.target.closest('[data-wa]')){e.preventDefault();toast('כאן ייפתח וואטסאפ עם המפעל');}
+});
+function toast(t){const el=document.getElementById('toast');el.textContent=t;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),1800);}
+
+// ===== פס מחיר =====
+const bar=document.getElementById('pbar');
+function showBar(tot,sub,next,onNext,onBack){bar.classList.add('on');document.body.classList.add('has-pbar');
+  document.getElementById('pTot').textContent=tot;document.getElementById('pSub').textContent=sub;
+  const n=document.getElementById('pNext');n.textContent=next;n.onclick=onNext;document.getElementById('pBack').onclick=onBack;}
+function hideBar(){bar.classList.remove('on');document.body.classList.remove('has-pbar');}
+
+// ===== בית + קולקציה =====
+function typ(s){const w=s.one?50:60,h=s.one?50:90;return `${s.one?'קוטר '+w:w+'×'+h} מ-<b style="color:var(--ink)">${fmt(mirPrice({shape:s.id,w,h,hang:'glue'}).t)}</b>`;}
+function renderHome(){
+  document.getElementById('heroArt').innerHTML=`<div style="display:flex;align-items:flex-end;gap:22px">${mirSvg('arch',110,190)}${person(150)}${mirSvg('pebble',100,130)}</div>`;
+  document.getElementById('homeShapes').innerHTML=SHAPES.map(s=>`<a class="card pcard" href="#cfg" data-shape="${s.id}"><div class="im">${mirSvg(s.id,s.one?100:80,s.one?100:130,{shadow:false})}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${typ(s)}</div></div></a>`).join('');
+  document.getElementById('tileMirror').innerHTML=mirSvg('arch',40,60,{shadow:false});
+  document.getElementById('tileTable').innerHTML=`<svg width="70" height="40"><rect x="2" y="6" width="66" height="22" rx="11" fill="#9AA7AD" opacity=".6"/></svg>`;
+}
+function renderMirrors(f='all'){
+  const list=[...SHAPES.filter(s=>f==='all'||(f==='shape'&&s.kind==='shape')||(f==='rect'&&s.kind==='rect')||f==='float')];
+  document.getElementById('mirGrid').innerHTML=list.map(s=>`<a class="card gcard" href="#cfg" data-shape="${s.id}" ${f==='float'?'data-float="1"':''}><div class="im">${s.id==='arch'?'<span class="tag">הכי נמכרת</span>':''}${mirSvg(s.id,s.one?110:90,s.one?110:150,{shadow:false})}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${typ(s)}</div></div></a>`).join('');
+}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.chip'); if(c){document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));renderMirrors(c.dataset.f);return;}
+  const a=e.target.closest('[data-shape]'); if(a&&a.tagName==='A'){S.shape=a.dataset.shape;S.step=1;if(a.dataset.float)S.hang='float';}
+});
+
+// ===== מגדיר מראה =====
+const STEPS=['צורה','מידה','תליה ותוספות','סיכום'];
+function prog(el,lab,steps,i){document.getElementById(el).innerHTML=steps.map((_,k)=>`<i class="${k<=i?'on':''}"></i>`).join('');
+  document.getElementById(lab).innerHTML=`<span>שלב ${i+1} מתוך ${steps.length}</span><b>${steps[i]}</b>`;}
+function drawMirror(){
+  const box=document.getElementById('draw'), one=sh(S.shape).one, empty=!S.w||(!one&&!S.h);
+  const w=S.w||60, h=one?w:(S.h||90), room=230;               // גובה הקיר המצויר = 230 ס"מ
+  const sc=Math.min((box.clientHeight-40)/Math.max(room,h+20), (box.clientWidth-90)/Math.max(w,1));
+  const W=Math.max(20,w*sc), H=Math.max(20,h*sc), bottom=Math.max(22,22+(150-h/2)*sc);   // מרכז המראה בגובה 150
+  box.innerHTML=`<div class="floor"></div>
+    <div style="position:absolute;bottom:${bottom}px;left:50%;transform:translateX(-50%)${S.flip?' scaleX(-1)':''};opacity:${empty?.35:1};transition:all .35s var(--ease)">${mirSvg(S.shape,W,H,{led:S.led})}</div>
+    <div style="position:absolute;bottom:22px;inset-inline-start:18px;opacity:.45">${person(170*sc)}</div>
+    <span class="dlabel" style="top:10px;left:50%;transform:translateX(-50%)">${empty?'הקלידו מידה':(one?'קוטר '+w:w+' × '+h)+' ס"מ'}</span>`;
+}
+function cfgBar(){const p=mirPrice(S), has=S.w&&(sh(S.shape).one||S.h), k=has?kg(S.w,sh(S.shape).one?S.w:S.h,S.thick):0;
+  const sub=has?`${p.m2.toFixed(2)} מ"ר${p.min?' · לפי מינימום '+PRICE.minPol:''} · ~${k} ק"ג · מוכן תוך ${lead(sh(S.shape).kind!=='rect',false,S.hang==='float')} ימי עסקים`:'המחיר יופיע אחרי שתקלידו מידה';
+  const last=S.step===STEPS.length-1;
+  if(S.step===1&&S.hole){showBar('הצעת מחיר','מראה עם חור — נחזור אליכם עם מחיר','שלחו בוואטסאפ',()=>toast('ייפתח וואטסאפ עם פרטי המראה'),()=>{S.step--;renderCfg();});return;}
+  showBar(has?fmt(p.t):'—',sub,last?'הוסף לסל':'המשך',()=>{ if(S.step===1&&!sizeOk())return; if(last){addMirror();return;} S.step++;renderCfg();window.scrollTo({top:0,behavior:'smooth'});},
+    ()=>{ if(S.step===0){location.hash='mirrors';return;} S.step--;renderCfg(); });}
+function sizeOk(){const e=document.getElementById('sErr');if(sh(S.shape).one)S.h=S.w;const bad=!S.w||!S.h||S.w<LIMIT.min||S.h<LIMIT.min||S.w>LIMIT.maxW||S.h>LIMIT.maxH;
+  if(e)e.classList.toggle('on',bad); return !bad;}
+function stepper(k,label,v,hint){return `<div class="fld"><label for="in-${k}">${label}</label><div class="stp"><button data-dec="${k}" aria-label="פחות">−</button><input id="in-${k}" inputmode="decimal" value="${v||''}" placeholder="—" data-k="${k}"><button data-inc="${k}" aria-label="יותר">+</button></div><div class="unit">${hint||'ס"מ'}</div></div>`;}
+function renderCfg(){
+  gid=0; prog('prog','progL',STEPS,S.step); drawMirror(); const b=document.getElementById('stepBody'); const s=sh(S.shape);
+  if(S.step===0) b.innerHTML=`<div class="q">איזו צורה?</div><div class="shapes">${SHAPES.map(x=>`<button class="opt ${x.id===S.shape?'on':''}" data-pick="${x.id}">${mirSvg(x.id,x.one?46:38,x.one?46:58,{shadow:false})}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div>`;
+  if(S.step===1) b.innerHTML=`<div class="q">מה המידה?</div><div class="sub">בין ${LIMIT.min} ל-${LIMIT.maxW}×${LIMIT.maxH} ס"מ</div>
+    <div class="size" ${s.one?'style="grid-template-columns:1fr"':''}>${s.one?stepper('w','קוטר',S.w,'ס"מ · מקצה לקצה'):stepper('w','רוחב',S.w,'ס"מ · מצד לצד')+stepper('h','גובה',S.h,'ס"מ · מלמטה למעלה')}</div>
+    <div class="err" id="sErr">צריך מידה בין ${LIMIT.min} ל-${LIMIT.maxW}×${LIMIT.maxH} ס"מ. למידה אחרת — <a href="#" data-wa>כתבו לנו</a>.</div>
+    ${S.shape==='pebble'?`<button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>`:''}
+    <div class="tip"><svg class="ic"><use href="#i-ruler"/></svg><div><b>לפני שמקלידים:</b> בגומחה הורידו 1 ס"מ. אפשר חצאי ס"מ (60.5). <a href="#help">איך מודדים</a><br><b>לא בטוחים?</b> אחרי ההזמנה נבדוק איתכם בוואטסאפ לפני שחותכים.</div></div>
+    <div class="q" style="font-size:19px">צריך חור לשקע או לברז?</div><div class="shapes" style="grid-template-columns:1fr 1fr">
+      <button class="opt ${!S.hole?'on':''}" data-hole="0"><div class="nm">לא</div></button><button class="opt ${S.hole?'on':''}" data-hole="1"><div class="nm">כן</div><div class="ds">נשלח הצעת מחיר</div></button></div>
+    ${S.adv?`<div class="q" style="font-size:19px">עובי</div><div class="shapes">${[4,5,6].map(t=>`<button class="opt ${S.thick===t?'on':''}" data-thick="${t}"><div class="nm">${t} מ"מ</div><div class="ds">${t===4?'קלה':t===5?'הכי נפוצה':'גדולה ויציבה'}</div></button>`).join('')}</div>`
+      :`<button class="linkbtn" data-adv="1">עובי ${S.thick} מ"מ (מומלץ) · לשנות</button>`}`;
+  if(S.step===2){const p=mirPrice(S), a=Math.max(p.m2,PRICE.minPol), k=kg(S.w,S.h,S.thick), heavy=k>35;
+    if(heavy&&S.hang==='float')S.hang='glue';
+    b.innerHTML=`<div class="q">איך תולים?</div><div class="rows">
+      <button class="opt ropt ${S.hang==='glue'?'on':''}" data-hang="glue"><span class="mk"></span><span class="tx"><b>מודבקת לקיר</b><div class="ds">צמודה לקיר, נקי ופשוט</div><div class="box">בקופסה: המראה + הוראות הדבקה. הדבק — דבק מראות ייעודי (לא כלול)</div></span><span class="pr">כלול</span></button>
+      <button class="opt ropt ${S.hang==='float'?'on':''} ${heavy?'off':''}" data-hang="float"><span class="mk"></span><span class="tx"><b>מראה צפה</b><div class="ds">${heavy?'עד 35 ק"ג — המראה הזאת כבדה מדי':'"מרחפת" כ-2 ס"מ מהקיר. +יום ייצור לייבוש'}</div><div class="box">בקופסה: מראה עם קרשים מודבקים + קרש לקיר, ברגים ודיבלים לקיר בלוקים</div></span><span class="pr">${plus(a*PRICE.float)}</span></button></div>
+      <div class="q">הרכבה</div><div class="rows">
+      ${PRICE.ledOn?`<button class="opt ropt chk ${S.led?'on':''}" data-led="1"><span class="mk"></span><span class="tx"><b>לד מסביב</b><div class="ds">אור חם מאחורי המראה</div></span><span class="pr">${plus(a*PRICE.led)}</span></button>`:''}
+      <button class="opt ropt chk ${S.install?'on':''}" data-inst="1"><span class="mk"></span><span class="tx"><b>עם הרכבה</b><div class="ds">באזור המרכז, יחד עם המשלוח. נתאם יום ושעה בוואטסאפ${k>30?'. מראה של ~'+k+' ק"ג — מומלץ מאוד':''}</div></span><span class="pr">${plus(PRICE.install)}</span></button></div>`;}
+  if(S.step===3){const p=mirPrice(S);
+    b.innerHTML=`<div class="q">הכל נכון?</div><div class="sumbox">
+      <div class="ln"><span>צורה</span><b>${s.nm}</b></div>
+      <div class="ln"><span>מידה</span><b>${s.one?'קוטר '+S.w:'רוחב '+S.w+' × גובה '+S.h} ס"מ${S.flip?' (הפוכה)':''}</b></div>
+      <div class="ln"><span>עובי</span><b>${S.thick} מ"מ</b></div>
+      <div class="ln"><span>תליה</span><b>${S.hang==='float'?'מראה צפה':'מודבקת'}</b></div>
+      <div class="ln"><span>הרכבה</span><b>${S.install?'כן':'לא'}</b></div>
+      <div class="ln"><span>משקל משוער</span><b>~${kg(S.w,S.h,S.thick)} ק"ג</b></div>
+      <div class="ln"><span>מוכן תוך</span><b>${lead(s.kind!=='rect',false,S.hang==='float')} ימי עסקים</b></div>
+      <div class="ln tot"><span>סה"כ</span><span>${fmt(p.t)}</span></div></div>
+      <p class="note">כולל מע"מ. משלוח נבחר בקופה.</p>`;}
+  cfgBar();
+}
+function addMirror(){const p=mirPrice(S);CART.push({type:'mir',...S,price:p.t});updCart();openSheet('מראה '+sh(S.shape).nm+' · '+fmt(p.t));Object.assign(S,{step:0,w:0,h:0,hole:false,flip:false});}
+function openSheet(d){document.getElementById('shD').textContent=d;document.getElementById('sheet').classList.add('on');document.getElementById('scrim').classList.add('on');}
+function closeSheet(){document.getElementById('sheet').classList.remove('on');document.getElementById('scrim').classList.remove('on');}
+document.addEventListener('click',e=>{if(e.target.id==='scrim'||e.target.closest('[data-close]')){if(e.target.closest('[data-more]'))location.hash='mirrors';closeSheet();}});
+document.getElementById('s-cfg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.pick){S.shape=t.dataset.pick;S.flip=false;renderCfg();}
+  if(t.dataset.flip){S.flip=!S.flip;drawMirror();}
+  if(t.dataset.hole){S.hole=t.dataset.hole==='1';renderCfg();}
+  if(t.dataset.adv){S.adv=true;renderCfg();}
+  if(t.dataset.thick){S.thick=+t.dataset.thick;renderCfg();}
+  if(t.dataset.hang){S.hang=t.dataset.hang;renderCfg();}
+  if(t.dataset.led){S.led=!S.led;renderCfg();}
+  if(t.dataset.inst){S.install=!S.install;renderCfg();}
+  if(t.dataset.inc||t.dataset.dec){const k=t.dataset.inc||t.dataset.dec;S[k]=Math.max(LIMIT.min,(S[k]||(k==='w'?60:90))+(t.dataset.inc?1:-1));if(sh(S.shape).one)S.h=S.w;
+    document.getElementById('in-'+k).value=S[k];drawMirror();cfgBar();sizeOk();}
+});
+document.getElementById('s-cfg').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=num(e.target.value);if(sh(S.shape).one)S.h=S.w;drawMirror();cfgBar();});
+document.getElementById('s-cfg').addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;if(S[k])e.target.value=S[k];sizeOk();});
+
+// ===== זכוכית לשולחן =====
+const TSTEPS=['סוג זכוכית','צורה ומידה','גימור','סיכום'];
+function drawT(){const box=document.getElementById('tdraw');const maxW=Math.min(box.clientWidth-60,300)||260, sc=Math.min(maxW/T.w,120/T.h);const W=T.w*sc,H=T.h*sc;const g=GLASS.find(x=>x.id===T.glass);
+  const col=T.glass==='lac'?LAC[T.lac][0]:null; const shp=T.shape==='rect'&&T.corners?'capsuleSoft':T.shape;
+  const d=shp==='capsuleSoft'?`M10 0 H${W-10} Q${W} 0 ${W} 10 V${H-10} Q${W} ${H} ${W-10} ${H} H10 Q0 ${H} 0 ${H-10} V10 Q0 0 10 0 Z`:PATH[T.shape==='round'?'oval':T.shape](W,H);
+  box.innerHTML=`<div style="position:relative;display:flex;flex-direction:column;align-items:center"><svg width="${W+40}" height="${H+40}" viewBox="-20 -20 ${W+40} ${H+40}" style="transform:perspective(600px) rotateX(38deg);margin-bottom:-${H*.35}px"><path d="${d}" fill="${col||'rgba(160,185,195,.45)'}" stroke="${col?'#000':'#8FA3AB'}" stroke-opacity=".25" stroke-width="1.5"/>${col?'':`<path d="${d}" fill="${g.id==='fume'?'rgba(60,60,64,.55)':g.id==='bronze'?'rgba(140,105,70,.45)':g.id==='mat'?'rgba(255,255,255,.6)':'transparent'}"/>`}</svg>
+  ${T.under==='legs'?`<svg width="${W*.8}" height="60" style="display:block"><path d="M8 0v60M${W*.8-8} 0v60" stroke="#A89275" stroke-width="5" stroke-linecap="round"/></svg>`:`<svg width="${W*.9}" height="60"><rect x="0" y="0" width="${W*.9}" height="60" rx="4" fill="#C9B699" opacity=".7"/></svg>`}</div>
+  <span class="dlabel" style="top:12px;left:50%;transform:translateX(-50%)">${T.shape==='round'?'קוטר '+T.w:'אורך '+T.w+' × רוחב '+T.h} ס"מ · ${T.thick} מ"מ</span>`;}
+function tBar(){const p=tPrice(T);const last=T.step===TSTEPS.length-1;
+  showBar(fmt(p.t),`${p.m2.toFixed(2)} מ"ר${p.min?' · לפי מינימום '+p.mn:''} · ~${kg(T.w,T.h,T.thick)} ק"ג · מוכן תוך ${lead(T.shape!=='rect',T.temp)} ימי עסקים`,last?'הוסף לסל':'המשך',
+   ()=>{if(last){CART.push({type:'tbl',...T,price:p.t});updCart();openSheet('זכוכית לשולחן · '+fmt(p.t));T.step=0;return;}T.step++;renderT();window.scrollTo({top:0,behavior:'smooth'});},
+   ()=>{if(T.step===0){location.hash='home';return;}T.step--;renderT();});}
+function renderT(){prog('tprog','tprogL',TSTEPS,T.step);drawT();const b=document.getElementById('tBody');
+  if(T.step===0)b.innerHTML=`<div class="q">איזו זכוכית?</div><div class="shapes">${GLASS.map(g=>`<button class="opt ${T.glass===g.id?'on':''}" data-glass="${g.id}"><div class="swatch" style="background:${g.c}"></div><div class="nm">${g.nm}</div></button>`).join('')}</div>
+    ${T.glass==='lac'?`<div class="q" style="font-size:19px">צבע לקובל</div><div class="shapes">${LAC.map(([c,n],i)=>`<button class="opt ${T.lac===i?'on':''}" data-lac="${i}"><div class="swatch" style="background:${c};width:40px;height:40px"></div><div class="ds" style="margin-top:6px">${n}</div></button>`).join('')}</div><p class="note">הצבע במסך משוער. רוצים דוגמה אמיתית? <a href="#" data-wa style="color:inherit">כתבו לנו</a></p>`:''}
+    <div class="q" style="font-size:19px">עובי</div><div class="shapes">${[6,8,10].map(t=>`<button class="opt ${T.thick===t?'on':''}" data-tthick="${t}"><div class="nm">${t} מ"מ</div><div class="ds">${t===6?'שולחן קטן':t===8?'הכי נפוץ':'שולחן אוכל גדול'}</div></button>`).join('')}</div>`;
+  if(T.step===1)b.innerHTML=`<div class="q">צורה</div><div class="shapes">${[['rect','מלבן'],['oval','אובלי'],['round','עגול']].map(([id,nm])=>`<button class="opt ${T.shape===id?'on':''}" data-tshape="${id}">${mirSvg(id,id==='round'?44:56,id==='round'?44:34,{shadow:false})}<div class="nm">${nm}</div></button>`).join('')}</div>
+    <div class="q" style="font-size:19px">מידה</div><div class="size" ${T.shape==='round'?'style="grid-template-columns:1fr"':''}>${T.shape==='round'?stepper('tw','קוטר',T.w):stepper('tw','אורך',T.w,'ס"מ · הצד הארוך')+stepper('th','רוחב',T.h,'ס"מ · הצד הקצר')}</div>
+    <div class="tip"><svg class="ic"><use href="#i-pen"/></svg><div>שולחן בצורה לא רגילה? <a href="#" data-wa>שלחו ציור או צילום עם מידות</a>.</div></div>`;
+  if(T.step===2)b.innerHTML=`<div class="q">גימור</div><div class="rows">
+    <button class="opt ropt chk on" style="pointer-events:none"><span class="mk"></span><span class="tx"><b>ליטוש היקפי</b><div class="ds">קצוות חלקים ובטוחים</div></span><span class="pr">כלול</span></button>
+    ${T.shape==='rect'?`<button class="opt ropt chk ${T.corners?'on':''}" data-corn="1"><span class="mk"></span><span class="tx"><b>פינות מעוגלות</b><div class="ds">כל 4 הפינות</div></span><span class="pr">${plus(60)}</span></button>`:''}</div>
+    <div class="q">מה יש מתחת לזכוכית?</div><div class="shapes" style="grid-template-columns:1fr 1fr">
+      <button class="opt ${T.under==='legs'?'on':''}" data-under="legs"><div class="nm">רגליים / מסגרת</div><div class="ds">הזכוכית היא השולחן</div></button>
+      <button class="opt ${T.under==='top'?'on':''}" data-under="top"><div class="nm">משטח מלא</div><div class="ds">כיסוי על עץ או שיש</div></button></div>
+    <div class="q">חיסום</div><div class="rows">
+    <button class="opt ropt ${T.temp?'on':''}" data-temp="1"><span class="mk"></span><span class="tx"><b>מחוסמת</b><div class="ds">חזקה פי 5. אם נשברת — לפירורים קטנים</div></span><span class="pr">5 ימי עסקים</span></button>
+    <button class="opt ropt ${!T.temp?'on':''} ${T.under==='legs'?'off':''}" data-temp="0"><span class="mk"></span><span class="tx"><b>רגילה</b><div class="ds">${T.under==='legs'?'על רגליים — רק מחוסמת, לבטיחות':'רק לכיסוי על משטח מלא'}</div></span><span class="pr">${T.shape==='rect'?2:4} ימי עסקים</span></button></div>`;
+  if(T.step===3){const p=tPrice(T),g=GLASS.find(x=>x.id===T.glass);
+    b.innerHTML=`<div class="q">הכל נכון?</div><div class="sumbox">
+    <div class="ln"><span>זכוכית</span><b>${g.nm} ${T.thick} מ"מ</b></div>
+    <div class="ln"><span>צורה ומידה</span><b>${T.shape==='round'?'עגול, קוטר '+T.w:(T.shape==='oval'?'אובלי ':'מלבן ')+T.w+' × '+T.h} ס"מ</b></div>
+    <div class="ln"><span>גימור</span><b>ליטוש${T.corners?' + פינות מעוגלות':''}</b></div>
+    <div class="ln"><span>חיסום</span><b>${T.temp?'כן':'לא'}</b></div>
+    <div class="ln tot"><span>סה"כ</span><span>${fmt(p.t)}</span></div></div><p class="note">כולל מע"מ. משלוח נבחר בקופה.</p>`;}
+  tBar();}
+document.getElementById('s-table').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.glass)T.glass=t.dataset.glass; if(t.dataset.lac)T.lac=+t.dataset.lac; if(t.dataset.under){T.under=t.dataset.under;if(T.under==='legs')T.temp=true;} if(t.dataset.tthick)T.thick=+t.dataset.tthick;
+  if(t.dataset.tshape){T.shape=t.dataset.tshape;if(T.shape==='round')T.h=T.w;if(T.shape!=='rect')T.corners=false;}
+  if(t.dataset.corn)T.corners=!T.corners; if(t.dataset.temp)T.temp=t.dataset.temp==='1';
+  if(t.dataset.inc||t.dataset.dec){const k=(t.dataset.inc||t.dataset.dec)==='tw'?'w':'h';T[k]=Math.max(1,T[k]+(t.dataset.inc?5:-5));if(T.shape==='round')T.h=T.w;document.getElementById('in-t'+k).value=T[k];drawT();tBar();return;}
+  renderT();});
+document.getElementById('s-table').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const kk=k==='tw'?'w':'h';T[kk]=num(e.target.value);if(T.shape==='round')T.h=T.w;drawT();tBar();});
+
+// ===== סל =====
+function itemLine(c){return c.type==='mir'?{t:'מראה '+sh(c.shape).nm,d:(sh(c.shape).one?'קוטר '+c.w:c.w+'×'+c.h)+' ס"מ · '+c.thick+' מ"מ · '+(c.hang==='float'?'צפה':'מודבקת')+(c.install?' · עם הרכבה':''),art:mirSvg(c.shape,sh(c.shape).one?50:40,sh(c.shape).one?50:64,{shadow:false})}
+  :{t:'זכוכית לשולחן',d:GLASS.find(g=>g.id===c.glass).nm+' '+c.thick+' מ"מ · '+c.w+'×'+c.h+' ס"מ'+(c.temp?' · מחוסמת':'')+(c.glass==='lac'?' · '+LAC[c.lac][1]:''),art:`<svg width="56" height="34"><rect x="2" y="2" width="52" height="30" rx="${c.shape==='rect'?3:15}" fill="#A9BAC1" opacity=".6"/></svg>`};}
+function updCart(){const n=document.getElementById('cartN');n.hidden=!CART.length;n.textContent=CART.length;}
+function cartTotal(){return CART.reduce((s,c)=>s+c.price,0);}
+function renderCart(){gid=500;const b=document.getElementById('cartBody');
+  if(!CART.length){b.innerHTML=`<div style="text-align:center;padding:40px 0;color:var(--ink2)"><svg class="ic" style="width:44px;height:44px;color:var(--brass-2)"><use href="#i-bag"/></svg><p style="margin:12px 0 20px">הסל ריק</p><a class="cta" href="#mirrors">לבחור מראה</a></div>`;return;}
+  const maxLead=Math.max(...CART.map(c=>c.type==='mir'?lead(sh(c.shape).kind!=='rect',false):lead(c.shape!=='rect',c.temp)));
+  b.innerHTML=`<div class="card">${CART.map((c,i)=>{const l=itemLine(c);return `<div class="citem" ${i?'style="border-top:1px solid var(--muted)"':''}><div class="th">${l.art}</div><div class="tx"><b>${l.t}</b>${l.d}</div><div style="text-align:center"><div class="pr">${fmt(c.price)}</div><button class="hbtn" data-rm="${i}" aria-label="הסר"><svg class="ic" style="width:18px;height:18px;color:var(--ink3)"><use href="#i-trash"/></svg></button></div></div>`;}).join('')}</div>
+   <div class="sumbox" style="margin-top:14px"><div class="ln"><span>מוכן תוך</span><b>${maxLead} ימי עסקים</b></div><div class="ln tot"><span>סה"כ מוצרים</span><span>${fmt(cartTotal())}</span></div></div>
+   <a class="cta brass full" href="#checkout" style="margin-top:16px">להמשך ותשלום <svg class="ic"><use href="#i-arrow"/></svg></a>
+   <a class="cta ghost full" href="#mirrors" style="margin-top:10px">להוסיף עוד מוצר</a>`;}
+document.getElementById('s-cart').addEventListener('click',e=>{const r=e.target.closest('[data-rm]');if(!r)return;CART.splice(+r.dataset.rm,1);updCart();renderCart();});
+
+// ===== קופה =====
+let SHIP='delivery', RECHECK=false;
+function renderCo(){
+  document.getElementById('ship').innerHTML=`
+   <button class="opt ropt ${SHIP==='delivery'?'on':''}" data-ship="delivery"><span class="mk"></span><span class="tx"><b>משלוח עד הבית</b><div class="ds">לכל אזור המרכז</div></span><span class="pr">₪150</span></button>
+   <button class="opt ropt ${SHIP==='pickup'?'on':''} ${CART.some(c=>c.install)?'off':''}" data-ship="pickup"><span class="mk"></span><span class="tx"><b>איסוף עצמי מהמפעל</b><div class="ds">${CART.some(c=>c.install)?'לא אפשרי עם הרכבה':'נודיע בוואטסאפ כשמוכן'}</div></span><span class="pr">חינם</span></button>`;
+  document.getElementById('addrF').style.display=SHIP==='delivery'?'':'none';
+  const sh_=SHIP==='delivery'?150:0;
+  document.getElementById('coSum').innerHTML=`<div class="ln"><span>מוצרים (${CART.length})</span><b>${fmt(cartTotal())}</b></div><div class="ln"><span>משלוח</span><b>${sh_?fmt(sh_):'חינם'}</b></div><div class="ln tot"><span>לתשלום</span><span>${fmt(cartTotal()+sh_)}</span></div>`;
+  const rc=document.getElementById('recheck');rc.classList.toggle('on',RECHECK);rc.setAttribute('aria-checked',RECHECK);
+  if(CART.some(c=>c.install)&&SHIP==='pickup')SHIP='delivery';
+  document.getElementById('payBtn').innerHTML=`<svg class="ic"><use href="#i-lock"/></svg> לתשלום ${fmt(cartTotal()+sh_)}`;
+}
+document.getElementById('s-checkout').addEventListener('click',e=>{const s=e.target.closest('[data-ship]');if(s){SHIP=s.dataset.ship;renderCo();}
+  if(e.target.closest('#recheck')){RECHECK=!RECHECK;renderCo();}
+  if(e.target.closest('#biz'))e.target.closest('#biz').classList.toggle('on');
+  if(e.target.closest('#payBtn')){if(!CART.length){toast('הסל ריק');return;}
+    const nm=document.getElementById('cName'),ph=document.getElementById('cPhone'),okN=nm.value.trim().length>1,okP=/^05\d{8}$/.test(ph.value.replace(/\D/g,''));
+    nm.classList.toggle('bad',!okN);document.getElementById('eName').classList.toggle('on',!okN);ph.classList.toggle('bad',!okP);document.getElementById('ePhone').classList.toggle('on',!okP);
+    if(!okN||!okP){(okN?ph:nm).focus();return;}
+    if(!RECHECK){toast('סמנו "בדקתי את המידות"');document.getElementById('recheck').scrollIntoView({behavior:'smooth',block:'center'});return;}
+    const b=document.getElementById('payBtn');b.setAttribute('aria-busy','true');b.textContent='מעביר לתשלום מאובטח…';setTimeout(()=>{b.removeAttribute('aria-busy');location.hash='status';},900);}});
+
+// ===== מצב הזמנה =====
+function renderStatus(){gid=800;const items=CART.length?CART:[{type:'mir',shape:'arch',w:60,h:90,thick:5,hang:'float',install:false,price:416}];
+  document.getElementById('stItems').innerHTML=items.map((c,i)=>{const l=itemLine(c);return `<div class="citem" ${i?'style="border-top:1px solid var(--muted)"':''}><div class="th">${l.art}</div><div class="tx"><b>${l.t}</b>${l.d}</div></div>`;}).join('');}
+document.getElementById('cancelBtn').onclick=()=>{if(confirm('לבטל את ההזמנה? הכסף יוחזר תוך 14 יום.'))toast('ההזמנה בוטלה. נעדכן בוואטסאפ על ההחזר');};
+
+// ===== עזרה + תפריט =====
+function renderHelp(){gid=900;
+  document.getElementById('m1').innerHTML=`<svg width="70" height="70" viewBox="0 0 70 70"><rect x="12" y="10" width="46" height="50" rx="3" fill="#E2E9EC" stroke="#B8A88E"/><path d="M12 66h46M12 63v6M58 63v6M64 10v50M61 10h6M61 60h6" stroke="#A16207" stroke-width="1.6"/></svg>`;
+  document.getElementById('m2').innerHTML=`<svg width="70" height="70" viewBox="0 0 70 70"><path d="M8 8h54v56H8z" fill="#EADFCD"/><rect x="14" y="14" width="42" height="48" fill="#E2E9EC" stroke="#B8A88E"/><path d="M9 38h5M56 38h5" stroke="#A16207" stroke-width="2"/></svg>`;
+  document.getElementById('m3').innerHTML=`<svg width="70" height="70" viewBox="0 0 70 70"><rect x="10" y="10" width="36" height="50" fill="#E2E9EC" stroke="#B8A88E"/><rect x="50" y="30" width="12" height="16" rx="2" fill="#fff" stroke="#A16207"/><circle cx="56" cy="38" r="2" fill="#A16207"/></svg>`;
+  document.getElementById('menuList').innerHTML=[['mirrors','מראות','בצורות, מלבניות, מראה צפה'],['table','זכוכית לשולחן','כל סוג, כל צורה'],['help','איך מודדים','3 כללים פשוטים'],['help','שאלות נפוצות','זמנים, משלוח, ביטול'],['home','עבודות שלנו','בקרוב — תמונות מלקוחות'],['home','מי אנחנו','מפעל זכוכית במרכז'],['help','תקנון, פרטיות ונגישות','']].map(([h,t,d])=>`<a class="card ropt" href="#${h}" style="text-decoration:none;color:inherit"><span class="tx"><b style="font-size:17px">${t}</b><div class="ds" style="color:var(--ink3);font-size:14px">${d}</div></span><svg class="ic" style="color:var(--ink3);transform:scaleX(-1)"><use href="#i-right"/></svg></a>`).join('')
+   + `<a class="card ropt" href="#" data-wa style="text-decoration:none;color:inherit"><span class="tx"><b style="font-size:17px">דברו איתנו בוואטסאפ</b></span><svg class="ic" style="color:#25D366"><use href="#i-chat"/></svg></a>`;
+}
+
+renderHome(); renderMirrors(); renderHelp(); go(location.hash.slice(1)||'home');
+</script>
+</body>
+</html>
