@@ -123,6 +123,7 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
     <div class="lists" id="lists"></div>
     <button class="newbtn" onclick="newListAsk()">＋ מחירון ללקוח חדש</button>
     <button class="li glob" id="minBtn" style="margin-top:10px;border-color:var(--border)" onclick="pick('__min')"><b>📐 מינימום למ"ר</b><span>לכל הלקוחות</span></button>
+    <button class="li glob" id="mirBtn" style="margin-top:8px;border-color:var(--border)" onclick="pick('__mir')"><b>🛒 Mirala</b><span>אתר ללקוחות פרטיים</span></button>
   </aside>
   <section class="main" id="main"><div class="empty">טוען…</div></section>
 </div>
@@ -134,6 +135,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="firebase-db.js?v=20261207m"></script>
 <script src="pricelists-logic.js?v=20261202a"></script>
+<script src="mirala-core.js?v=20261208a"></script>
+<script src="mirala-admin.js?v=20261208a"></script>
 <script>
 const $ = id => document.getElementById(id);
 const E = s => lgEsc(s);
@@ -167,14 +170,15 @@ function renderSide(){
   const s = ($('lq').value || '').trim();
   const cl = lgPlClients(PR).filter(c => !s || c.name.includes(s) || c.key.includes(s));
   if($('minBtn')) $('minBtn').classList.toggle('on', SEL === '__min');
+  if($('mirBtn')) $('mirBtn').classList.toggle('on', SEL === '__mir');
   $('lists').innerHTML =
     (!s || 'מחירון כללי'.includes(s) ? `<button class="li glob${SEL === '' ? ' on' : ''}" onclick="pick('')"><b>מחירון כללי</b><span>${Object.keys(PR.global || {}).length} מק"טים</span></button>` : '')
     + cl.map(c => `<button class="li${SEL === c.key ? ' on' : ''}" onclick="pick('${J(c.key)}')"><b>${E(c.name)}</b><span>${c.count ? c.count + ' מיוחדים' : 'לפי הכללי'} · ${E(c.key)}</span></button>`).join('')
     || '<div class="empty">לא נמצא</div>';
 }
 function pick(k){
-  if((dirtyN() || minDirty()) && !confirm('יש שינויים שלא נשמרו. לעבור בלי לשמור?')) return;
-  SEL = k; DRAFT = {}; TAB = 'prices'; MIN_D = null; MIN_OWN = null;
+  if((dirtyN() || minDirty() || mirDirty()) && !confirm('יש שינויים שלא נשמרו. לעבור בלי לשמור?')) return;
+  SEL = k; DRAFT = {}; TAB = 'prices'; MIN_D = null; MIN_OWN = null; MIR = null;
   renderSide(); renderMain();
   if(innerWidth <= 820) $('main').scrollIntoView({ behavior: 'smooth' });
 }
@@ -182,6 +186,7 @@ function pick(k){
 // ── המחירון הפתוח ──
 function renderMain(){
   if(SEL === '__min') return renderMin();
+  if(SEL === '__mir') return renderMir();
   const k = SEL;
   const cnt = k ? Object.keys((PR.clients || {})[k] || {}).length : 0;
   const mism = k ? lgPlNameMismatch(ORD, PR, k) : [];
@@ -473,6 +478,118 @@ async function minDo(){
   } catch(e){ console.error(e); b.disabled = false; b.textContent = 'שמור'; toast('⚠ לא נשמר: ' + (e.message || e)); }
 }
 
+// ── 🛒 Mirala (בן, 8/12) — מחירים והגדרות של אתר הלקוחות הפרטיים. נשמר ב-meta/mirala ──
+let MIR = null, MIR_SAVED = '', mirq = '';
+async function mirLoad(){
+  const v = (await _lgDb.ref('meta/mirala').once('value')).val() || {};
+  const d = miralaAdminDefaults();
+  const P = Object.assign(d.prices, v.prices || {}); P.tbl = P.tbl || {};
+  const S = Object.assign(d.settings, v.settings || {});
+  S.ship = Object.assign({ pickup: true, zones: [] }, S.ship || {}); S.ship.zones = (S.ship.zones || []).map(z => Object.assign({}, z, { cities: (z.cities || []).join(', ') }));
+  S.lacobel = S.lacobel || []; S.tblSkus = S.tblSkus || {}; S.mirSku = Object.assign({ 4: '', 5: '', 6: '' }, S.mirSku || {});
+  MIR = { P, S, isNew: !v.settings }; MIR_SAVED = JSON.stringify([P, S]);
+}
+function mirDirty(){ return !!MIR && JSON.stringify([MIR.P, MIR.S]) !== MIR_SAVED; }
+//  path כמו 'P.tbl.08S.plain' — מפתח מק"ט מועבר שלם כחלק אחד (encodeURIComponent) כדי שנקודה בקוד לא תשבור
+function mirSet(path, v){
+  const k = path.split('.').map(decodeURIComponent); let o = MIR; for(let i = 0; i < k.length - 1; i++){ o = o[k[i]] = o[k[i]] || {}; } o[k[k.length - 1]] = v;
+  mirBar(); mirPreview();
+}
+const mK = c => encodeURIComponent(c).replace(/\./g, '%2E');
+function mirIn(path, val, opt){ opt = opt || {};
+  return `<input class="pin has" ${opt.txt ? 'type="text"' : 'type="number" min="0" step="1" inputmode="decimal"'} value="${E(val == null ? '' : val)}" aria-label="${E(opt.lab || '')}"
+    ${opt.w ? `style="width:${opt.w}"` : ''} onchange="mirSet('${J(path)}', this.value)">`;
+}
+function mirChk(path, on, lab){ return `<label class="mchk"><input type="checkbox"${on ? ' checked' : ''} onchange="mirSet('${J(path)}', this.checked)"> ${lab}</label>`; }
+async function renderMir(){
+  if(!MIR){ $('main').innerHTML = '<div class="empty">טוען…</div>'; await mirLoad(); }
+  const P = MIR.P, S = MIR.S;
+  const rows = miralaAdminTblRows(CAT);
+  const link = location.origin + '/mirala/' + (S.previewKey ? '?preview=' + encodeURIComponent(S.previewKey) : '');
+  $('main').innerHTML = `
+    <style>.mchk{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;min-height:44px}.mchk input{width:22px;height:22px}
+      .mgrid{display:flex;gap:12px;flex-wrap:wrap}.mgrid label{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:800}
+      .mbox{border:1px solid var(--border);border-radius:12px;padding:14px;margin:12px 0}.mbox h3{margin:0 0 10px;font-size:16px}
+      .mon{background:#ecf8ef;border-color:#8fcf9d}.moff{background:#fff7e6;border-color:#f0c36d}</style>
+    <div class="mh"><div style="flex:1"><h2>🛒 Mirala — אתר ללקוחות פרטיים</h2>
+      <div class="sub">מחירים למ"ר, כולל מע"מ. כל שינוי נשמר רק בלחיצה על "שמור".</div></div></div>
+    <div class="mbox ${S.on ? 'mon' : 'moff'}">
+      ${mirChk('S.on', S.on, S.on ? '🟢 האתר פתוח ללקוחות' : '🟡 האתר סגור ללקוחות')}
+      <div class="mgrid" style="align-items:flex-end">
+        <label>קוד לתצוגה מקדימה ${mirIn('S.previewKey', S.previewKey, { txt: 1, w: '160px', lab: 'קוד תצוגה' })}</label>
+        <a class="btn" href="${E(link)}" target="_blank" rel="noopener">👁 פתח את האתר</a>
+      </div>
+      <p class="note">כשהאתר סגור, רק מי שיש לו את הקישור עם הקוד רואה אותו. (הקוד נשמר — לחצו "שמור" לפני שפותחים.)</p>
+    </div>
+    <div class="mbox"><h3>מראות — מחיר למ"ר</h3>
+      <table class="pt"><thead><tr><th>עובי</th><th>מלבן</th><th>צורה</th><th>מק"ט במערכת</th></tr></thead><tbody>
+      ${[4, 5, 6].map(t => `<tr><td><b>${t} מ"מ</b></td><td>${mirIn('P.mir.' + t + '.rect', (P.mir[t] || {}).rect, { lab: 'מלבן ' + t })}</td>
+        <td>${mirIn('P.mir.' + t + '.shape', (P.mir[t] || {}).shape, { lab: 'צורה ' + t })}</td><td>${mirIn('S.mirSku.' + t, S.mirSku[t], { txt: 1, w: '110px', lab: 'מק"ט ' + t })}</td></tr>`).join('')}
+      </tbody></table></div>
+    <div class="mbox"><h3>תוספות</h3><div class="mgrid">
+      <label>מראה צפה (למ"ר) ${mirIn('S.floatM2', S.floatM2, { lab: 'מראה צפה' })}</label>
+      <label>לד (למ"ר) ${mirIn('S.ledM2', S.ledM2, { lab: 'לד' })}</label>
+      <label>הרכבה (לכל מוצר) ${mirIn('S.install', S.install, { lab: 'הרכבה' })}</label>
+      <label>פינות מעוגלות ${mirIn('S.cornersAdd', S.cornersAdd, { lab: 'פינות' })}</label></div>
+      ${mirChk('S.ledOn', S.ledOn, 'לד מוצג באתר')}</div>
+    <div class="mbox"><h3>זכוכית לשולחן <span class="src" style="display:inline">— מסמנים מה מוצג באתר</span></h3>
+      <div class="tools"><input class="inp" type="search" placeholder="🔍 חפש מק״ט או שם…" value="${E(mirq)}" oninput="mirq=this.value;mirFilter()" autocomplete="off"></div>
+      <table class="pt"><thead><tr><th>באתר</th><th>מק"ט</th><th>שם</th><th>רגיל</th><th>מחוסם</th><th>תוספת לצורה %</th></tr></thead>
+      <tbody id="mirRows">${rows.map(r => { const p = P.tbl[r.code] || {}, on = !!S.tblSkus[r.code], k = mK(r.code);
+        return `<tr data-q="${E((r.code + ' ' + r.name).toLowerCase())}" class="${on ? 'sp' : ''}"><td><input type="checkbox" style="width:22px;height:22px"${on ? ' checked' : ''} aria-label="מוצג ${E(r.code)}" onchange="mirSet('S.tblSkus.${J(k)}', this.checked)"></td>
+          <td class="sku">${E(r.code)}</td><td class="nm">${E(r.name)}</td>
+          <td>${mirIn('P.tbl.' + k + '.plain', p.plain, { lab: 'רגיל ' + r.code })}</td><td>${mirIn('P.tbl.' + k + '.temp', p.temp, { lab: 'מחוסם ' + r.code })}</td>
+          <td>${mirIn('P.tbl.' + k + '.shapeAdd', p.shapeAdd, { lab: 'צורה ' + r.code })}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="mbox"><h3>משלוח</h3>${mirChk('S.ship.pickup', S.ship.pickup !== false, 'איסוף עצמי מהמפעל')}
+      ${S.ship.zones.map((z, i) => `<div class="mgrid" style="margin:8px 0;align-items:flex-end">
+        <label>אזור ${mirIn('S.ship.zones.' + i + '.name', z.name, { txt: 1, w: '120px', lab: 'שם אזור' })}</label>
+        <label>מחיר ${mirIn('S.ship.zones.' + i + '.price', z.price, { lab: 'מחיר משלוח' })}</label>
+        <label style="flex:1;min-width:220px">ערים (מופרדות בפסיק) ${mirIn('S.ship.zones.' + i + '.cities', z.cities, { txt: 1, lab: 'ערים' })}</label>
+        <button class="btn" onclick="MIR.S.ship.zones.splice(${i},1);renderMir()" aria-label="מחק אזור">🗑</button></div>`).join('')}
+      <button class="btn" onclick="MIR.S.ship.zones.push({name:'',price:'',cities:''});renderMir()">＋ אזור משלוח</button></div>
+    <div class="mbox"><h3>צבעי לקובל</h3>
+      ${S.lacobel.map((l, i) => `<div class="mgrid" style="margin:8px 0;align-items:flex-end">
+        <label>שם ${mirIn('S.lacobel.' + i + '.name', l.name, { txt: 1, w: '130px', lab: 'שם צבע' })}</label>
+        <label>קוד יצרן ${mirIn('S.lacobel.' + i + '.code', l.code, { txt: 1, w: '110px', lab: 'קוד' })}</label>
+        <label>צבע <input type="color" value="${E(l.hex || '#000000')}" style="width:56px;height:44px" onchange="mirSet('S.lacobel.${i}.hex', this.value)"></label>
+        <button class="btn" onclick="MIR.S.lacobel.splice(${i},1);renderMir()" aria-label="מחק צבע">🗑</button></div>`).join('')}
+      <button class="btn" onclick="MIR.S.lacobel.push({name:'',code:'',hex:'#000000'});renderMir()">＋ צבע</button></div>
+    <div class="mbox"><h3>דוגמה — מה הלקוח רואה</h3><div id="mirPrev"></div></div>
+    <div id="mirBar"></div>`;
+  mirFilter(); mirPreview(); mirBar();
+}
+function mirFilter(){
+  const w = String(mirq || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  document.querySelectorAll('#mirRows tr').forEach(tr => { tr.style.display = w.every(x => tr.dataset.q.includes(x)) ? '' : 'none'; });
+}
+function mirPreview(){
+  const el = $('mirPrev'); if(!el) return;
+  const c = miralaAdminClean(MIR.P, MIR.S);
+  const a = miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, c.prices, c.settings);
+  const sku = Object.keys(MIR.S.tblSkus).find(k => MIR.S.tblSkus[k]);
+  const t = sku && miralaPrice({ type: 'tbl', sku, shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }, c.prices, c.settings);
+  el.innerHTML = `מראה קשת 60×90, 5 מ"מ: <b>${a ? '₪' + Math.round(a.total) : '—'}</b><br>
+    שולחן 120×70 מחוסם${sku ? ' (' + E(sku) + ')' : ''}: <b>${t ? '₪' + Math.round(t.total) : (sku ? 'אין מחיר' : 'לא סומן מק"ט')}</b>`;
+}
+function mirBar(){
+  const el = $('mirBar'); if(!el) return;
+  el.innerHTML = mirDirty() || MIR.isNew ? `<div class="savebar"><b>${MIR.isNew ? 'עוד לא נשמר' : 'יש שינויים לא שמורים'}</b>
+    <button class="btn" onclick="MIR=null;renderMir()">בטל</button><button class="btn gold" id="okMir" onclick="mirSave()">שמור</button></div>` : '';
+}
+async function mirSave(){
+  const b = $('okMir'); if(!b || b.disabled) return;
+  const err = miralaAdminValidate(MIR.P, MIR.S);
+  if(err.length){ toast('⚠ ' + err.slice(0, 2).join(' · ')); return; }
+  b.disabled = true; b.textContent = 'שומר…';
+  try {
+    const c = miralaAdminClean(MIR.P, MIR.S);
+    const u = (firebase.auth().currentUser || {}).email || '';
+    await _lgDb.ref('meta/mirala').update({ prices: c.prices, settings: c.settings, savedAt: Date.now(), savedBy: u });
+    MIR = null; await renderMir(); toast('✓ נשמר');
+  } catch(e){ console.error(e); b.disabled = false; b.textContent = 'שמור'; toast('⚠ לא נשמר: ' + (e.message || e)); }
+}
+window.addEventListener('beforeunload', e => { if(mirDirty()){ e.preventDefault(); e.returnValue = ''; } });
+
 window.addEventListener('beforeunload', e => { if(minDirty() && PR.minArea){ e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('beforeunload', e => { if(dirtyN()){ e.preventDefault(); e.returnValue = ''; } });
 
@@ -481,8 +598,8 @@ Promise.resolve(lgRequireAuthAsync('admin')).then(u => {
   //  בלשונית המינימום — מרעננים רק כשאין עריכה פתוחה (אחרי שמירה הנתונים החדשים מגיעים לכאן)
   const minBusy = () => SEL === '__min' && MIN_D && minDirty();
   const minReset = () => { if(SEL === '__min' && !minBusy()){ MIN_D = null; MIN_OWN = null; } };
-  _lgDb.ref('prices').on('value', s => { PR = s.val() || {}; renderSide(); minReset(); if(!dirtyN() && !minBusy() && !$('ov').style.display.includes('flex')) renderMain(); });
-  listenSkuCatalog(list => { CAT = list; minReset(); if(!dirtyN() && !minBusy() && !$('ov').style.display.includes('flex')) renderMain(); });
+  _lgDb.ref('prices').on('value', s => { PR = s.val() || {}; renderSide(); minReset(); if(!dirtyN() && !minBusy() && !mirDirty() && !$('ov').style.display.includes('flex')) renderMain(); });
+  listenSkuCatalog(list => { CAT = list; minReset(); if(!dirtyN() && !minBusy() && !mirDirty() && !$('ov').style.display.includes('flex')) renderMain(); });
   listenHashavshevetAccounts(list => { ACC = {}; list.forEach(a => { if(a && a.key) ACC[a.key] = a; }); renderSide(); });
   loadOrders().then(() => { if(!dirtyN()) renderMain(); }).catch(e => console.warn('orders', e));
   const p = new URLSearchParams(location.search).get('c'); if(p) SEL = p;
