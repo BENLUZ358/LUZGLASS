@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirala — דוגמאות מסכים</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;600;800&family=Frank+Ruhl+Libre:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Heebo,system-ui,sans-serif;background:#e9e6e1;color:#222;padding:14px 10px 60px}
+.top{max-width:420px;margin:0 auto 14px;text-align:center}
+.top h1{font-size:20px;margin-bottom:4px}
+.top p{font-size:14px;color:#555;line-height:1.5}
+.pick{display:flex;gap:8px;justify-content:center;margin:12px 0 4px}
+.pick button{font:inherit;font-size:15px;padding:10px 16px;border-radius:999px;border:2px solid #333;background:#fff;cursor:pointer}
+.pick button.on{background:#222;color:#fff}
+.lbl{max-width:390px;margin:22px auto 8px;font-weight:600;font-size:15px;color:#444}
+.phone{max-width:390px;margin:0 auto;border-radius:30px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.18);border:8px solid #111}
+.note{font-size:12px;color:#777;text-align:center;margin-top:6px}
+
+/* ===== כיוון A — בהיר, חם, יוקרתי ===== */
+.A{--bg:#f7f3ec;--card:#fff;--ink:#2b2620;--mut:#8a8172;--acc:#b08a4a;--acc2:#e9dcc4;--glass:linear-gradient(135deg,#dfe7ea,#f6f9fa 45%,#cfd9dd)}
+/* ===== כיוון B — כהה, מודרני, אור לד ===== */
+.B{--bg:#111214;--card:#1b1d21;--ink:#f3f1ec;--mut:#9a9aa0;--acc:#e8c27a;--acc2:#2a2c31;--glass:linear-gradient(135deg,#3a4148,#6d7a84 45%,#2c3238)}
+.scr{background:var(--bg);color:var(--ink);min-height:640px;padding-bottom:20px}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:16px 18px}
+.logo{font-family:'Frank Ruhl Libre',serif;font-size:24px;letter-spacing:2px}
+.B .logo{text-shadow:0 0 14px rgba(232,194,122,.55)}
+.ham{width:22px;height:2px;background:var(--ink);box-shadow:0 7px 0 var(--ink),0 -7px 0 var(--ink)}
+.hero{margin:4px 16px 0;border-radius:22px;padding:26px 20px;background:var(--card);position:relative;overflow:hidden}
+.hero h2{font-family:'Frank Ruhl Libre',serif;font-size:30px;line-height:1.15;margin-bottom:8px}
+.hero p{color:var(--mut);font-size:15px;line-height:1.5;margin-bottom:16px}
+.btn{display:inline-block;background:var(--acc);color:#fff;border:0;font:inherit;font-weight:600;font-size:16px;padding:13px 22px;border-radius:14px}
+.B .btn{color:#111}
+.heroimg{display:flex;justify-content:center;margin:18px 0 4px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px 16px 4px}
+.chip{flex:none;background:var(--acc2);padding:8px 14px;border-radius:999px;font-size:14px}
+.trust{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:14px 16px}
+.trust div{background:var(--card);border-radius:14px;padding:12px 6px;text-align:center;font-size:12.5px;line-height:1.35}
+.trust b{display:block;font-size:20px;margin-bottom:2px}
+.sec{padding:10px 16px 0;font-weight:700;font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 16px}
+.item{background:var(--card);border-radius:18px;padding:12px;text-align:center}
+.item .nm{font-weight:600;margin-top:6px}
+.item .pr{color:var(--mut);font-size:13px}
+.B .mir{filter:drop-shadow(0 0 10px rgba(232,194,122,.6))}
+.ord{padding:0 16px}
+.prev{background:var(--card);border-radius:22px;padding:18px;display:flex;justify-content:center;align-items:flex-end;gap:14px;height:230px;position:relative}
+.dim{position:absolute;font-size:12px;color:var(--mut)}
+.row{margin-top:14px}
+.row .t{font-size:14px;color:var(--mut);margin-bottom:6px}
+.inps{display:flex;gap:10px}
+.inps label{flex:1;background:var(--card);border-radius:14px;padding:8px 12px;font-size:12px;color:var(--mut)}
+.inps input{display:block;width:100%;border:0;background:transparent;font:inherit;font-size:22px;font-weight:700;color:var(--ink);outline:0}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{background:var(--card);border:2px solid transparent;border-radius:12px;padding:9px 12px;font-size:14px;cursor:pointer;user-select:none}
+.opt.on{border-color:var(--acc)}
+.opt.off{opacity:.45;cursor:default}
+.opt small{color:var(--mut)}
+.pay{position:sticky;bottom:0;margin-top:16px;background:var(--card);border-radius:18px;padding:14px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
+.pay .sum{font-size:26px;font-weight:800}
+.pay .sub{font-size:12px;color:var(--mut)}
+.wa{background:#e5ddd5;padding:16px 12px;min-height:300px}
+.B .wa{background:#0b141a}
+.bub{background:#fff;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;max-width:85%;margin-bottom:8px;box-shadow:0 1px 1px rgba(0,0,0,.1)}
+.B .bub{background:#202c33;color:#e9edef}
+.bub .tm{font-size:11px;color:#999;text-align:left}
+.wah{background:#075e54;color:#fff;padding:12px 14px;font-weight:600}
+.B .wah{background:#202c33}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Mirala — דוגמאות מסכים</h1>
+  <p>שני כיוונים של מראה. החלף ביניהם בכפתורים.<br>המחירים כאן לדוגמה בלבד — במסך ההזמנה אפשר לשנות מידות ולראות את המחיר משתנה.</p>
+  <div class="pick"><button class="on" data-v="A">A · בהיר וחם</button><button data-v="B">B · כהה עם אור</button></div>
+</div>
+<div id="app"></div>
+
+<script>
+const SH = {
+  arch:   (w,h)=>`<path d="M0 ${h} V${w/2} A${w/2} ${w/2} 0 0 1 ${w} ${w/2} V${h} Z"/>`,
+  rect:   (w,h)=>`<rect width="${w}" height="${h}" rx="4"/>`,
+  round:  (w,h)=>`<ellipse cx="${w/2}" cy="${h/2}" rx="${w/2}" ry="${h/2}"/>`,
+  pebble: (w,h)=>`<path d="M${w*.18} ${h*.08} C${w*.55} ${-h*.04} ${w*1.02} ${h*.12} ${w*.96} ${h*.48} C${w*.92} ${h*.86} ${w*.62} ${h*1.02} ${w*.3} ${h*.94} C${-w*.02} ${h*.86} ${-w*.04} ${h*.3} ${w*.18} ${h*.08} Z"/>`,
+  capsule:(w,h)=>`<rect width="${w}" height="${h}" rx="${w/2}"/>`
+};
+const NAMES = {arch:'קשת',rect:'מלבן',round:'עגולה',pebble:'אורגנית',capsule:'קפסולה'};
+let gid=0;
+const mir = (s,w,h,led)=>{const id='g'+(gid++);return `<svg class="mir" width="${w+8}" height="${h+8}" viewBox="-4 -4 ${w+8} ${h+8}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6e0e4"/><stop offset=".45" stop-color="#f7fafb"/><stop offset="1" stop-color="#b9c6cc"/></linearGradient></defs><g fill="url(#${id})" stroke="${led?'#e8c27a':'#a99a80'}" stroke-width="${led?3:1.5}">${SH[s](w,h)}</g></svg>`;};
+
+// מחירים לדוגמה
+const P = { rect:450, shape:650, float:120, led:300, inst:250, min:0.2 };
+const st = { shape:'arch', w:60, h:90, hang:'float', led:false, inst:false };
+
+function home(){return `<div class="scr">
+  <div class="bar"><div class="ham"></div><div class="logo">MIRALA</div><div style="width:22px"></div></div>
+  <div class="hero">
+    <h2>מראה בדיוק<br>במידה שלך</h2>
+    <p>ישר מהמפעל. בוחרים צורה, מקלידים מידה, רואים מחיר — ומשלמים. משלוח לכל המרכז.</p>
+    <span class="btn">לקולקציה ←</span>
+    <div class="heroimg">${mir('arch',110,170,1)}${'&nbsp;'.repeat(3)}${mir('pebble',120,150,0)}</div>
+  </div>
+  <div class="chips"><span class="chip">מראות בצורות</span><span class="chip">מראה מלבנית</span><span class="chip">זכוכית לשולחן</span><span class="chip">מראה צפה</span></div>
+  <div class="trust"><div><b>📏</b>כל מידה<br>עד המילימטר</div><div><b>🏭</b>ישר<br>מהמפעל</div><div><b>💬</b>עדכונים<br>בוואטסאפ</div></div>
+</div>`;}
+
+function coll(){const list=['arch','pebble','round','capsule','rect'];return `<div class="scr">
+  <div class="bar"><div class="ham"></div><div class="logo">MIRALA</div><div style="width:22px"></div></div>
+  <div class="sec">הקולקציה</div>
+  <div class="grid">${list.map(s=>`<div class="item">${mir(s,s==='round'?90:70,s==='round'?90:110,0)}<div class="nm">${NAMES[s]}</div><div class="pr">מ-${s==='rect'?P.rect:P.shape} ₪ למ"ר</div></div>`).join('')}
+    <div class="item"><svg width="110" height="110"><rect x="8" y="30" width="94" height="50" rx="25" fill="none" stroke="#a99a80" stroke-width="2"/><rect x="8" y="30" width="94" height="50" rx="25" fill="#cfd9dd" opacity=".5"/></svg><div class="nm">זכוכית לשולחן</div><div class="pr">שקוף · אקסטרה קליר · מושחר</div></div>
+  </div>
+</div>`;}
+
+function price(){const m2=(st.w*st.h)/10000, a=Math.max(m2,P.min);
+  let t=a*(st.shape==='rect'?P.rect:P.shape); if(st.hang==='float')t+=a*P.float; if(st.led)t+=a*P.led; if(st.inst)t+=P.inst; return {t:Math.round(t),m2};}
+function order(){const p=price(), sc=150/Math.max(st.w,st.h), W=Math.max(30,st.w*sc), H=Math.max(30,st.h*sc);
+  return `<div class="scr">
+  <div class="bar"><div class="ham"></div><div class="logo">MIRALA</div><div style="width:22px"></div></div>
+  <div class="ord">
+    <div class="prev">${mir(st.shape,W,H,st.led)}<span class="dim" style="bottom:6px">${st.w} ס"מ</span><span class="dim" style="right:10px;top:45%">${st.h} ס"מ</span></div>
+    <div class="row"><div class="t">צורה</div><div class="opts">${Object.keys(NAMES).map(s=>`<span class="opt${st.shape===s?' on':''}" data-shape="${s}">${NAMES[s]}</span>`).join('')}</div></div>
+    <div class="row"><div class="t">מידה (ס"מ)</div><div class="inps"><label>רוחב<input inputmode="numeric" data-k="w" value="${st.w}"></label><label>גובה<input inputmode="numeric" data-k="h" value="${st.h}"></label></div></div>
+    <div class="row"><div class="t">תליה</div><div class="opts"><span class="opt${st.hang==='glue'?' on':''}" data-hang="glue">מודבקת לקיר</span><span class="opt${st.hang==='float'?' on':''}" data-hang="float">מראה צפה <small>+קרשים</small></span></div></div>
+    <div class="row"><div class="t">תוספות</div><div class="opts"><span class="opt${st.led?' on':''}" data-led="1">💡 לד מסביב <small>(יופיע כשהלד יגיע)</small></span><span class="opt${st.inst?' on':''}" data-inst="1">🔧 עם הרכבה</span></div></div>
+    <div class="pay"><div><div class="sum">₪${p.t.toLocaleString('he-IL')}</div><div class="sub">${p.m2.toFixed(2)} מ"ר${p.m2<P.min?' · מחויב לפי מינימום '+P.min:''} · כולל מע"מ</div></div><span class="btn">לתשלום</span></div>
+  </div>
+</div>`;}
+
+function wa(){return `<div class="scr" style="min-height:0;padding:0"><div class="wah">Mirala · מראות לפי מידה</div><div class="wa">
+  <div class="bub">היי דנה 👋 ההזמנה שלך התקבלה!<br>מראה קשת 60×90, מראה צפה.<br>נעדכן אותך בכל שלב.<div class="tm">10:02</div></div>
+  <div class="bub">✂️ המראה שלך בייצור.<div class="tm">יום ב׳ 08:40</div></div>
+  <div class="bub">✨ המראה מוכנה! המשלוח יוצא אליך מחר.<div class="tm">יום ג׳ 15:10</div></div>
+</div></div>`;}
+
+let V='A';
+function draw(){gid=0;document.getElementById('app').innerHTML=
+  `<div class="lbl">1 · דף הבית</div><div class="phone ${V}">${home()}</div>
+   <div class="lbl">2 · הקולקציה</div><div class="phone ${V}">${coll()}</div>
+   <div class="lbl">3 · מסך הזמנה — נסה לשנות מידה וצורה</div><div class="phone ${V}" id="ordp">${order()}</div>
+   <div class="lbl">4 · עדכונים בוואטסאפ</div><div class="phone ${V}">${wa()}</div>
+   <p class="note">מחירים לדוגמה: מלבן ${P.rect} ₪/מ"ר · צורה ${P.shape} ₪/מ"ר · צפה +${P.float} ₪/מ"ר · לד +${P.led} ₪/מ"ר · הרכבה ${P.inst} ₪</p>`;}
+function redrawOrder(){const el=document.getElementById('ordp');gid=100;el.innerHTML=order();}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.pick button'); if(b){V=b.dataset.v;document.querySelectorAll('.pick button').forEach(x=>x.classList.toggle('on',x===b));draw();return;}
+  const o=e.target.closest('.opt'); if(!o)return;
+  if(o.dataset.shape)st.shape=o.dataset.shape; if(o.dataset.hang)st.hang=o.dataset.hang; if(o.dataset.led)st.led=!st.led; if(o.dataset.inst)st.inst=!st.inst; redrawOrder();
+});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(!k)return;const v=Math.max(10,Math.min(300,Math.round(Number(e.target.value)||0)));st[k]=v;redrawOrder();});
+draw();
+</script>
+</body>
+</html>
