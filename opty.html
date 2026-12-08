@@ -494,6 +494,8 @@ details.rprev[open] .rprev-open{opacity:.5;}
 
   <div class="pane" id="pane-link" hidden>
     <p class="note" style="margin-bottom:var(--space-3)">צורות שנקלטו ולא התחברו לבד. בוחרים את הזכוכית (✓ = המידה מתאימה) ולוחצים "חבר" — לא צריך לחכות לחיסום. המידות נטו.</p>
+    <div class="step"><button class="go" id="btnGuessAll" type="button">🔗 חבר הכל לפי הניחוש</button>
+      <span class="note">כל צורה מתחברת לזכוכית הכי מתאימה ומסומנת "לא בטוח" — אזהרה כשמדפיסים לה מדבקה לחיתוך מחדש. אחרי כל קליטה זה קורה לבד.</span></div>
     <div id="linkOut"><p class="note">טוען…</p></div>
   </div>
 
@@ -541,16 +543,16 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="firebase-db.js?v=20261207m"></script>
 <script src="opty-paradox.js?v=20261116c"></script>
-<script src="opty-match.js?v=20261118a"></script>
+<script src="opty-match.js?v=20261208a"></script>
 <script src="opty-shape.js?v=20261116d"></script>
 <script src="opty-layout.js?v=20261206a"></script>
 <script src="opty-hub.js?v=20261202a"></script>
-<script src="opty-report.js?v=20261207a"></script>
+<script src="opty-report.js?v=20261208a"></script>
 <script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
-<script src="print-labels.js?v=20261207a"></script>
-<script src="order-labels.js?v=20261117"></script>
+<script src="print-labels.js?v=20261208a"></script>
+<script src="order-labels.js?v=20261208a"></script>
 <script src="lg-icons.js?v=20261103"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -805,12 +807,15 @@ async function save(list, btn, pend, rev) {
   const waitN = countWait(pend, rev);
   if (!list.length && !waitN) return true;
   const up = {}, now = Date.now();
+  //  צורה שנותקה ביד (noGuess) נשארת "ביד בלבד" גם כשנקלטת שוב (בן, 8/12)
+  if (waitN) { try { await loadWaiting(); } catch (_) {} }
+  const ng = (oid, sh) => ((PENDING[oid] || {})[sh] || {}).noGuess || (REVQ[sh] || {}).noGuess ? { noGuess: true } : {};
   Object.entries(pend || {}).forEach(([oid, shapes]) => Object.entries(shapes).forEach(([sh, v]) => {
-    up['meta/optyPending/' + oid + '/' + sh] = Object.assign({ at: now }, v);
+    up['meta/optyPending/' + oid + '/' + sh] = Object.assign({ at: now }, v, ng(oid, sh));
     if (DAT[sh]) up['meta/optyGeo/' + sh] = DAT[sh];
   }));
   Object.entries(rev || {}).forEach(([sh, v]) => {
-    up['meta/optyReview/' + sh] = Object.assign({ at: now }, v);
+    up['meta/optyReview/' + sh] = Object.assign({ at: now }, v, ng('', sh));
     if (DAT[sh]) up['meta/optyGeo/' + sh] = DAT[sh];
   });
   list.forEach(a => {
@@ -825,6 +830,7 @@ async function save(list, btn, pend, rev) {
     }
     up['orders/' + a.orderId + '/items/' + key + '/optyShape'] = a.shape;
     up['orders/' + a.orderId + '/items/' + key + '/optyJob'] = a.job || '';
+    up['orders/' + a.orderId + '/items/' + key + '/optyGuess'] = null;
     up['orders/' + a.orderId + '/items/' + key + '/optyCut'] = null;        // חיבור חדש — "נחתך" ייקבע מהאופטימיזציה שלו
     up['orders/' + a.orderId + '/updatedAt'] = now;
     if (DAT[a.shape]) up['meta/optyGeo/' + a.shape] = DAT[a.shape];
@@ -853,9 +859,13 @@ async function saveImport(btn) {
     try { const j = await saveJobs(); st((r.auto.length || countWait(PEND, REVIEW) ? msg + ' · ' : '✓ ') + j.jobs + ' אופטימיזציות נשמרו · ' + j.stamped + ' זכוכיות סומנו לחיתוך', 'ok'); }
     catch (e) { console.error(e); st('✗ שמירת האופטימיזציות נכשלה: ' + (e.message || '') + ' — נסה שוב', 'bad'); if (btn) btn.disabled = false; return; }
   }
+  //  מה שלא התחבר לבד → מתחבר לפי הניחוש, מסומן "לא בטוח" (בן, 8/12)
+  let gs = null;
+  try { gs = await guessAll(); if (gs.n) st($('st').textContent + ' · 🔗 ' + gs.n + ' חוברו לפי ניחוש (לא בטוח)' + (gs.left ? ' · ' + gs.left + ' נשארו לחיבור' : ''), 'ok'); }
+  catch (e) { console.warn('guess', e); }
   try {
     const u = typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser;
-    await _lgDb.ref('meta/optyImports').push({ at: Date.now(), by: String((u && u.email) || '').replace('@luzglass.local', ''),
+    await _lgDb.ref('meta/optyImports').push({ guess: gs ? gs.n : 0, at: Date.now(), by: String((u && u.email) || '').replace('@luzglass.local', ''),
       since: r.since || '', days: r.days || 0, pieces: r.pieces || 0, auto: r.auto.length, wait: countWait(PEND, REVIEW),
       notFound: r.notFound.length, already: r.already.length, shapes: r.auto.map(a => a.shape).slice(0, 300) });
   } catch (e) { console.warn('history', e); }
@@ -1021,7 +1031,7 @@ async function linkOne(shape, job, orderId, idx, qty) {
   if (cur) { st('✗ לזכוכית הזו כבר יש צורה ' + cur, 'bad'); return false; }
   const linked = ORDERS.reduce((n, x) => n + x.items.filter(it => String(it.optyShape || '') === String(shape)).length, 0) + 1;
   const up = { ['orders/' + orderId + '/items/' + key + '/optyShape']: String(shape), ['orders/' + orderId + '/items/' + key + '/optyJob']: String(job || ''),
-    ['orders/' + orderId + '/items/' + key + '/optyCut']: null,
+    ['orders/' + orderId + '/items/' + key + '/optyCut']: null, ['orders/' + orderId + '/items/' + key + '/optyGuess']: null,
     ['orders/' + orderId + '/updatedAt']: Date.now() };
   if (linked >= (Number(qty) || 1)) {
     Object.keys(PENDING).forEach(oid => { if ((PENDING[oid] || {})[shape]) up['meta/optyPending/' + oid + '/' + shape] = null; });
@@ -1031,6 +1041,44 @@ async function linkOne(shape, job, orderId, idx, qty) {
   o.items[idx].optyShape = String(shape); o.items[idx].optyJob = String(job || '');
   return true;
 }
+//  🔗 חבר הכל לפי הניחוש (בן, 8/12) — כל מה שמחכה ב"לחיבור" מתחבר לזכוכית הכי מתאימה, ומסומן optyGuess
+//  ("לא בטוח" — אזהרה כשמדפיסים לו מדבקה/צורה לחיתוך מחדש). מה שאין לו זכוכית קרובה — נשאר ברשימה.
+async function guessAll() {
+  await loadOrders(); await loadWaiting();
+  const waits = [];
+  Object.entries(PENDING).forEach(([oid, shapes]) => Object.values(shapes || {}).forEach(p => {
+    if (!p || !p.shape || p.noGuess) return; const o = ordOf(oid); if (!o) return;
+    waits.push({ ...p, oid, cands: o.items.map((_, idx) => ({ orderId: oid, idx })) });
+  }));
+  Object.values(REVQ).forEach(p => { if (p && p.shape && !p.noGuess) waits.push({ ...p, oid: '', cands: p.cands || [] }); });
+  //  יחידות שכבר חוברו לאותה צורה (qty>1, חלק חובר) — מנחשים רק את מה שנשאר
+  const has = {}; ALL_ORDERS.forEach(o => o.items.forEach(it => { if (it && it.optyShape) has[it.optyShape] = (has[it.optyShape] || 0) + 1; }));
+  waits.forEach(p => { p.qty = Math.max(0, (Number(p.qty) || 1) - (has[p.shape] || 0)); });
+  const done = waits.filter(p => !p.qty);
+  waits.splice(0, waits.length, ...waits.filter(p => p.qty));
+  if (!waits.length && !done.length) return { n: 0, left: 0 };
+  const g = lgOptyGuessLinks(waits, ALL_ORDERS);
+  const up = {}, now = Date.now(), left = new Set(g.left);
+  g.links.forEach(a => {
+    const key = (KEYS[a.orderId] || [])[a.idx]; if (key == null) { left.add(a.shape); return; }
+    const P = 'orders/' + a.orderId + '/items/' + key + '/';
+    up[P + 'optyShape'] = a.shape; up[P + 'optyJob'] = a.job; up[P + 'optyCut'] = null;
+    up[P + 'optyGuess'] = { at: now, fit: !!a.fit };
+    up['orders/' + a.orderId + '/updatedAt'] = now;
+  });
+  waits.concat(done).forEach(p => { if (left.has(String(p.shape))) return;
+    up[p.oid ? 'meta/optyPending/' + p.oid + '/' + p.shape : 'meta/optyReview/' + p.shape] = null; });
+  if (Object.keys(up).length) await _lgDb.ref().update(up);
+  return { n: g.links.length, left: left.size };
+}
+$('btnGuessAll') && $('btnGuessAll').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  if (!confirm('לחבר את כל הצורות שמחכות לזכוכית הכי מתאימה?\nכל חיבור כזה יסומן "לא בטוח" — ותקבל אזהרה כשתדפיס לו מדבקה או צורה לחיתוך מחדש.')) return;
+  b.disabled = true;
+  try { const r = await guessAll(); st('✓ חוברו ' + r.n + ' זכוכיות לפי הניחוש' + (r.left ? ' · ' + r.left + ' נשארו (אין זכוכית קרובה)' : ''), 'ok'); await loadLink(); }
+  catch (err) { console.error(err); st('✗ לא נשמר: ' + (err.message || ''), 'bad'); }
+  finally { b.disabled = false; }
+});
 $('linkOut').addEventListener('change', e => {
   const sel = e.target.closest('select[data-pick]'); if (!sel) return;
   const b = document.querySelector(`[data-skbox][data-big="${CSS.escape(sel.dataset.pick)}"]`);
@@ -1559,6 +1607,7 @@ async function repBreakAsk(no) {
     const k = e.target.closest('[data-brk]'); if (k) { show(Number(k.dataset.brk), true); return; }
     const y = e.target.closest('[data-yes]'); if (!y || y.disabled) return;
     const x = list[Number(y.dataset.yes)]; if (!x || !x.canBreak) return;
+    if (x.guess && !confirm('⚠ החיבור של צורה ' + x.shape + ' להזמנה ' + (x.orderNum || '') + ' לא בטוח — המערכת ניחשה אותו.\nבדוק מול הסקיצה לפני שחותכים מחדש.\n\nלרשום שבר ולהדפיס מדבקה?')) return;
     y.disabled = true; y.textContent = 'שומר…';
     try {
       let saved = false;
@@ -2480,7 +2529,8 @@ $('pane-find').addEventListener('click', async e => {
         ['orders/' + oid + '/updatedAt']: Date.now(),
         ['meta/optyPending/' + oid + '/' + sh]: { shape: sh, job: String(it.optyJob || ''),
           w: Number(cut ? cut.w : g ? g.w : (Number(it.w) || 0) + 2), h: Number(cut ? cut.h : g ? g.h : (Number(it.h) || 0) + 2),
-          qty: Number(prev.qty) || 1, name: String(prev.name || o.sketchName || ''), note: String(prev.note || ''), at: Date.now() } });
+          qty: Number(prev.qty) || 1, name: String(prev.name || o.sketchName || ''), note: String(prev.note || ''), at: Date.now(), noGuess: true },
+        ['orders/' + oid + '/items/' + key + '/optyGuess']: null });   // נותק ביד → לא מנחשים אותה שוב (בן, 8/12)
       delete it.optyShape; delete it.optyJob; delete it.optyCut;
       st('נותק: ' + sh + ' — מחכה בלשונית "לחיבור"', 'ok'); await loadWaiting(); hubRender(); updateCount();
     } catch (err) { st('✗ לא נותק: ' + (err.message || ''), 'bad'); }

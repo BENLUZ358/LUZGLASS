@@ -140,6 +140,35 @@ function lgOptyPendingByOrder(review) {
   return out;
 }
 
+//  ניחוש (בן, 8/12: "תחבר כל מה שאתה חושב, ומה שלא בטוח — אזהרה כשמדפיסים מדבקה לחיתוך מחדש").
+//  waits: [{ shape, job, w, h, qty, cands:[{orderId,idx}] }] — הזמנה ידועה (pend) קודם, ואז הלא ידועים (rev).
+//  לכל צורה: הזכוכיות הפנויות מבין המועמדים, המידה המתאימה (±3) קודם ואז הקרובה ביותר; עד qty יחידות.
+//  זכוכית שרחוקה ביותר מ-LG_OPTY_GUESS_MAX מ"מ בצלע — לא מנחשים (נשארת ב"לחיבור").
+//  orders: [{ id, items:[{w,h,optyShape?,optyPos?}] }] → [{ shape, job, orderId, idx, fit }] + left (צורות שנשארו)
+const LG_OPTY_GUESS_MAX = 60;
+function lgOptyGuessLinks(waits, orders) {
+  const byId = {}; (orders || []).forEach(o => { if (o && o.id) byId[o.id] = Array.isArray(o.items) ? o.items : Object.values(o.items || {}); });
+  const taken = new Set(), out = [], left = [];
+  const t = LG_OPTY_DIM_TOL;
+  const diff = (p, it) => { const w = Number(it.w) || 0, h = Number(it.h) || 0, a = Number(p.w) || 0, b = Number(p.h) || 0;
+    return Math.min(Math.max(Math.abs(w - a), Math.abs(h - b)), Math.max(Math.abs(w - b), Math.abs(h - a))); };
+  const sum = (p, it) => { const w = Number(it.w) || 0, h = Number(it.h) || 0, a = Number(p.w) || 0, b = Number(p.h) || 0;
+    return Math.min(Math.abs(w - a) + Math.abs(h - b), Math.abs(w - b) + Math.abs(h - a)); };
+  //  מי שהמידה שלו מתאימה בדיוק — קודם, כדי שלא "ייקח" לו מישהו קרוב פחות
+  const best = p => Math.min(Infinity, ...(p.cands || []).map(c => { const it = (byId[c.orderId] || [])[c.idx]; return it ? diff(p, it) : Infinity; }));
+  (waits || []).map((p, i) => ({ p, i, d: best(p) })).sort((a, b) => a.d - b.d || a.i - b.i).forEach(({ p }) => {
+    const seen = new Set();
+    const opts = (p.cands || []).map(c => ({ c, it: (byId[c.orderId] || [])[c.idx] }))
+      .filter(x => { const k = x.c.orderId + '#' + x.c.idx; if (seen.has(k)) return false; seen.add(k);
+        return x.it && !x.it.optyShape && !x.it.optyPos && !taken.has(k) && Number(x.it.w) > 0 && Number(x.it.h) > 0 && diff(p, x.it) <= LG_OPTY_GUESS_MAX; })
+      .sort((a, b) => sum(p, a.it) - sum(p, b.it));
+    const n = Math.max(1, Number(p.qty) || 1), got = opts.slice(0, n);
+    got.forEach(x => { taken.add(x.c.orderId + '#' + x.c.idx); out.push({ shape: String(p.shape), job: String(p.job || ''), orderId: x.c.orderId, idx: x.c.idx, fit: diff(p, x.it) <= t }); });
+    if (got.length < n) left.push(String(p.shape));
+  });
+  return { links: out, left };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { LG_OPTY_CLIENTS_DEFAULT, lgOptyNorm, lgOptyPieces, lgOptyMatch, lgOptyPendingByOrder };
+  module.exports = { LG_OPTY_CLIENTS_DEFAULT, lgOptyNorm, lgOptyPieces, lgOptyMatch, lgOptyPendingByOrder, lgOptyGuessLinks, LG_OPTY_GUESS_MAX };
 }

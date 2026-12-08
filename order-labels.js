@@ -37,11 +37,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
     }
     if (opts && opts.broken) labels.forEach(l => { l.broken = true; });   // "שבר" — מהחיסום (בן, 16/11)
     if (!labels.length) { toast('אין פריט עם מידות להדפסה'); return; }
+    const gs = labels.filter(l => l.guess && l.shape).map(l => l.shape);
+    if (gs.length && !confirm('⚠ החיבור של צורה ' + gs.join(', ') + ' לזכוכית לא בטוח — המערכת ניחשה אותו.\nבדוק מול הסקיצה לפני שחותכים מחדש.\n\nלהדפיס בכל זאת?')) return;
     busy = true;
     try {
       try { await document.fonts.load('700 64px Heebo', 'אבג 0123'); } catch (e) {}
       if (typeof lgLabelsSign === 'function') await lgLabelsSign(labels);   // ברקוד לכל זכוכית (17/11)
-      const plain = labels.map(l => ({ title: l.title, dims: l.dims, sketchName: l.sketchName, glass: l.glass || '', orderNum: l.orderNum, shape: l.shape, job: l.job || '', withShape: !!l.withShape, broken: !!l.broken, ...(l.qr ? { qr: l.qr } : {}) }));
+      const plain = labels.map(l => ({ title: l.title, dims: l.dims, sketchName: l.sketchName, glass: l.glass || '', orderNum: l.orderNum, shape: l.shape, job: l.job || '', ...(l.guess ? { guess: true } : {}), withShape: !!l.withShape, broken: !!l.broken, ...(l.qr ? { qr: l.qr } : {}) }));
       const bitmaps = labels.map(l => lgLabelRender(l).bitmap);   // labels — עם הצורה (geo), שלא נשמרת בתור
       const res = await _lgAuthPost('/api/print', { action: 'create', kind: 'labels', printer: 'labels',
         client: String(order.orderClient || ''), orderIds: [String(order.id)], labels: plain, bitmaps });

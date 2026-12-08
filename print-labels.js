@@ -25,6 +25,7 @@ function lgLabelsForClient(entries) {
         glass: String(it.name || '').trim(),        // סוג הזכוכית — כדי שיידעו מה לחתוך (בן, 16/11)
         orderNum: String(order.orderNum || ''),
         shape: String(it.optyShape || ''),          // מספר הצורה באופטי-ווי (opty.html, בן 16/11)
+        ...(it.optyShape && it.optyGuess ? { guess: true } : {}),   // חובר לפי ניחוש — "לא בטוח" (בן, 8/12)
         job: String(it.optyJob || ''),              // מספר אופטימיזציה M00xxx (בן, 16/11)
         orderId: String(order.id || ''), idx: i,
         ...(_lgLabelQr(order, i) ? { qr: _lgLabelQr(order, i) } : {}),   // ברקוד — רק אביבי (בן, 17/11)
@@ -140,9 +141,9 @@ function lgLabelDraw(ctx, label, W) {
   //  מספר הצורה גדול, סוג הזכוכית קטן מעליו (בן, 17/11 — "מספר השייפ בגדול, סוג הזכוכית יכול להיות בקטן")
   //  שבר (בן, 7/12): סוג הזכוכית גדול יותר — "שאדע מה לחתוך"; הצורה קצת קטנה כדי שייכנס
   const lower = y => {
-    if (l.glass && l.broken) { line(l.glass, y + 6, 46, 24, '900', 'rtl'); line('צורה ' + l.shape, y + 66, 60, 32, '700', 'rtl'); return; }
+    if (l.glass && l.broken) { line(l.glass, y + 6, 46, 24, '900', 'rtl'); line('צורה ' + l.shape + (l.guess ? ' · לא בטוח' : ''), y + 66, 60, 32, '700', 'rtl'); return; }
     if (l.glass) line(l.glass, y, 30, 20, '700', 'rtl');
-    line('צורה ' + l.shape, l.glass ? y + 54 : y + 40, 72, 36, '700', 'rtl');
+    line('צורה ' + l.shape + (l.guess ? ' · לא בטוח' : ''), l.glass ? y + 54 : y + 40, 72, 36, '700', 'rtl');
   };
   if (l.geo && typeof lgOptyShapeDraw === 'function') {
     head(52, 56);

@@ -75,6 +75,7 @@
   async function lgPrintShapeA4(o, idx) {
     const it = itemsOf(o)[idx] || {};
     if (!it.optyShape) { say('⚠️ לזכוכית הזאת אין צורה מאופטי-ווי'); return; }
+    if (it.optyGuess && !confirm('⚠ החיבור של צורה ' + it.optyShape + ' לזכוכית הזאת לא בטוח — המערכת ניחשה אותו.\nבדוק מול הסקיצה לפני שחותכים מחדש.\n\nלהדפיס בכל זאת?')) return;
     try {
       const raw = (await _lgDb.ref('meta/optyGeo/' + it.optyShape).once('value')).val();
       if (!raw) { say('⚠️ הציור של צורה ' + it.optyShape + ' עוד לא נקלט באופטי-ווי'); return; }

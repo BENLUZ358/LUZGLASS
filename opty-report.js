@@ -193,7 +193,7 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
     const nBroken = o ? 0 : (waiting[String(r.key)] || 0), inPend = !o && nBroken >= Math.max(1, Number(r.qty) || 1);
     const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
-    const out = { key: r.key, direct: !o, kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', mat: r.mat || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
+    const out = { key: r.key, direct: !o, guess: !!(o && it.optyGuess && it.optyShape), kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', mat: r.mat || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
       shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why, nBroken };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
@@ -205,6 +205,7 @@ function lgOptyRepBreakLabel(x, mats) {
   const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true, dims: Math.round(Number(x.w) || 0) + ' × ' + Math.round(Number(x.h) || 0),
     sketchName: String(x.name || x.item || ''), glass: lgOptyGlassHe(x.mat, x.glass, mats), orderNum: String(x.orderNum || '') };   // בעברית (בן, 7/12)
   if (x.shape) { l.shape = String(x.shape); l.withShape = true; }
+  if (x.guess) l.guess = true;     // חיבור לפי ניחוש — "לא בטוח" על המדבקה (בן, 8/12)
   if (x.job) l.job = String(x.job);   // מספר האופטימיזציה (M00498) — בן, 3/12: "שאדע באיזה פריט מדובר באופטי-ווי"
   return l;
 }

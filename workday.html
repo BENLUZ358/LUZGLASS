@@ -457,9 +457,9 @@
   <script src="order-attachments.js?v=20261112"></script>
   <script src="opty-shape.js?v=20261116d"></script>
   <script src="lg-qr.js?v=20261117"></script>
-  <script src="print-labels.js?v=20261207a"></script>
-  <script src="order-labels.js?v=20261117"></script>
-  <script src="broken-print.js?v=20261119b"></script>
+  <script src="print-labels.js?v=20261208a"></script>
+  <script src="order-labels.js?v=20261208a"></script>
+  <script src="broken-print.js?v=20261208a"></script>
   <script src="items-edit.js?v=20261126c"></script>
   <script src="avivi-wrap.js?v=20261118b"></script>
   <script src="paint-cnc-opty.js?v=20261202a"></script>
@@ -1294,9 +1294,10 @@ async function wdUnlinkShape(orderId, idx){
     const up = {};
     up['orders/' + orderId + '/items/' + key + '/optyShape'] = null;
     up['orders/' + orderId + '/items/' + key + '/optyJob'] = null;
+    up['orders/' + orderId + '/items/' + key + '/optyGuess'] = null;
     up['orders/' + orderId + '/updatedAt'] = Date.now();
     up['meta/optyPending/' + orderId + '/' + shape] = Object.assign({}, prev || {}, {
-      shape, at: Date.now(), job: String(it.optyJob || (prev && prev.job) || ''),
+      shape, at: Date.now(), noGuess: true, job: String(it.optyJob || (prev && prev.job) || ''),
       w: Number(geo.w) || Number(prev && prev.w) || Number(it.w) || 0,
       h: Number(geo.h) || Number(prev && prev.h) || Number(it.h) || 0,
       qty: prev && Number(prev.qty) ? Number(prev.qty) : left + 1 });

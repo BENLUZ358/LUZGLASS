@@ -503,13 +503,13 @@ body.bc.bc-all .badge{border-radius:12px;}
   <script src="lg-health.js?v=20261202a"></script>
   <script src="sketch-reader-ui.js?v=20261023h"></script>
   <script src="drafter-batch.js?v=20261207b"></script>
-  <script src="lg-qr.js?v=20261117"></script><script src="avivi-wrap.js?v=20261118b"></script><script src="print-labels.js?v=20261207a"></script>
+  <script src="lg-qr.js?v=20261117"></script><script src="avivi-wrap.js?v=20261118b"></script><script src="print-labels.js?v=20261208a"></script>
   <script src="opty-shape.js?v=20261116d"></script>
   <script src="opty-layout.js?v=20261206a"></script>
   <script src="order-eta.js?v=20261117a"></script>
   <script src="stage-move.js?v=20261202c"></script>
   <script src="board-broken.js?v=20261202a"></script>
-  <script src="order-labels.js?v=20261117"></script>
+  <script src="order-labels.js?v=20261208a"></script>
 <script src="look-more.js?v=20261207a"></script>
 </head>
 <body>
@@ -1409,7 +1409,7 @@ function _modItemsHtml(items){
       ${i.w ? `<span class="mit-d">${lgDimsText(i.w, i.h)} מ"מ</span>` : ''}
       ${i.chisum ? '<span class="mit-t mit-chis">חיסום</span>' : i.litush ? '<span class="mit-t mit-lit">ליטוש</span>' : ''}
       ${i.graphic ? '<span class="mit-t mit-gr">גרפיקה</span>' : ''}
-      ${i.optyShape ? `<span class="mit-sh" title="מספר הצורה באופטי-ווי">צורה ${lgEsc(i.optyShape)}</span>` : ''}
+      ${i.optyShape ? `<span class="mit-sh" title="${i.optyGuess ? 'חובר לפי ניחוש — לבדוק מול הסקיצה לפני חיתוך מחדש' : 'מספר הצורה באופטי-ווי'}">צורה ${lgEsc(i.optyShape)}${i.optyGuess ? ' · ⚠ לא בטוח' : ''}</span>` : ''}
       ${i.optyJob ? `<span class="mit-sh" title="מספר האופטימיזציה">אופטימיזציה ${lgEsc(i.optyJob)}</span>` : ''}
       ${(() => { const c = typeof lgOptyCutState === 'function' && lgOptyCutState(i.optyCut, lgOptyTodayIso()); return c ? `<span class="mit-t ${c.cut ? 'mit-cut' : 'mit-tocut'}">${lgEsc(c.label)}</span>` : ''; })()}
       ${i.w && i.h ? `<button type="button" class="mit-lbl" title="הדפס מדבקה" aria-label="הדפס מדבקה לפריט ${idx+1}" onclick="modLabel(${idx})">🏷</button>` : ''}
