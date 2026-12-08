@@ -14,7 +14,11 @@
     { "source": "/api/agent-daily", "destination": "/api/wa-inbound?agent=daily" },
     { "source": "/api/zgagi", "destination": "/api/wa-inbound?zgagi=1" },
     { "source": "/api/user-reset", "destination": "/api/wa-inbound?user=reset" },
-    { "source": "/api/user-pwstate", "destination": "/api/wa-inbound?user=pwstate" }
+    { "source": "/api/user-pwstate", "destination": "/api/wa-inbound?user=pwstate" },
+    { "source": "/api/mirala", "destination": "/api/wa-inbound?mirala=1" },
+    { "source": "/mirala-core.js", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala-core.js" },
+    { "source": "/api/:path*", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/api/:path*" },
+    { "source": "/:path*", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala/:path*" }
   ],
   "crons": [
     { "path": "/api/agent-daily", "schedule": "0 13 * * *" }

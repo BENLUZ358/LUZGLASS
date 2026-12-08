@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+//  Mirala — האתר בדפדפן מדומה (בן, 8/12): node scripts/test-mirala-ui.js   (צריך jsdom)
+//  רוחב 375 בלי גלילה לרוחב נבדק בדפדפן האמיתי (jsdom לא מחשב פריסה).
+const fs = require('fs'), path = require('path'), { JSDOM } = require('jsdom');
+const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const C = require('../mirala-core.js');
+let fail = 0;
+const check = (name, got, exp) => { const ok = JSON.stringify(got) === JSON.stringify(exp);
+  if (!ok) fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n     expected ${JSON.stringify(exp)}, got ${JSON.stringify(got)}`)); };
+const tick = (ms = 30) => new Promise(r => setTimeout(r, ms));
+
+const prices = { mir: { 4: { rect: 400, shape: 600 }, 5: { rect: 450, shape: 650 }, 6: { rect: 500, shape: 700 } },
+  tbl: { '08S': { plain: 380, temp: 520, shapeAdd: 15 }, '06LAC': { plain: 500, temp: 0, shapeAdd: 10 } } };
+const settings = { on: true, ledOn: false, floatM2: 120, ledM2: 300, install: 250, cornersAdd: 60, minPol: 0.2, minTmp: 0.5,
+  limits: { min: 10, maxW: 320, maxH: 222, floatMaxKg: 35 }, lead: { cut: 2, shape: 4, temp: 5, floatExtra: 1 },
+  ship: { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }] }, lacobel: [{ code: 'L1', name: 'שחור', hex: '#111111' }],
+  mirSku: { 4: '4MIRM', 5: '5MIRM', 6: '6MIRM' } };
+const catalog = o => Object.assign({ on: true, prices, settings, tblGlass: [{ sku: '08S', nm: 'זכוכית 8 שקוף', mm: 8 }, { sku: '06LAC', nm: 'לקובל 6', mm: 6 }], wa: '972500000000' }, o);
+
+async function open(cat, url, store) {
+  const html = read('mirala/index.html').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '');
+  const dom = new JSDOM(html, { runScripts: 'dangerously', url: url || 'https://luzglass.vercel.app/mirala/', pretendToBeVisual: true });
+  const w = dom.window;
+  if (store) w.localStorage.setItem('miralaCart', store);
+  w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = function () {};
+  w.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).includes('a=catalog') ? cat : {}) });
+  //  כמו בדפדפן: תגי script (const בראש קובץ משותף בין הקבצים)
+  for (const f of ['mirala-core.js', 'mirala/mirala-app.js']) { const sc = w.document.createElement('script'); sc.textContent = read(f); w.document.body.appendChild(sc); }
+  await tick(60);
+  return w;
+}
+const $ = (w, s) => w.document.querySelector(s);
+const typeIn = (w, id, v) => { const el = $(w, '#' + id); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashChangeEvent('hashchange')); await tick(); };
+
+(async () => {
+  //  U2/U3 — מגדיר המראה
+  let w = await open(catalog());
+  check('U0 home shows shapes with a real "from" price', /₪351/.test($(w, '#homeShapes').textContent), true);
+  $(w, '#mirGrid [data-shape="arch"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await nav(w, 'cfg');
+  check('U2a size fields start empty', [$(w, '#in-w').value, $(w, '#in-h').value], ['', '']);
+  $(w, '#pNext').click(); await tick();
+  check('U2b "המשך" with empty size shows error and stays', [$(w, '#sErr').classList.contains('on'), !!$(w, '#in-w')], [true, true]);
+  typeIn(w, 'in-w', '60'); typeIn(w, 'in-h', '90');
+  const exp = '₪' + Math.round(C.miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'float' }, prices, settings).total).toLocaleString('he-IL');
+  check('U3 price bar = miralaPrice of the same item', $(w, '#pTot').textContent, exp);
+  $(w, '#pNext').click(); await tick();
+  check('U5 no LED row when ledOn is false', !!$(w, '[data-led]'), false);
+  $(w, '#pNext').click(); await tick(); $(w, '#pNext').click(); await tick();
+  check('U4a "הוסף לסל" opens the sheet, stays on the configurator', [$(w, '#sheet').classList.contains('on'), $(w, '#s-cfg').classList.contains('on')], [true, true]);
+  const saved = w.localStorage.getItem('miralaCart');
+  check('U4b cart saved in localStorage', JSON.parse(saved || '[]').length, 1);
+  w = await open(catalog(), null, saved);
+  check('U4c after reload the cart is still there', $(w, '#cartN').textContent, '1');
+
+  //  U5b — לד מוצג כשמותר
+  w = await open(catalog({ settings: Object.assign({}, settings, { ledOn: true }) }));
+  w.eval(`Object.assign(S,{shape:'arch',w:60,h:90,step:2})`); await nav(w, 'cfg');
+  check('U5b LED row shown when ledOn', !!$(w, '[data-led]'), true);
+
+  //  U6 — אתר סגור
+  w = await open(catalog({ on: false }));
+  check('U6 site off → "בקרוב" screen, no shop', [$(w, '#s-soon').classList.contains('on'), $(w, '.bnav').hidden], [true, true]);
+
+  //  U7 — שולחן: זכוכית מהקטלוג, לקובל עם צבעים, רגליים = מחוסם בלבד
+  w = await open(catalog());
+  await nav(w, 'table');
+  check('U7a table glass options come from the catalog', [...w.document.querySelectorAll('[data-glass]')].map(b => b.dataset.glass), ['08S', '06LAC']);
+  $(w, '[data-glass="06LAC"]').click(); await tick();
+  check('U7b lacobel shows the colours from settings', [...w.document.querySelectorAll('[data-lac]')].length, 1);
+  w.eval(`Object.assign(T,{sku:'08S',w:120,h:70,step:2,under:'legs',temp:true})`); await nav(w, 'table');
+  check('U7c on legs: plain glass is disabled', $(w, '[data-temp="0"]').classList.contains('off'), true);
+  check('U7d table price = miralaPrice', $(w, '#pTot').textContent,
+    '₪' + Math.round(C.miralaPrice({ type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }, prices, settings).total).toLocaleString('he-IL'));
+
+  //  U8 — קופה: עיר מחוץ לאזורים חוסמת לפני התשלום
+  w = await open(catalog(), null, JSON.stringify([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }]));
+  await nav(w, 'checkout');
+  check('U8a delivery price from settings', /₪150/.test($(w, '#ship').textContent), true);
+  typeIn(w, 'cName', 'דנה כהן'); typeIn(w, 'cPhone', '0501234567'); typeIn(w, 'cCity', 'אילת'); typeIn(w, 'cAddr', 'הרצל 1');
+  $(w, '#recheck').click(); await tick();
+  let posted = null; w.fetch = async (u, o) => { if (String(u).includes('checkout')) posted = JSON.parse(o.body); return { ok: true, json: async () => ({ payUrl: '#x' }) }; };
+  $(w, '#payBtn').click(); await tick();
+  check('U8b city outside zones → message, nothing sent', [posted, /אין משלוח לעיר/.test($(w, '#coErr').textContent)], [null, true]);
+  typeIn(w, 'cCity', 'רמת גן'); $(w, '#payBtn').click(); await tick();
+  check('U8c checkout posts cart, ship, customer and seen total', posted && [posted.cart.length, posted.ship.city, posted.customer.phone, posted.seen_total],
+    [1, 'רמת גן', '0501234567', Math.round(C.miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, prices, settings).total) + 150]);
+
+  console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
