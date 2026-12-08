@@ -2,6 +2,9 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<!-- מעבר רך בין דפים + טעינה מראש של דף מהתפריט כשמתקרבים אליו (בן, 8/12) -->
+<style>@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}</style>
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*.html"},{"not":{"href_matches":"/login.html"}}]},"eagerness":"moderate"}]}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>LuzGlass — לוגו</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=Heebo:wght@300;400;700;900&family=Bebas+Neue&family=Playfair+Display:wght@400;700;900&display=swap" rel="stylesheet">

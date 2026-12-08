@@ -2,6 +2,9 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
+<!-- מעבר רך בין דפים + טעינה מראש של דף מהתפריט כשמתקרבים אליו (בן, 8/12) -->
+<style>@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.2s}</style>
+<script type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*.html"},{"not":{"href_matches":"/login.html"}}]},"eagerness":"moderate"}]}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- אפליקציה במסך הבית (בן, 24/11): אייקון LuzGlass, נפתח בלי שורת הדפדפן -->
 <link rel="manifest" href="/manifest.webmanifest">
