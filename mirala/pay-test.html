@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>תשלום בדיקה — Mirala</title>
+<style>
+body{margin:0;font-family:Assistant,system-ui,sans-serif;background:#FAF7F2;color:#1C1917;display:grid;place-items:center;min-height:100vh;padding:20px;box-sizing:border-box}
+.box{background:#fff;border-radius:18px;padding:26px;max-width:380px;width:100%;box-shadow:0 6px 20px rgba(28,25,23,.08);text-align:center}
+h1{font-size:24px;margin:0 0 8px}.tag{display:inline-block;background:#F6EBD7;color:#7E5205;font-weight:700;font-size:13px;padding:4px 10px;border-radius:99px}
+p{color:#57534E}button{font:inherit;font-weight:700;font-size:17px;width:100%;min-height:54px;border-radius:14px;border:0;margin-top:10px;cursor:pointer}
+.pay{background:#A16207;color:#fff}.no{background:transparent;border:1.5px solid #E7DFD3}#err{color:#B42318}
+</style>
+</head>
+<body><div class="box">
+<span class="tag">דף בדיקה — לא חיוב אמיתי</span>
+<h1>תשלום</h1>
+<p>כאן יופיע הדף המאובטח של חברת הסליקה. בבדיקה — לוחצים "שלם".</p>
+<button class="pay" id="pay">שלם (בדיקה)</button>
+<button class="no" id="no">בטל וחזור</button>
+<p id="err" role="alert"></p>
+</div>
+<script>
+(function () {
+  var pid = new URLSearchParams(location.search).get('pid') || '';
+  function go(ok) {
+    document.getElementById('pay').disabled = document.getElementById('no').disabled = true;
+    fetch('/api/mirala?a=paytest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pid: pid, ok: ok }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j && j.redirect) { if (ok) { try { localStorage.removeItem('miralaCart'); } catch (e) {} } location.href = j.redirect; } else throw new Error(j && j.error); })
+      .catch(function (e) { document.getElementById('err').textContent = (e && e.message) || 'משהו השתבש'; document.getElementById('pay').disabled = document.getElementById('no').disabled = false; });
+  }
+  document.getElementById('pay').onclick = function () { go(true); };
+  document.getElementById('no').onclick = function () { go(false); };
+})();
+</script>
+</body>
+</html>

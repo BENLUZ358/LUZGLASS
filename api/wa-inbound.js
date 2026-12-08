@@ -171,6 +171,8 @@ function _db() {
 module.exports = async function handler(req, res) {
   // Rewrite selects a protected route, never an authentication bypass.
   // Only this exact server query value selects the relay's own token/project gate.
+  // Mirala (בן, 8/12): אתר הלקוחות הפרטיים — קטלוג/קופה/תשלום/מעקב. ציבורי, מאומת בתוך _mirala
+  if (req.query && req.query.mirala === '1') return require('./_mirala')(req, res);
   if (req.query && req.query.devbrain === 'relay') return require('./_devbrain-route')(req, res);
   if (req.query && req.query.invoice === 'upload') return require('./_invoice-upload')(req, res);
   if (req.query && req.query.invoice === 'ctl') return require('./_invoice-ctl')(req, res);

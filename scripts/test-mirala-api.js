@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+//  Mirala — שרת: קטלוג, קופה, תשלום בדיקה, יצירת הזמנה (בן, 8/12): node scripts/test-mirala-api.js
+const { fakeDb } = require('./_fake-db.js');
+const M = require('../api/_mirala.js'), C = require('../mirala-core.js');
+let fail = 0;
+const check = (name, got, exp) => { const ok = JSON.stringify(got) === JSON.stringify(exp);
+  if (!ok) fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (ok ? '' : `\n     expected ${JSON.stringify(exp)}, got ${JSON.stringify(got)}`)); };
+
+const prices = { mir: { 4: { rect: 400, shape: 600 }, 5: { rect: 450, shape: 650 }, 6: { rect: 500, shape: 700 } }, tbl: { '08S': { plain: 380, temp: 520, shapeAdd: 15 } } };
+const settings = { on: true, previewKey: 'sod123', ledOn: false, floatM2: 120, ledM2: 300, install: 250, cornersAdd: 60, minPol: 0.2, minTmp: 0.5,
+  limits: { min: 10, maxW: 320, maxH: 222, floatMaxKg: 35 }, lead: { cut: 2, shape: 4, temp: 5, floatExtra: 1 },
+  ship: { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }] }, lacobel: [], tblSkus: { '08S': true, '06GAL': true }, mirSku: { 4: '4MIRM', 5: '5MIRM', 6: '6MIRM' } };
+const seed = () => fakeDb({ meta: { mirala: { prices, settings }, orderCounter: 1500 },
+  skuCatalog: { a: { code: '08S', name: 'זכוכית 8 שקוף' }, b: { code: '06GAL', name: 'גלינה 6' } } });
+const mir = o => Object.assign({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, o);
+const tbl = o => Object.assign({ type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }, o);
+const cust = { name: 'דנה כהן', phone: '050-1234567', email: 'dana@example.com', biz: null };
+const ship = { kind: 'delivery', city: 'רמת גן', street: 'הרצל 1', floor: '2', lift: 'כן' };
+const total = (cart, sh) => C.miralaCartCheck(cart, sh || ship, prices, settings).total;
+const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'GET', query: Object.assign({ mirala: '1', a }, query || {}), body: body || {} },
+  { db, now: () => 1796700000000, sketch: async () => 'data:image/png;base64,AAAA', provider: 'test' });
+
+(async () => {
+  let db = seed();
+  let r = await call(db, 'catalog');
+  check('P1 catalog: prices, no previewKey, Galina never offered', [r.status, r.body.on, !!r.body.prices, 'previewKey' in r.body.settings, r.body.tblGlass.map(g => g.sku)], [200, true, true, false, ['08S']]);
+  db._data.meta.mirala.settings.on = false;
+  r = await call(db, 'catalog');
+  check('P1b site off → only on:false, no prices', [r.body.on, r.body.prices], [false, undefined]);
+  r = await call(db, 'catalog', null, { preview: 'sod123' });
+  check('P1c site off + right preview key → full catalog', [r.body.on, !!r.body.prices], [true, true]);
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
+  check('P1d checkout refused while site off (no preview)', r.status, 403);
+  db._data.meta.mirala.settings.on = true;
+
+  const cart = [mir({ price: 1 }), tbl({ price: 1 })];
+  r = await call(db, 'checkout', { cart, ship, customer: cust, seen_total: total(cart) });
+  const pid = r.body.pid, pend = db._data.waMeta.miralaPending[pid];
+  check('P2 fake price in cart ignored: pending total is the server price', [r.status, pend.total, pend.cart.map(c => c.price)],
+    [200, total(cart), cart.map(c => Math.round(C.miralaPrice(c, prices, settings).total))]);
+  check('P2b test provider gives a pay-test page link', /pay-test\.html\?pid=/.test(r.body.payUrl), true);
+  r = await call(db, 'checkout', { cart: [mir({ hang: 'float', w: 150, h: 200, thick: 6 })], ship, customer: cust, seen_total: 1 });
+  check('P3 floating 45kg → 400 with Hebrew message', [r.status, /35/.test(r.body.error)], [400, true]);
+  r = await call(db, 'checkout', { cart: [mir({ install: true })], ship: { kind: 'pickup' }, customer: cust, seen_total: 1 });
+  check('P4 install + pickup → 400', [r.status, /הרכבה/.test(r.body.error)], [400, true]);
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) - 50 });
+  check('P5 seen total differs → 409 with the new total', [r.status, r.body.newTotal], [409, total([mir()])]);
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: Object.assign({}, cust, { phone: '123' }), seen_total: total([mir()]) });
+  check('P5b bad phone → 400', r.status, 400);
+  r = await call(db, 'checkout', { cart: [mir()], ship: Object.assign({}, ship, { street: '' }), customer: cust, seen_total: total([mir()]) });
+  check('P5c delivery without street → 400', r.status, 400);
+
+  //  P6 — תשלום פעמיים = הזמנה אחת
+  const a = await call(db, 'paytest', { pid, ok: true }), b = await call(db, 'paytest', { pid, ok: true });
+  const orders = Object.values(db._data.orders || {});
+  check('P6 paid twice → one order, same id both times', [orders.length, a.body.orderId === b.body.orderId, !!a.body.orderId], [1, true, true]);
+  const o = orders[0], id = a.body.orderId, tok = db._data.waMeta.miralaPending[pid].token;
+  check('P7a order: card 99, manual (ready/invoice work), Mirala marked, queue stage', [o.customerId, o.source, o.stage, !!o.mirala, o.mirala.total, o.orderNum],
+    ['99', 'manual', '', true, total(cart), 'L1501']);
+  check('P7b manualOrders record with the phone', db._data.waMeta.manualOrders[id], { phone: '0501234567', original: 'send', customerId: '99', privateName: 'דנה כהן', at: 1796700000000, by: 'mirala' });
+  check('P7c items: mirror SKU by thickness, table SKU, sizes in mm', o.items.map(i => [i.sku, i.w, i.h]), [['5MIRM', 600, 900], ['08S', 1200, 700]]);
+  check('P7d sketch saved, token → order', [db._data.sketches[id], db._data.waMeta.miralaToken[tok]], ['data:image/png;base64,AAAA', id]);
+  check('P7e "received" WhatsApp queued to the customer', Object.values(db._data.waOutbox || {}).map(m => [m.kind, m.to, m.orderIds[0]]), [['mirala', '0501234567', id]]);
+  check('P7f privateName + sketchName for Hashavshevet line', [o.privateName, o.sketchName], ['דנה כהן', 'Mirala ' + o.mirala.num]);
+
+  //  P8 — paytest רק בספק בדיקה
+  r = await M.handleMirala({ method: 'POST', query: { mirala: '1', a: 'paytest' }, body: { pid, ok: true } }, { db, now: () => 1, sketch: async () => '', provider: 'real' });
+  check('P8 paytest refused when provider is not test', r.status, 404);
+  //  ביטול בדף התשלום — ההזמנה לא נוצרת
+  db = seed();
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
+  const c = await call(db, 'paytest', { pid: r.body.pid, ok: false });
+  check('P9 cancel on pay page → back to checkout, no order', [/#checkout/.test(c.body.redirect), db._data.orders], [true, undefined]);
+  check('P10 unknown pid → 404', (await call(db, 'paytest', { pid: 'nope', ok: true })).status, 404);
+
+  const realCat = ['4MIRM', '5MIRM', '5MIRS', '5MIRR', '6MIRM', '6MIRS'].map(code => ({ code }));
+  check('P11 mirror code from the catalog: shape→MIRS, round→MIRR, rect→MIRM, 4mm shape (no 4MIRS)→4MIRM',
+    [mir(), mir({ shape: 'round' }), mir({ shape: 'rect' }), mir({ thick: 4 })].map(it => M.lgMiralaMirSku(it, settings, realCat)), ['5MIRS', '5MIRR', '5MIRM', '4MIRM']);
+  console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
