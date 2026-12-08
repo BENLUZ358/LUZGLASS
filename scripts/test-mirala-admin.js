@@ -20,4 +20,6 @@ check('A4 valid data → no errors', A.miralaAdminValidate(d.prices, d.settings)
 check('A5 cities text → list', A.miralaAdminCities(' רמת גן, תל אביב ,,גבעתיים '), ['רמת גן', 'תל אביב', 'גבעתיים']);
 check('A6 mirror sku per thickness required', /מק"ט/.test(A.miralaAdminValidate(d.prices, Object.assign({}, d.settings, { mirSku: { 4: '', 5: '5MIRM', 6: '6MIRM' } })).join(' ')), true);
 
+check('A7 tempered twin (10SMH) hidden when the polished code exists; tempered-only code stays',
+  A.miralaAdminTblRows([{ code: '10SM', name: 'a' }, { code: '10SMH', name: 'b' }, { code: '1010SMH', name: 'c' }]).map(r => r.code), ['1010SMH', '10SM']);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

@@ -15,8 +15,12 @@ function miralaAdminDefaults() {
 }
 
 //  מק"טים לשולחן: זכוכית פעילה בלבד, בלי גלינה ובלי פרזול
+//  בקטלוג החיסום הוא חלק מהמק"ט (10SM / 10SMH). באתר "מחוסם" הוא בחירה, ולכן התאום המחוסם
+//  של מק"ט מלוטש לא מוצג בנפרד — ההזמנה יוצאת בו לבד כשהלקוח בוחר מחוסם (lgMiralaTblSku).
 function miralaAdminTblRows(catalog) {
-  return (catalog || []).filter(e => e && e.code && e.kind !== 'hardware' && e.active !== false && !/גלינה/.test(e.name || ''))
+  const ok = (catalog || []).filter(e => e && e.code && e.kind !== 'hardware' && e.active !== false && !/גלינה/.test(e.name || ''));
+  const codes = new Set(ok.map(e => e.code));
+  return ok.filter(e => !(/MH$/.test(e.code) && codes.has(e.code.slice(0, -1))))
     .map(e => ({ code: e.code, name: e.name || '' })).sort((a, b) => a.code.localeCompare(b.code));
 }
 

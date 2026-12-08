@@ -76,6 +76,9 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   const realCat = ['4MIRM', '5MIRM', '5MIRS', '5MIRR', '6MIRM', '6MIRS'].map(code => ({ code }));
   check('P11 mirror code from the catalog: shape→MIRS, round→MIRR, rect→MIRM, 4mm shape (no 4MIRS)→4MIRM',
     [mir(), mir({ shape: 'round' }), mir({ shape: 'rect' }), mir({ thick: 4 })].map(it => M.lgMiralaMirSku(it, settings, realCat)), ['5MIRS', '5MIRR', '5MIRM', '4MIRM']);
+  const tCat = ['10SM', '10SMH', '08HM'].map(code => ({ code }));
+  check('P12 table code follows tempering: 10SM+temp→10SMH, 10SMH plain→10SM, no tempered code→stays',
+    [tbl({ sku: '10SM', temp: true }), tbl({ sku: '10SMH', temp: false }), tbl({ sku: '08HM', temp: true }), tbl({ sku: '10SM', temp: false })].map(it => M.lgMiralaTblSku(it, tCat)), ['10SMH', '10SM', '08HM', '10SM']);
   //  S — מעקב וביטול
   db = seed();
   r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });

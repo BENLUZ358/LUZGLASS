@@ -45,6 +45,15 @@ function lgMiralaMirSku(it, settings, catalog) {
   return base;
 }
 
+//  זכוכית לשולחן: בקטלוג החיסום הוא חלק מהמק"ט (10SM מלוטש, 10SMH מחוסם). ההזמנה יוצאת
+//  במק"ט האמיתי של מה שנבחר — אם קיים בקטלוג; אחרת המק"ט שבן סימן נשאר.
+function lgMiralaTblSku(it, catalog) {
+  const has = new Set(catalog.filter(e => e.active !== false).map(e => e.code)), sku = String(it.sku || '');
+  if (it.temp && /M$/.test(sku) && has.has(sku + 'H')) return sku + 'H';
+  if (!it.temp && /MH$/.test(sku) && has.has(sku.slice(0, -1))) return sku.slice(0, -1);
+  return sku;
+}
+
 async function catalog(db, q) {
   const L = await _load(db);
   if (!_isOn(L.settings, q)) return { status: 200, body: { on: false } };
@@ -107,7 +116,7 @@ async function _createOrder(db, p, ctx) {
   const orderNum = 'L' + cnt.snapshot.val();
   const num = 'M-' + orderNum.slice(1);
   const items = p.cart.map(it => {
-    const sku = it.type === 'mir' ? lgMiralaMirSku(it, L.settings, L.catalog) : it.sku;
+    const sku = it.type === 'mir' ? lgMiralaMirSku(it, L.settings, L.catalog) : lgMiralaTblSku(it, L.catalog);
     const mm = it.type === 'mir' ? it.thick : (/^(\d{1,2})/.exec(sku) || [])[1];
     return { name: names[sku] || sku, sku, w: Math.round(it.w * 10), h: Math.round(it.h * 10), mm: Number(mm) || '', quantity: 1,
       chisum: it.type === 'tbl' && !!it.temp, litush: true, price: it.price, miralaOpts: it };
@@ -192,4 +201,5 @@ module.exports = route;
 module.exports.handleMirala = handleMirala;
 module.exports.lgMiralaFinalize = lgMiralaFinalize;
 module.exports.lgMiralaMirSku = lgMiralaMirSku;
+module.exports.lgMiralaTblSku = lgMiralaTblSku;
 module.exports.lgMiralaEta = (...a) => require('./_mirala-status').lgMiralaEta(...a);
