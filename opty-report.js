@@ -365,6 +365,16 @@ function lgOptyRepSearch(q, pending, batches, max) {
     .forEach(b => add(b.no, b, Array.isArray(b.rows) ? b.rows : Object.values(b.rows || {})));
   return out;
 }
+//  🔍 חיפוש וסינון בתוך דוח אחד (בן, 8/12): טקסט (לקוח/שם/זכוכית/מידה, כמו lgOptyRepMatch), לקוח, זכוכית, סוג.
+//  kind: chisum | paint | cnc | triplex | broken | manual. ריק = הכל.
+function lgOptyRepFilter(rows, f) {
+  const o = f || {}, q = String(o.q || '').trim();
+  return (rows || []).filter(r => r && !r.hidden
+    && (!q || lgOptyRepMatch(r, q))
+    && (!o.client || (r.client || 'בלי שם לקוח') === o.client)
+    && (!o.glass || String(r.glass || '') === o.glass)
+    && (!o.kind || (o.kind === 'broken' || o.kind === 'manual' ? r.src === o.kind : !!r[o.kind])));
+}
 //  מספר התעודה = מספר הדוח. רק בדוחות הישנים (לפני 27/11) לטריפלקס/CNC/צבע היה מספר משלו — שומרים אותו.
 function lgOptyBatchNoteNo(b, kind) {
   return (b && b.legacy && b.legacy.nos && b.legacy.nos[kind]) || (b && b.no) || '';
@@ -545,6 +555,6 @@ function lgOptyBatchRemove(batch, key, mode, meta) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { lgOptyBatchRemove, lgOptyRepDupes, lgOptyRepPendingDupes, lgOptyDupLine, lgOptyDupSameSize, lgOptyDupSameClient, lgOptyNoteCopies, lgOptyNoteHtmlWithCopy, lgOptyReportRows, lgOptyReportProc, lgOptyReportFor, lgOptyReportByClient, lgOptyReportThick, lgOptyNoteRows, lgOptyReportHtml, lgOptyReportDate, lgOptyReportOutDay, lgOptyReportNet, lgOptyReportPrintModel, lgOptyClientCmp, LG_REPORT_FIRST_NO, LG_REPORT_KINDS,
-    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyGlassHe, lgOptyRepBreakList, lgOptyRepBreakLabel,
+    lgOptyPendingRows, lgOptyRepSummary, lgOptyBatchNoteNo, LG_REP_START_DAY, lgOptyRepMatch, lgOptyRepFilter, lgOptyRepSearch, lgOptyRepLabelClients, lgOptyRepLabels, lgOptyGlassHe, lgOptyRepBreakList, lgOptyRepBreakLabel,
     lgOptyRepMark, lgOptyBrokenGlass, lgOptyBrokenToImport, lgOptyMissingFromReports, lgOptyReportSections, LG_REPORT_EXTRA_TITLE };
 }

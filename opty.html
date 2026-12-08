@@ -319,6 +319,9 @@ details.rprev[open] .rprev-open{opacity:.5;}
 .rlbl-list label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;font-size:16px;cursor:pointer;border-radius:6px;} .rlbl-list label:hover{background:rgba(0,0,0,.05);}
 .rlbl-list input{width:22px;height:22px;flex:none;} .rlbl-list .u{margin-inline-start:auto;opacity:.7;font-size:14px;}
 .rlbl-row{display:flex;gap:8px;} .rlbl-row button{flex:1;} .rask-box .note{margin:0 0 4px;} .rask-box button{min-height:48px;font-size:16px;}
+.rfind-f{display:flex;gap:8px;flex-wrap:wrap;} .rfind-f select{flex:1 1 160px;min-height:44px;max-width:none;width:auto;}
+.rfind-k{display:flex;gap:6px;flex-wrap:wrap;} .rfind-k .rpick{min-height:40px;font-size:14px;padding:0 12px;}
+.rb-find{width:100%;min-height:52px;margin:10px 0;font-weight:800;font-size:16px;border:2px solid #b8922a;background:#fff;color:#1a1714;}
 .radd summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center;}
 .radd form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2);margin-top:var(--space-2);}
 .radd label{display:flex;flex-direction:column;gap:2px;font-size:var(--fs-sm);}
@@ -1389,6 +1392,7 @@ function repCard(b, big) {
   const edit = `<button class="sm rb-edit" type="button" data-radd="${no}">+ הוסף זכוכית לדוח ${no}</button>`
     + (s.units ? `<button class="sm rb-edit" type="button" data-rrm="${no}">− הסר זכוכית מדוח ${no}</button>` : '');
   const body = `<div class="rchips">${repChips(b)}</div>
+    ${s.units ? `<button class="sm rb-find" type="button" data-rfind="${no}">🔍 חפש בדוח ${no} — לקוח, זכוכית, מידה</button>` : ''}
     <div class="rsec"><div class="rsec-h">🖨 הדפסה</div><div class="rsec-b">${print}</div>
       <button class="rnotes-link" type="button" data-rnotes="${no}">כל התעודות של דוח ${no} ←</button></div>
     ${lbl ? `<div class="rsec"><div class="rsec-h">🏷 מדבקות</div><div class="rsec-b">${lbl}</div></div>` : ''}
@@ -1499,6 +1503,46 @@ async function repRemove(no, key, mode) {
     await _lgDb.ref('orders/' + res.row.orderId + '/brokenChisum/' + res.row.idx + '/optyRepNo').set(mode === 'back' ? 'pending' : 'skip').catch(e => console.error(e));
   const r = await repPendRef().once('value').catch(() => null); if (r) REPP = r.val() || {};
   return res.row;
+}
+//  🔍 חפש בדוח (בן, 8/12: "לחפש בדוח פריט כלשהו — לפי לקוח, סינון לפי זכוכית וכו', כל דוח בנפרד")
+const REP_FIND_KINDS = [['', 'הכל'], ['chisum', 'חיסום'], ['paint', 'צבע'], ['triplex', 'טריפלקס'], ['cnc', 'CNC'], ['broken', 'שבר'], ['manual', 'ידני']];
+function repFindAsk(no) {
+  const b = repBatch(no); if (!b) { st('הדוח לא נמצא', 'bad'); return; }
+  const all = repRowsOf(b).filter(r => !r.hidden);
+  const clients = [...new Set(all.map(r => r.client || 'בלי שם לקוח'))].sort(lgOptyClientCmp);
+  const glasses = [...new Set(all.map(r => String(r.glass || '')).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'he'));
+  const kinds = REP_FIND_KINDS.filter(([k]) => !k || all.some(r => k === 'broken' || k === 'manual' ? r.src === k : r[k]));
+  const ov = repDlg('<div class="rask-box wide"></div>'), box = ov.querySelector('.rask-box');
+  const f = { q: '', client: '', glass: '', kind: '' };
+  const tag = r => (r.src === 'manual' ? '<span class="man">ידני</span> ' : r.src === 'broken' ? '<span class="man">שבר</span> ' : '');
+  const xt = r => (r.triplex ? '<span class="xt">טריפלקס</span>' : '') + (r.paint ? `<span class="xt">צבע${r.paint !== 'צבע' ? ' ' + esc(r.paint) : ''}</span>` : '') + (r.cnc ? '<span class="xt">CNC</span>' : '');
+  box.innerHTML = `<p class="rask-q">🔍 חפש בדוח ${esc(no)} <span class="note">· ${esc(repWhen(b))}</span></p>
+    <input class="sm" type="search" data-fq placeholder="לקוח, שם, זכוכית או מידה (למשל 500 700)" aria-label="חיפוש בדוח ${esc(no)}">
+    <div class="rfind-f">
+      <select class="sm" data-fc aria-label="לקוח"><option value="">כל הלקוחות (${clients.length})</option>${clients.map(c => `<option>${esc(c)}</option>`).join('')}</select>
+      <select class="sm" data-fg aria-label="זכוכית"><option value="">כל סוגי הזכוכית (${glasses.length})</option>${glasses.map(g => `<option>${esc(g)}</option>`).join('')}</select>
+    </div>
+    ${kinds.length > 2 ? `<div class="rfind-k" role="group" aria-label="סוג">${kinds.map(([k, t]) => `<button type="button" class="rpick${k ? '' : ' on'}" data-fk="${k}">${esc(t)}</button>`).join('')}</div>` : ''}
+    <p class="note" data-fn></p><div data-fl></div>
+    <button type="button" class="sm quiet" data-a="no">סגור</button>`;
+  const draw = () => {
+    const rows = lgOptyRepFilter(all, f), units = rows.reduce((n, r) => n + (Number(r.qty) || 1), 0);
+    box.querySelector('[data-fn]').textContent = rows.length === all.length ? 'כל הדוח: ' + rows.length + ' שורות · ' + units + ' יח׳' : 'נמצאו ' + rows.length + ' שורות · ' + units + ' יח׳ (מתוך ' + all.length + ')';
+    const groups = {}; rows.forEach(r => { const c = r.client || 'בלי שם לקוח'; (groups[c] = groups[c] || []).push(r); });
+    box.querySelector('[data-fl]').innerHTML = rows.length ? Object.entries(groups).sort((x, y) => lgOptyClientCmp(x[0], y[0])).map(([c, rs]) => `<section class="rgrp"><h3>${esc(c)} <span class="note">· ${rs.reduce((n, r) => n + (Number(r.qty) || 1), 0)} יח׳</span></h3>${rs.map(r => `<div class="rrow">
+      <span class="rt">${tag(r)}${esc(r.name || '')}${r.name ? ' · ' : ''}<bdi dir="ltr">${esc(r.glass)}</bdi> ·<span class="rd">${esc(r.w)} × ${esc(r.h)}</span>${r.qty > 1 ? ' · ' + r.qty + ' יח׳' : ''}${xt(r)}</span></div>`).join('')}</section>`).join('')
+      : '<p class="note">לא נמצא בדוח הזה</p>';
+  };
+  draw();
+  box.querySelector('[data-fq]').addEventListener('input', e => { f.q = e.target.value; draw(); });
+  box.querySelector('[data-fc]').addEventListener('change', e => { f.client = e.target.value; draw(); });
+  box.querySelector('[data-fg]').addEventListener('change', e => { f.glass = e.target.value; draw(); });
+  ov.addEventListener('click', e => {
+    if (e.target === ov || e.target.closest('[data-a="no"]')) { ov.remove(); return; }
+    const k = e.target.closest('[data-fk]'); if (!k) return;
+    f.kind = k.dataset.fk; box.querySelectorAll('[data-fk]').forEach(x => x.classList.toggle('on', x === k)); draw();
+  });
+  setTimeout(() => box.querySelector('[data-fq]').focus(), 50);
 }
 function repRmAsk(no) {
   const ov = repDlg('<div class="rask-box wide"></div>'), box = ov.querySelector('.rask-box');
@@ -1808,6 +1852,7 @@ $('pane-rep').addEventListener('click', async e => {
   const lb = t.closest('[data-rlbl]'); if (lb) { repLabelsAsk(lb.dataset.rlbl, lb.dataset.rkind); return; }
   const ad = t.closest('[data-radd]'); if (ad) { repAddAsk(ad.dataset.radd); return; }
   const rm = t.closest('[data-rrm]'); if (rm) { repRmAsk(rm.dataset.rrm); return; }
+  const fd = t.closest('[data-rfind]'); if (fd) { repFindAsk(fd.dataset.rfind); return; }
   if (t.closest('[data-rbrk]')) { repBrokenAsk(); return; }
   const bo = t.closest('[data-rbo]'); if (bo) { repBreakAsk(bo.dataset.rbo); return; }
   if (t.closest('[data-rmiss]')) { repMissAsk(); return; }
