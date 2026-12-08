@@ -262,7 +262,8 @@ async function drainKeys(db, provider, keys, by, started, budgetMs = BUDGET_MS) 
       : order.mirala && entry.kind === 'ready'
         //  Mirala (בן, 8/12): "מוכן" ללקוח מהאתר — בנוסח Mirala עם קישור המעקב, בלי שם המפעל
         ? await provider.send({ to: live.phone, kind: 'mirala', clientName: entry.clientName, orderNums: entry.orderNums, sketchNames: [],
-                                extraLines: require('./_mirala-msg').lgMiralaMsg('ready', order).split('\n') })
+                                extraLines: require('./_mirala-msg').lgMiralaMsg('ready', order,
+                                  { pickupAddr: (await db.ref('meta/mirala/settings/pickupAddr').once('value')).val() }).split('\n') })
       : await provider.send({
       to:          live.phone,
       kind:        entry.kind,

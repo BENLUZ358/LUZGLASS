@@ -101,7 +101,7 @@ input{font:inherit;color:inherit}
 .ptitle h1{font-size:32px}
 .ptitle p{color:var(--ink2)}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 20px;margin:0 -20px;scrollbar-width:none}
-.chip{flex:none;min-height:40px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:15px;display:flex;align-items:center}
+.chip{flex:none;min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;font-size:15px;display:flex;align-items:center}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
@@ -322,7 +322,7 @@ body.has-pbar .fab{display:none}
     <div class="q" style="margin:10px 0 0">איך לקבל?</div>
     <div class="rows" id="ship"></div>
     <div id="addrF" class="form">
-      <div class="in2"><label for="cCity">עיר</label><input id="cCity" autocomplete="address-level2"><div class="hint">משלוח ליישובי המרכז — נבדוק את העיר לפני התשלום</div></div>
+      <div class="in2"><label for="cCity">עיר</label><input id="cCity" autocomplete="address-level2" list="cityList"><datalist id="cityList"></datalist><div class="fe" id="eCity">אין משלוח לעיר הזאת כרגע — בחרו מהרשימה, או כתבו לנו בוואטסאפ</div><div class="hint">בחרו עיר מהרשימה</div></div>
       <div class="in2"><label for="cAddr">רחוב ומספר</label><input id="cAddr" autocomplete="street-address"></div>
       <div class="size"><div class="in2"><label for="cFloor">קומה</label><input id="cFloor" inputmode="numeric"></div><div class="in2"><label for="cLift">יש מעלית?</label><input id="cLift" placeholder="כן / לא"></div></div>
     </div>
@@ -410,7 +410,7 @@ body.has-pbar .fab{display:none}
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
 </svg>
 
-<script src="/mirala-core.js?v=20261208a"></script>
-<script src="mirala-app.js?v=20261208b"></script>
+<script src="/mirala-core.js?v=20261208c"></script>
+<script src="mirala-app.js?v=20261208c"></script>
 </body>
 </html>

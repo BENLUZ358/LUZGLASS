@@ -26,6 +26,7 @@ async function _load(db) {
   const list = Object.values(cat.val() || {}).filter(e => e && e.code);
   return { prices: v.prices || {}, settings: v.settings || {}, catalog: list };
 }
+const _preview = (s, q) => !!s.previewKey && String((q && q.preview) || '') === String(s.previewKey);
 const _isOn = (s, q) => !!s.on || (!!s.previewKey && String((q && q.preview) || '') === String(s.previewKey));
 const _names = catalog => Object.fromEntries(catalog.map(e => [e.code, String(e.name || e.code)]));
 
@@ -64,6 +65,8 @@ async function catalog(db, q) {
 async function checkout(db, req, ctx) {
   const L = await _load(db), b = req.body || {};
   if (!_isOn(L.settings, req.query)) return { status: 403, body: { error: 'האתר עוד לא פתוח להזמנות' } };
+  //  תשלום בדיקה (בלי חברת סליקה) — רק עם קוד התצוגה. אחרת כל אחד היה "משלם" בלחיצה (סקירה I3)
+  if (ctx.provider === 'test' && !_preview(L.settings, req.query)) return { status: 403, body: { error: 'התשלום באתר עוד לא פתוח' } };
   const c = b.customer || {}, name = str(c.name, 60), phone = lgManualPhone(c.phone), email = str(c.email, 120);
   if (name.length < 2) return { status: 400, body: { error: 'צריך שם' } };
   if (!phone) return { status: 400, body: { error: 'צריך מספר נייד תקין' } };
@@ -80,6 +83,12 @@ async function checkout(db, req, ctx) {
       ? { type: 'tbl', sku: allowed.has(String(it.sku)) ? String(it.sku) : '', lac: str(it.lac, 30), shape: String(it.shape || ''), w: it.w, h: it.h, corners: it.corners === true, temp: it.temp === true, under: it.under === 'top' ? 'top' : 'legs', install: false }
       : { type: String(it.type || ''), shape: String(it.shape || ''), w: it.w, h: it.h, thick: Number(it.thick), hang: String(it.hang || ''), led: it.led === true, install: it.install === true, flip: it.flip === true };
   });
+  //  ערכים מזויפים (סקירה I5): צורה/תליה/מתחת — רק מהרשימות הסגורות
+  const MIR_SH = new Set(require('../mirala-core.js').MIRALA_SHAPES.map(x => x.id)), TBL_SH = new Set(['rect', 'oval', 'round']);
+  for (const it of cart) {
+    if (it.type === 'mir' && (!MIR_SH.has(it.shape) || !['glue', 'float'].includes(it.hang))) return { status: 400, body: { error: 'אחד הפריטים בסל לא תקין — הסירו אותו והוסיפו מחדש' } };
+    if (it.type === 'tbl' && !TBL_SH.has(it.shape)) return { status: 400, body: { error: 'אחד הפריטים בסל לא תקין — הסירו אותו והוסיפו מחדש' } };
+  }
   const cc = miralaCartCheck(cart, ship, L.prices, L.settings);
   if (!cc.ok) return { status: 400, body: { error: cc.errors[0] } };
   for (const it of cc.items) if (it.type === 'mir' && !lgMiralaMirSku(it, L.settings, L.catalog)) return { status: 400, body: { error: 'המראה הזאת עוד לא זמינה' } };
@@ -98,13 +107,16 @@ async function lgMiralaFinalize(db, pid, amount, ctx) {
   const orderId = 'mrl_' + pid;
   const tx = await ref.transaction(cur => {
     if (cur === null) return null;                                    // קריאה ראשונה מהמטמון — ממשיכים
-    if (cur.status === 'paid') return;                                // כבר שולם — לא נוגעים
+    if (cur.status === 'paid' || cur.status === 'cancelled') return;  // כבר שולם / בוטל — לא נוגעים
     if (cur.status !== 'open') return;
     if (Math.round(Number(amount)) !== Math.round(cur.total)) return; // סכום לא תואם
     return Object.assign({}, cur, { status: 'paid', paidAt: ctx.now(), orderId });
   });
   const p = (await ref.once('value')).val();
   if (!p) return { status: 404, body: { error: 'לא נמצא' } };
+  //  בוטלה כבר (סקירה C1): אישור תשלום חוזר לא מחזיר את ההזמנה ללוח
+  if (p.status === 'cancelled' || (p.orderId && (await db.ref('waMeta/miralaCancels/' + p.orderId).once('value')).val()))
+    return { status: 200, body: { orderId: p.orderId, redirect: '/mirala/#status/' + p.token, created: false } };
   if (p.status !== 'paid') return { status: 409, body: { error: 'התשלום לא אושר' } };
   if (!(await db.ref('orders/' + p.orderId).once('value')).val()) await _createOrder(db, p, ctx);
   return { status: 200, body: { orderId: p.orderId, redirect: '/mirala/#status/' + p.token, created: tx.committed } };
@@ -123,13 +135,17 @@ async function _createOrder(db, p, ctx) {
   });
   const S = require('./_mirala-sketch');
   const rows = p.cart.map((it, i) => S.lgMiralaSketchRow(Object.assign({}, it, { sku: items[i].sku }), names));
-  const sketch = await (ctx.sketch || S.lgMiralaSketch)({ title: 'Mirala ' + num + ' · ' + p.customer.name,
-    sub: (p.ship.kind === 'pickup' ? 'איסוף עצמי' : 'משלוח: ' + p.ship.city + ', ' + p.ship.street) + ' · ' + p.customer.phone }, rows);
+  let sketch = '';
+  try { sketch = await (ctx.sketch || S.lgMiralaSketch)({ title: 'Mirala ' + num + ' · ' + p.customer.name,
+    sub: (p.ship.kind === 'pickup' ? 'איסוף עצמי' : 'משלוח: ' + p.ship.city + ', ' + p.ship.street) + ' · ' + p.customer.phone }, rows); }
+  catch (e) { sketch = ''; console.error('mirala: sketch failed', e && e.name); }
   const tz = { timeZone: 'Asia/Jerusalem' }, when = new Date(now), name = p.customer.name;
   const order = {
     id, orderNum, source: 'manual', stage: '', status: 'ממתין לאישור', paymentStatus: 'paid',
     customerId: '99', orderClient: name, client: name, businessName: name, priceClient: 'Mirala', privateName: name,
-    sketchName: 'Mirala ' + num, items, hasSketch: true, read: false,
+    sketchName: 'Mirala ' + num, items, hasSketch: !!sketch, read: false,
+    //  משלוח → לקוח הובלות: אחרי הייצור ההזמנה עוברת ל"ממתין להובלה" ולא ל"מוכן לאיסוף" (מועצה)
+    deliveryClient: p.ship.kind === 'delivery',
     notes: [p.ship.kind === 'pickup' ? 'איסוף עצמי' : `משלוח: ${p.ship.city}, ${p.ship.street}${p.ship.floor ? ', קומה ' + p.ship.floor : ''}${p.ship.lift ? ', מעלית: ' + p.ship.lift : ''}`,
       p.customer.biz ? `חשבונית לעסק: ${p.customer.biz.name} ח.פ ${p.customer.biz.id}` : '', p.customer.email ? 'מייל: ' + p.customer.email : ''].filter(Boolean).join(' · '),
     manualNotify: { phone: p.customer.phone, original: 'send' },
@@ -141,7 +157,7 @@ async function _createOrder(db, p, ctx) {
   const w = await db.ref('orders/' + id).transaction(cur => (cur === null ? order : undefined));
   if (!w.committed) return;
   await db.ref().update({
-    ['sketches/' + id]: sketch,
+    ...(sketch ? { ['sketches/' + id]: sketch } : { ['waMeta/miralaErrors/' + id]: { at: now, what: 'הציור של ההזמנה לא נוצר — לצייר ביד', orderNum } }),
     ['waMeta/manualOrders/' + id]: { phone: p.customer.phone, original: 'send', customerId: '99', privateName: name, at: now, by: 'mirala' },
     ['waMeta/miralaToken/' + p.token]: id,
   });

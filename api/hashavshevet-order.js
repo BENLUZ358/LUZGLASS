@@ -427,6 +427,12 @@ module.exports = async function handler(req, res) {
     // הזמנה ממייל של לקוח בלי משתמש פורטל (אביבי, פלג) — לפי הכרטיס שבחרת בקליטות
     // הזמנה ידנית — לפי הכרטיס שבהזמנה. ר' pickAccountKey
     //  המזהה מהנתיב — הרשומה הידנית נמצאת לפיו, לא לפי שדה שנשמר בתוך ההזמנה
+    //  Mirala (בן, 8/12; סקירה I7): הסכום בחשבשבת לא יוצא כמו מה שהלקוח שילם (משלוח, תוספות, מינימום),
+    //  וגם חשבונית לעסק. עד שרואה החשבון מחליט — החשבונית של הזמנת אתר נעשית ביד.
+    if (order.mirala) {
+      res.status(422).json({ error: 'הזמנה מאתר Mirala — החשבונית נעשית ביד בחשבשבת לפי הסכום ששולם', code: 'mirala-manual' });
+      return;
+    }
     const accountKey = await pickAccountKey(db, { ...order, id: orderId });
     if (!accountKey && order.source === 'manual') {
       res.status(422).json(await manualAccountError(db, { ...order, id: orderId }));

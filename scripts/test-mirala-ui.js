@@ -42,8 +42,8 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   $(w, '#pNext').click(); await tick();
   check('U2b "המשך" with empty size shows error and stays', [$(w, '#sErr').classList.contains('on'), !!$(w, '#in-w')], [true, true]);
   typeIn(w, 'in-w', '60'); typeIn(w, 'in-h', '90');
-  const exp = '₪' + Math.round(C.miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'float' }, prices, settings).total).toLocaleString('he-IL');
-  check('U3 price bar = miralaPrice of the same item', $(w, '#pTot').textContent, exp);
+  const exp = '₪' + Math.round(C.miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, prices, settings).total).toLocaleString('he-IL');
+  check('U3 price bar = miralaPrice of the same item (glued by default, matches the card)', $(w, '#pTot').textContent, exp);
   $(w, '#pNext').click(); await tick();
   check('U5 no LED row when ledOn is false', !!$(w, '[data-led]'), false);
   $(w, '#pNext').click(); await tick(); $(w, '#pNext').click(); await tick();
@@ -108,5 +108,11 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   await nav(w, 'home'); await nav(w, 'status/' + 'B'.repeat(24)); await tick(60);
   check('U9d unknown link → friendly message', /לא נמצאה/.test($(w, '#stHead').textContent), true);
 
+  //  U10 — האתר סגור: קישור המעקב עדיין עובד; הסל מתרוקן אחרי שההזמנה נטענה
+  w = await open(Object.assign(catalog(), { on: false }), 'https://luzglass.vercel.app/mirala/#status/' + TK);
+  w.fetch = async u => (String(u).includes('a=status') ? { ok: true, status: 200, json: async () => view } : { ok: true, json: async () => ({ on: false }) });
+  w.localStorage.setItem('miralaCart', JSON.stringify([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }]));
+  await nav(w, 'home'); await nav(w, 'status/' + TK); await tick(60);
+  check('U10 site closed: tracking still shows the order, cart emptied', [$(w, '#s-status').classList.contains('on'), /M-1501/.test($(w, '#stHead').textContent), JSON.parse(w.localStorage.getItem('miralaCart') || '[]').length], [true, true, 0]);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

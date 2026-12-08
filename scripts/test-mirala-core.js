@@ -39,4 +39,8 @@ check('C14 path for every shape', C.MIRALA_SHAPES.every(s => /^M/.test(C.miralaP
 check('C15 weight 100x100x5 = 12.5 → 13kg', C.miralaWeight(100, 100, 5), 13);
 check('C16 unknown table sku refused', C.miralaCartCheck([tbl({ sku: 'NOPE' })], { kind: 'pickup' }, prices, settings).ok, false);
 
+{ const z = { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['תל אביב יפו'] }] }, st = Object.assign({}, settings, { ship: z });
+  const ok = c => C.miralaCartCheck([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }], { kind: 'delivery', city: c, street: 'x' }, prices, st).ok;
+  check('C17 city match ignores dashes, double spaces, quotes', [ok('תל-אביב יפו'), ok('  תל  אביב-יפו '), ok('חיפה')], [true, true, false]);
+  check('C18 table shape from the object prototype is refused', C.miralaSizeCheck({ type: 'tbl', sku: 'x', shape: 'constructor', w: 100, h: 60, temp: true, under: 'legs' }, settings).ok, false); }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

@@ -33,8 +33,8 @@ async function lgMiralaSketch(head, rows) {
     g.fillStyle = '#eef3f5'; g.fill(p); g.strokeStyle = '#111'; g.lineWidth = 3; g.stroke(p); g.restore();
     //  מידות
     g.fillStyle = '#111'; g.font = 'bold 30px Heebo'; g.textAlign = 'center'; g.direction = 'ltr';
-    g.fillText(r.round ? 'Ø ' + w : String(w), ox + sw / 2, oy + sh + 42);
-    if (!r.round) { g.save(); g.translate(ox - 22, oy + sh / 2); g.rotate(-Math.PI / 2); g.fillText(String(h), 0, 0); g.restore(); }
+    g.fillText(r.round ? 'Ø ' + w * 10 : String(w * 10), ox + sw / 2, oy + sh + 42);
+    if (!r.round) { g.save(); g.translate(ox - 22, oy + sh / 2); g.rotate(-Math.PI / 2); g.fillText(String(h * 10), 0, 0); g.restore(); }
     //  שורות
     g.direction = 'rtl'; g.textAlign = 'right';
     g.font = 'bold 34px Heebo'; g.fillText((i + 1) + '. ' + r.title, W - 40, y0 + 70);
@@ -50,11 +50,11 @@ const TSH = { rect: 'מלבן', oval: 'אובלי', round: 'עגול' };
 function lgMiralaSketchRow(it, names) {
   if (it.type === 'mir') {
     return { title: 'מראה ' + (SH[it.shape] || it.shape), shape: it.shape, w: it.w, h: it.h, flip: !!it.flip, round: it.shape === 'round',
-      lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w : it.w + ' × ' + it.h} ס"מ`, `עובי: ${it.thick} מ"מ · ${names[it.sku] || it.sku}`,
+      lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `עובי: ${it.thick} מ"מ · ${names[it.sku] || it.sku}`,
         `תליה: ${it.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת'}`, ...(it.led ? ['לד מסביב'] : []), ...(it.flip ? ['הצורה הפוכה'] : []), `הרכבה: ${it.install ? 'כן' : 'לא'}`] };
   }
   return { title: 'זכוכית לשולחן — ' + (TSH[it.shape] || it.shape), shape: it.shape === 'round' ? 'round' : it.shape, w: it.w, h: it.h, round: it.shape === 'round', corners: !!it.corners,
-    lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w : it.w + ' × ' + it.h} ס"מ`, `זכוכית: ${names[it.sku] || it.sku}${it.lac ? ' · צבע ' + it.lac : ''}`,
+    lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `זכוכית: ${names[it.sku] || it.sku}${it.lac ? ' · צבע ' + it.lac : ''}`,
       `${it.temp ? 'מחוסמת' : 'לא מחוסמת'} · ליטוש היקפי${it.corners ? ' · פינות מעוגלות' : ''}`, `מתחת: ${it.under === 'legs' ? 'רגליים / מסגרת' : 'משטח מלא'}`] };
 }
 

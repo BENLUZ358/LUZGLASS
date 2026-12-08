@@ -44,7 +44,7 @@ function miralaSizeCheck(it, settings) {
   const s = settings || {}, L = s.limits || {}, min = L.min || 10, maxW = L.maxW || 320, maxH = L.maxH || 222;
   if (!it || (it.type !== 'mir' && it.type !== 'tbl')) return { ok: false, err: 'פריט לא מוכר' };
   if (it.type === 'mir' && !_mShape(it.shape)) return { ok: false, err: 'צורה לא מוכרת' };
-  if (it.type === 'tbl' && !MIRALA_TBL_SHAPES[it.shape]) return { ok: false, err: 'צורה לא מוכרת' };
+  if (it.type === 'tbl' && !Object.prototype.hasOwnProperty.call(MIRALA_TBL_SHAPES, it.shape)) return { ok: false, err: 'צורה לא מוכרת' };
   it.w = _half(it.w); it.h = _isRound(it) ? it.w : _half(it.h);
   const lo = Math.min(it.w, it.h), hi = Math.max(it.w, it.h);
   if (!it.w || !it.h || lo < min || hi > maxW || lo > maxH)
@@ -115,8 +115,8 @@ function miralaCartCheck(cart, ship, prices, settings) {
     if (cfg.pickup === false) errors.push('אין איסוף עצמי כרגע');
     if (cart.some(c => c && c.install)) errors.push('הרכבה — רק עם משלוח');
   } else if (sh.kind === 'delivery') {
-    const city = String(sh.city || '').trim();
-    const z = (cfg.zones || []).find(z => (z.cities || []).some(c => String(c).trim() === city));
+    const city = miralaCityKey(sh.city);
+    const z = city && (cfg.zones || []).find(z => (z.cities || []).some(c => miralaCityKey(c) === city));
     if (!z) errors.push('אין משלוח לעיר הזאת כרגע — כתבו לנו בוואטסאפ');
     else shipPrice = Number(z.price) || 0;
   } else errors.push('בחרו משלוח או איסוף');
@@ -125,6 +125,9 @@ function miralaCartCheck(cart, ship, prices, settings) {
   return { ok: !errors.length, errors, items, shipPrice, total, lead };
 }
 
+//  שם עיר להשוואה: בלי מקפים, גרשיים ורווחים כפולים ("תל-אביב יפו" = "תל אביב-יפו")
+function miralaCityKey(c) { return String(c == null ? '' : c).replace(/[-–־"'׳״]/g, ' ').replace(/\s+/g, ' ').trim(); }
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck };
+  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck, miralaCityKey };
 }

@@ -44,5 +44,10 @@ const tick = () => new Promise(r => setTimeout(r, 20));
   check('U7 open refunds listed (done ones hidden)', [!!rf, rf && /M-1501/.test(rf.textContent), rf && /₪501/.test(rf.textContent), rf && /M-1400/.test(rf.textContent)], [true, true, true, false]);
   $('[aria-label="הוחזר M-1501"]').click(); await tick(); await tick();
   check('U7b "returned" marks it done and it leaves the list', [db._data.waMeta.miralaRefunds.o1.done, !!db._data.waMeta.miralaRefunds.o1.doneAt, !$('#mirRefunds')], [true, true, true]);
+  //  U8 — כתובת איסוף ומספר וואטסאפ של האתר
+  w.eval(`pick('__mir')`); await tick();
+  set('כתובת איסוף', 'הרצל 5, חולון · א׳–ה׳ 8–16'); set('וואטסאפ של האתר', '050-111-2222');
+  $('#okMir').click(); await tick(); await tick();
+  check('U8 pickup address and site WhatsApp number saved', [db._data.meta.mirala.settings.pickupAddr, db._data.meta.mirala.settings.wa], ['הרצל 5, חולון · א׳–ה׳ 8–16', '972501112222']);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

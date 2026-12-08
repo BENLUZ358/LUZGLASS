@@ -1,5 +1,6 @@
 {
   "redirects": [
+    { "source": "/", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala/", "permanent": false },
     { "source": "/G/:code", "destination": "/g.html?c=:code", "permanent": false },
     { "source": "/g/:code", "destination": "/g.html?c=:code", "permanent": false },
     { "source": "/AV/:code", "destination": "/workday.html?av=:code", "permanent": false },

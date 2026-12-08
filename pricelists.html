@@ -135,8 +135,8 @@ body{margin:0;background:var(--bg);color:var(--text);font-family:Heebo,Arial,san
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="firebase-db.js?v=20261208a"></script>
 <script src="pricelists-logic.js?v=20261202a"></script>
-<script src="mirala-core.js?v=20261208a"></script>
-<script src="mirala-admin.js?v=20261208b"></script>
+<script src="mirala-core.js?v=20261208c"></script>
+<script src="mirala-admin.js?v=20261208c"></script>
 <script>
 const $ = id => document.getElementById(id);
 const E = s => lgEsc(s);
@@ -541,7 +541,10 @@ async function renderMir(){
           <td class="sku">${E(r.code)}</td><td class="nm">${E(r.name)}</td>
           <td>${mirIn('P.tbl.' + k + '.plain', p.plain, { lab: 'רגיל ' + r.code })}</td><td>${mirIn('P.tbl.' + k + '.temp', p.temp, { lab: 'מחוסם ' + r.code })}</td>
           <td>${mirIn('P.tbl.' + k + '.shapeAdd', p.shapeAdd, { lab: 'צורה ' + r.code })}</td></tr>`; }).join('')}</tbody></table></div>
-    <div class="mbox"><h3>משלוח</h3>${mirChk('S.ship.pickup', S.ship.pickup !== false, 'איסוף עצמי מהמפעל')}
+    <div class="mbox"><h3>משלוח, איסוף וקשר</h3>${mirChk('S.ship.pickup', S.ship.pickup !== false, 'איסוף עצמי מהמפעל')}
+      <div class="mgrid" style="margin:8px 0;align-items:flex-end">
+        <label style="flex:1;min-width:220px">כתובת ושעות איסוף (נכנס להודעת "מוכנה לאיסוף") ${mirIn('S.pickupAddr', S.pickupAddr || '', { txt: 1, w: '100%', lab: 'כתובת איסוף' })}</label>
+        <label>וואטסאפ של האתר (כפתורי "כתבו לנו") ${mirIn('S.wa', S.wa || '', { txt: 1, w: '160px', lab: 'וואטסאפ של האתר' })}</label></div>
       ${S.ship.zones.map((z, i) => `<div class="mgrid" style="margin:8px 0;align-items:flex-end">
         <label>אזור ${mirIn('S.ship.zones.' + i + '.name', z.name, { txt: 1, w: '120px', lab: 'שם אזור' })}</label>
         <label>מחיר ${mirIn('S.ship.zones.' + i + '.price', z.price, { lab: 'מחיר משלוח' })}</label>

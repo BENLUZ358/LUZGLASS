@@ -11,7 +11,12 @@
 //  ההזמנה נמחקת (כמו ביטול של הסוכן), עותק מלא נשמר ב-waMeta/miralaCancels/<id>,
 //  והחזר הכסף נרשם ב-waMeta/miralaRefunds/<id> — בן רואה אותו בלשונית 🛒 Mirala.
 const STEP = { '': 0, pending: 0, chash: 1, drafter: 1, opty: 2, workday: 2, chisum: 2, graphic: 2, paint: 2, done: 3, delivery: 3, collected: 4 };
-const CANCEL_OK = ['', 'pending', 'chash', 'drafter'];
+//  לפני השרטט בלבד (מועצה): בשרטט הטיוטה כבר יצאה אליו במייל
+const CANCEL_OK = ['', 'pending', 'chash'];
+//  גם בשלב מוקדם: זכוכית שכבר חוברה לאופטי-ווי / נחתכה, או הזמנה שנשלחה לחשבשבת — לא מבטלים לבד (סקירה I1, מועצה)
+const _canCancel = o => !!o && CANCEL_OK.includes(String(o.stage || ''))
+  && !(o.items || []).some(i => i && (i.optyJob || i.optyCut || i.optyAt))
+  && !(o.hashavshevet && o.hashavshevet.sentAt);
 const stepOf = st => (st in STEP ? STEP[st] : 1);
 const tokOk = t => typeof t === 'string' && /^[A-Za-z0-9]{24}$/.test(t);
 
@@ -28,7 +33,7 @@ function _view(o, cancelled) {
   return {
     num: m.num || '', name: String(o.privateName || '').split(' ')[0], total: m.total || 0, lead: m.lead || 0,
     paidAt: m.paidAt || 0, eta: m.paidAt ? lgMiralaEta(m.paidAt, m.lead) : '', ship: (m.ship || {}).kind === 'pickup' ? 'pickup' : 'delivery',
-    stageStep: cancelled ? 0 : stepOf(st), canCancel: !cancelled && CANCEL_OK.includes(st), cancelled: !!cancelled,
+    stageStep: cancelled ? 0 : stepOf(st), canCancel: !cancelled && _canCancel(o), cancelled: !!cancelled,
     items: (o.items || []).map(i => i && i.miralaOpts).filter(Boolean),
   };
 }
@@ -53,19 +58,24 @@ async function handleMiralaStatus(req, ctx) {
   if (req.method !== 'POST') return { status: 404, body: { error: 'לא נמצא' } };
   if (f.cancelled) return { status: 409, body: { error: 'ההזמנה כבר בוטלה' } };
 
-  //  ביטול: בדיקה ומחיקה באותה טרנזקציה — הזמנה שירדה ל-OptyWay רגע לפני לא תימחק
-  const now = ctx.now(), ref = db.ref('orders/' + f.id);
+  const late = { status: 409, body: { error: 'ההזמנה כבר בעבודה ואי אפשר לבטל לבד. כתבו לנו בוואטסאפ.' } };
+  if (!_canCancel(f.o)) return late;
+  //  קודם העותק (סקירה I2): נפילה באמצע משאירה את ההזמנה + עותק "לא מאושר" — לא הזמנה שנעלמה
+  const now = ctx.now(), ref = db.ref('orders/' + f.id), cref = db.ref('waMeta/miralaCancels/' + f.id);
+  await cref.set({ order: f.o, at: now, confirmed: false });
+  //  בדיקה ומחיקה באותה טרנזקציה — הזמנה שירדה ל-OptyWay רגע לפני לא תימחק
   let taken = null;
   const tx = await ref.transaction(cur => {
     taken = null;
     if (cur === null) return null;
-    if (!cur.mirala || cur.mirala.token !== token || !CANCEL_OK.includes(String(cur.stage || ''))) return;
+    if (!cur.mirala || cur.mirala.token !== token || !_canCancel(cur)) return;
     taken = cur; return null;
   });
-  if (!tx.committed || !taken) return { status: 409, body: { error: 'ההזמנה כבר בייצור ואי אפשר לבטל. כתבו לנו בוואטסאפ.' } };
+  if (!tx.committed || !taken) { await cref.remove(); return late; }
   const m = taken.mirala, hs = taken.hashavshevet;
   await db.ref().update({
-    ['waMeta/miralaCancels/' + f.id]: { order: taken, at: now },
+    ['waMeta/miralaCancels/' + f.id]: { order: taken, at: now, confirmed: true },
+    ['waMeta/miralaPending/' + (m.pid || '_') + '/status']: 'cancelled',
     ['waMeta/miralaRefunds/' + f.id]: { amount: m.total, num: m.num, orderNum: taken.orderNum || '', name: taken.privateName || '', phone: (taken.manualNotify || {}).phone || '',
       paidAt: m.paidAt || 0, pid: m.pid || '', at: now, done: false, hsSent: !!(hs && hs.sentAt && !hs.simulated) },
   });

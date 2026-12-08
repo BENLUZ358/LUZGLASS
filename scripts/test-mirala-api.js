@@ -17,19 +17,20 @@ const tbl = o => Object.assign({ type: 'tbl', sku: '08S', shape: 'rect', w: 120,
 const cust = { name: 'דנה כהן', phone: '050-1234567', email: 'dana@example.com', biz: null };
 const ship = { kind: 'delivery', city: 'רמת גן', street: 'הרצל 1', floor: '2', lift: 'כן' };
 const total = (cart, sh) => C.miralaCartCheck(cart, sh || ship, prices, settings).total;
-const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'GET', query: Object.assign({ mirala: '1', a }, query || {}), body: body || {} },
-  { db, now: () => 1796700000000, sketch: async () => 'data:image/png;base64,AAAA', provider: 'test' });
+let SKETCH = async () => 'data:image/png;base64,AAAA';
+const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'GET', query: Object.assign({ mirala: '1', a, preview: 'sod123' }, query || {}), body: body || {} },
+  { db, now: () => 1796700000000, sketch: (...x) => SKETCH(...x), provider: 'test' });
 
 (async () => {
   let db = seed();
   let r = await call(db, 'catalog');
   check('P1 catalog: prices, no previewKey, Galina never offered', [r.status, r.body.on, !!r.body.prices, 'previewKey' in r.body.settings, r.body.tblGlass.map(g => g.sku)], [200, true, true, false, ['08S']]);
   db._data.meta.mirala.settings.on = false;
-  r = await call(db, 'catalog');
+  r = await call(db, 'catalog', null, { preview: '' });
   check('P1b site off → only on:false, no prices', [r.body.on, r.body.prices], [false, undefined]);
   r = await call(db, 'catalog', null, { preview: 'sod123' });
   check('P1c site off + right preview key → full catalog', [r.body.on, !!r.body.prices], [true, true]);
-  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) }, { preview: '' });
   check('P1d checkout refused while site off (no preview)', r.status, 403);
   db._data.meta.mirala.settings.on = true;
 
@@ -87,8 +88,8 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   let st = await call(db, 'status', null, { t: tk });
   check('S2a new order: step 0, can cancel, items + total, no phone', [st.status, st.body.stageStep, st.body.canCancel, st.body.items.length, st.body.total, JSON.stringify(st.body).includes('0501234567')],
     [200, 0, true, 1, total([mir()]), false]);
-  db._data.orders[oid].stage = 'drafter';
-  check('S2b drafter → step 1, can cancel', [(await call(db, 'status', null, { t: tk })).body.stageStep, (await call(db, 'status', null, { t: tk })).body.canCancel], [1, true]);
+  db._data.orders[oid].stage = 'chash';
+  check('S2b queue for drafter (chash) → step 1, can cancel', [(await call(db, 'status', null, { t: tk })).body.stageStep, (await call(db, 'status', null, { t: tk })).body.canCancel], [1, true]);
   db._data.orders[oid].stage = 'opty';
   st = await call(db, 'status', null, { t: tk });
   const cx = await call(db, 'cancel', { t: tk });
@@ -103,6 +104,41 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   st = await call(db, 'status', null, { t: tk });
   check('S4 after cancel: status says cancelled, cancel again 409', [st.body.cancelled, (await call(db, 'cancel', { t: tk })).status], [true, 409]);
   check('S5 eta skips Friday/Saturday', M.lgMiralaEta(Date.UTC(2026, 11, 10, 8), 2), '2026-12-14');
+
+  //  F — תיקוני סקירה
+  const pay = async (db, cart, sh) => { const c = await call(db, 'checkout', { cart, ship: sh || ship, customer: cust, seen_total: total(cart, sh) }); const p = await call(db, 'paytest', { pid: c.body.pid, ok: true }); return { pid: c.body.pid, id: p.body.orderId, tok: db._data.waMeta.miralaPending[c.body.pid].token }; };
+  db = seed(); let f = await pay(db, [mir()]);
+  await call(db, 'cancel', { t: f.tok });
+  r = await call(db, 'paytest', { pid: f.pid, ok: true });
+  check('F1 payment confirmed again after cancel → no order back, counter unchanged, pending cancelled',
+    [db._data.orders && db._data.orders[f.id], db._data.meta.orderCounter, db._data.waMeta.miralaPending[f.pid].status, (await call(db, 'status', null, { t: f.tok })).body.cancelled], [undefined, 1501, 'cancelled', true]);
+  db = seed(); f = await pay(db, [mir()]);
+  db._data.orders[f.id].items[0].optyJob = 'M00600';
+  check('F2a glass already linked to OptyWay → cannot cancel even in the queue', [(await call(db, 'status', null, { t: f.tok })).body.canCancel, (await call(db, 'cancel', { t: f.tok })).status, !!db._data.orders[f.id]], [false, 409, true]);
+  delete db._data.orders[f.id].items[0].optyJob; db._data.orders[f.id].stage = 'drafter';
+  check('F2b at the drafter → cannot cancel', (await call(db, 'cancel', { t: f.tok })).status, 409);
+  db._data.orders[f.id].stage = ''; db._data.orders[f.id].hashavshevet = { sentAt: 5 };
+  check('F2c already sent to Hashavshevet → cannot cancel', (await call(db, 'cancel', { t: f.tok })).status, 409);
+  db = seed(); f = await pay(db, [mir()]);
+  const oref = db.ref.bind(db); db.ref = p => { const r = oref(p); if (p === 'orders/' + f.id) r.transaction = async () => { throw new Error('boom'); }; return r; };
+  try { await call(db, 'cancel', { t: f.tok }); } catch (e) {}
+  db.ref = oref;
+  check('F3 cancel writes the copy first: a crash mid-way keeps the order and the copy', [!!db._data.orders[f.id], !!(db._data.waMeta.miralaCancels || {})[f.id]], [true, true]);
+  db = seed();
+  r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) }, { preview: '' });
+  check('F4 test payment only with the preview code (site open, no real provider)', r.status, 403);
+  r = await call(db, 'checkout', { cart: [tbl({ shape: 'constructor' })], ship, customer: cust, seen_total: 1 });
+  const r2 = await call(db, 'checkout', { cart: [mir({ hang: 'nails' })], ship, customer: cust, seen_total: 1 });
+  check('F5 forged shape / hanging refused', [r.status, r2.status], [400, 400]);
+  db = seed(); SKETCH = async () => { throw new Error('canvas'); };
+  f = await pay(db, [mir()]); SKETCH = async () => 'data:image/png;base64,AAAA';
+  check('F6 drawing fails → order still created, marked, error recorded', [!!db._data.orders[f.id], db._data.orders[f.id].hasSketch, !!db._data.waMeta.miralaToken[f.tok], Object.keys(db._data.waMeta.miralaErrors || {}).length], [true, false, true, 1]);
+  db = seed(); f = await pay(db, [mir()]);
+  const g = await pay(db, [mir()], { kind: 'pickup' });
+  check('F7 delivery order is a delivery customer; pickup is not', [db._data.orders[f.id].deliveryClient, db._data.orders[g.id].deliveryClient], [true, false]);
+  const hs = require('fs').readFileSync(require('path').join(__dirname, '..', 'api', 'hashavshevet-order.js'), 'utf8');
+  check('F8 site orders are held back from Hashavshevet (invoice by hand until the accountant decides)', hs.indexOf("code: 'mirala-manual'") > 0 && hs.indexOf("code: 'mirala-manual'") < hs.indexOf('const accountKey = await pickAccountKey'), true);
+  check('F9 drawing sizes in mm', require('../api/_mirala-sketch.js').lgMiralaSketchRow({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, {}).lines[0], 'מידה: 600 × 900 מ"מ');
 
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

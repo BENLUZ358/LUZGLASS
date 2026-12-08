@@ -23,4 +23,6 @@ if (fn) {
 }
 check('B3 tag on the card and the table row', (html.match(/\$\{_miralaTag\(o\)\}/g) || []).length >= 2, true);
 check('B4 order window has a site-order section with a WhatsApp link to the customer', /id="modMirala"/.test(html) && /wa\.me\/972/.test(html), true);
+const sq = html.slice(html.indexOf('async function sqSendHashavshevet'), html.indexOf("_lgAuthPost('/api/hashavshevet-order', payload)"));
+check('B5 a site order moves on to the drafter without a Hashavshevet send', /\.mirala\)\{\s*markChash\(\);/.test(sq) && sq.indexOf('.mirala){') < sq.indexOf("getElementById('sqHbSend')"), true);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

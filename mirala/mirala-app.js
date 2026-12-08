@@ -26,10 +26,10 @@ function swatch(nm) {
   return 'linear-gradient(135deg,#dfe9ec,#f7fbfc)';
 }
 const isLac = g => g && /לקובל/.test(g.nm || '');
-const glassOf = sku => (CAT.tblGlass || []).find(g => g.sku === sku);
+const glassOf = sku => ((CAT && CAT.tblGlass) || []).find(g => g.sku === sku);
 
 // ===== מצב =====
-const S = { shape: 'arch', w: 0, h: 0, thick: 5, hang: 'float', led: false, install: false, step: 0, flip: false, hole: false, adv: false };
+const S = { shape: 'arch', w: 0, h: 0, thick: 5, hang: 'glue', led: false, install: false, step: 0, flip: false, hole: false, adv: false };
 const T = { sku: '', lac: 0, shape: 'rect', w: 120, h: 70, corners: false, temp: true, under: 'legs', install: false, step: 0 };
 let CART = [];
 try { CART = JSON.parse(localStorage.getItem('miralaCart') || '[]'); if (!Array.isArray(CART)) CART = []; } catch (e) { CART = []; }
@@ -74,7 +74,8 @@ const SCR = ['home', 'mirrors', 'cfg', 'table', 'cart', 'checkout', 'status', 'h
 let ROUTE_ARG = '';
 function go(hash) {
   if (!CAT) return;
-  if (!CAT.on) return soon();
+  //  קישור המעקב עובד גם כשהאתר סגור (סקירה I4) — הלקוח שכבר שילם תמיד רואה את ההזמנה
+  if (!CAT.on && !/^status\//.test(String(hash || ''))) return soon();
   let [name, arg] = String(hash || '').split('/');
   ROUTE_ARG = arg || '';
   if (!SCR.includes(name)) name = 'home';
@@ -149,7 +150,7 @@ function drawMirror() {
 const hasSize = () => S.w && (sh(S.shape).one || S.h);
 function cfgBar() {
   const it = mirItem(S), p = hasSize() ? priceOf(it) : null, k = hasSize() ? miralaWeight(it.w, it.h, it.thick) : 0, mn = ST.minPol || 0.2;
-  const sub = p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · לפי מינימום ' + mn : ''} · ~${k} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : 'המחיר יופיע אחרי שתקלידו מידה';
+  const sub = p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום למראה קטנה' : ''} · ~${k} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : 'המחיר יופיע אחרי שתקלידו מידה';
   const last = S.step === STEPS.length - 1;
   if (S.step === 1 && S.hole) {
     showBar('הצעת מחיר', 'מראה עם חור — נחזור אליכם עם מחיר', 'שלחו בוואטסאפ',
@@ -260,7 +261,7 @@ function drawT() {
 }
 function tBar() {
   const it = tblItem(T), ok = miralaSizeCheck(Object.assign({}, it), ST), p = ok.ok ? priceOf(it) : null, last = T.step === TSTEPS.length - 1, mn = T.temp ? (ST.minTmp || .5) : (ST.minPol || .2);
-  showBar(p ? fmt(p.total) : '—', p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · לפי מינימום ' + mn : ''} · ~${miralaWeight(it.w, it.h, mmOf(it))} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : (ok.err || 'אין מחיר לזכוכית הזאת כרגע'),
+  showBar(p ? fmt(p.total) : '—', p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום למראה קטנה' : ''} · ~${miralaWeight(it.w, it.h, mmOf(it))} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : (ok.err || 'אין מחיר לזכוכית הזאת כרגע'),
     last ? 'הוסף לסל' : 'המשך',
     () => { if (!p && T.step >= 1) { toast(ok.err || 'אין מחיר לזכוכית הזאת כרגע'); return; }
             if (last) { CART.push(Object.assign(tblItem(T), { price: Math.round(p.total) })); saveCart(); openSheet('זכוכית לשולחן · ' + fmt(p.total)); T.step = 0; return; }
@@ -343,7 +344,10 @@ function renderCo() {
   const cfg = shipCfg(), inst = CART.some(c => c.install), zp = (cfg.zones || []).map(z => Number(z.price) || 0);
   if (!cfg.pickup && SHIP === 'pickup') SHIP = 'delivery';
   if (inst && SHIP === 'pickup') SHIP = 'delivery';
-  const cc = miralaCartCheck(CART, shipNow(), PR, ST), shipP = SHIP === 'delivery' ? (cc.shipPrice || (zp.length ? Math.min(...zp) : 0)) : 0;
+  const cc = miralaCartCheck(CART, shipNow(), PR, ST), shipP = SHIP === 'delivery' ? (cc.shipPrice || 0) : 0;
+  const cityIn = $('cCity').value, known = !!cityIn.trim() && (cfg.zones || []).some(z => (z.cities || []).some(c => miralaCityKey(c) === miralaCityKey(cityIn)));
+  $('cityList').innerHTML = [...new Set((cfg.zones || []).flatMap(z => z.cities || []))].map(c => `<option value="${esc(c)}">`).join('');
+  $('eCity').classList.toggle('on', SHIP === 'delivery' && !!cityIn.trim() && !known);
   $('ship').innerHTML = `
    <button class="opt ropt ${SHIP === 'delivery' ? 'on' : ''}" data-ship="delivery"><span class="mk"></span><span class="tx"><b>משלוח עד הבית</b><div class="ds">${(cfg.zones || []).map(z => esc(z.name)).join(' · ') || 'כתבו לנו לתיאום'}</div></span><span class="pr">${cc.shipPrice ? fmt(cc.shipPrice) : zp.length ? (new Set(zp).size > 1 ? 'מ-' : '') + fmt(Math.min(...zp)) : '—'}</span></button>
    ${cfg.pickup ? `<button class="opt ropt ${SHIP === 'pickup' ? 'on' : ''} ${inst ? 'off' : ''}" data-ship="pickup"><span class="mk"></span><span class="tx"><b>איסוף עצמי מהמפעל</b><div class="ds">${inst ? 'לא אפשרי עם הרכבה' : 'נודיע בוואטסאפ כשמוכן'}</div></span><span class="pr">חינם</span></button>` : ''}`;
@@ -358,7 +362,7 @@ function coErr(t) { const e = $('coErr'); e.textContent = t || ''; e.classList.t
 async function pay() {
   if (PAYING) return;
   if (!CART.length) { toast('הסל ריק'); return; }
-  const nm = $('cName'), ph = $('cPhone'), ml = $('cMail'), phone = ph.value.replace(/\D/g, '');
+  const nm = $('cName'), ph = $('cPhone'), ml = $('cMail'), phone = ph.value.replace(/\D/g, '').replace(/^972/, '0');
   const okN = nm.value.trim().length > 1, okP = /^05\d{8}$/.test(phone), okM = !ml.value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ml.value.trim());
   nm.classList.toggle('bad', !okN); $('eName').classList.toggle('on', !okN); ph.classList.toggle('bad', !okP); $('ePhone').classList.toggle('on', !okP); ml.classList.toggle('bad', !okM);
   if (!okN || !okP || !okM) { coErr(!okM ? 'כתובת המייל לא נראית תקינה' : ''); (!okN ? nm : !okP ? ph : ml).focus(); return; }
@@ -401,13 +405,15 @@ async function renderStatus() {
     const r = await fetch(API('status', '&t=' + ST_TOKEN)); const j = await r.json();
     if (!r.ok || !j || j.error) return stMissing(j && j.error);
     STV = j; drawStatus();
+    //  ההזמנה שולמה — הסל מתרוקן (גם כשחוזרים מחברת סליקה אמיתית, לא רק מדף הבדיקה)
+    CART = []; saveCart();
   } catch (e) { $('stHead').innerHTML = '<h1>אין חיבור</h1><p>נסו לרענן את הדף.</p>'; }
 }
 function stMissing(msg) { $('stHead').innerHTML = `<h1>ההזמנה לא נמצאה</h1><p>${esc(msg && msg !== 'ההזמנה לא נמצאה' ? msg : 'בדקו שהקישור מההודעה בוואטסאפ הועתק בשלמותו, או כתבו לנו.')}</p>`; }
 function drawStatus() {
   const v = STV, last = v.ship === 'pickup' ? 'נאספה' : 'אצלך';
   $('stHead').innerHTML = v.cancelled
-    ? `<div class="eyebrow">הזמנה ${esc(v.num)}</div><h1>ההזמנה בוטלה</h1><p>הכסף יחזור לכרטיס שבו שילמת. שאלות — כתבו לנו בוואטסאפ.</p>`
+    ? `<div class="eyebrow">הזמנה ${esc(v.num)}</div><h1>ההזמנה בוטלה</h1><p>הכסף (${fmt(v.total)}) יחזור לכרטיס שבו שילמת, בדרך כלל תוך כמה ימי עסקים. שאלות — כתבו לנו בוואטסאפ.</p>`
     : `<div class="eyebrow">הזמנה ${esc(v.num)}</div><h1>תודה, ${esc(v.name)}!</h1><p>שמרנו את ההזמנה. הקישור הזה נשלח אליך גם בוואטסאפ.</p>`;
   $('stTl').innerHTML = v.cancelled ? '' : ST_STEPS.map((t, i) => {
     const cls = i < v.stageStep ? 'done' : i === v.stageStep ? 'now' : '';

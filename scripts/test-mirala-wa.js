@@ -30,6 +30,10 @@ const q = (db, e) => lgWaEnqueue(db, Object.assign({ to: '0501234567', clientNam
   await q(db, { kind: 'ready' }); sent.length = 0; await drain(db);
   check('W1b delivery order: "ready, we will coordinate delivery"', /משלוח/.test((sent[0] || {}).text || ''), true);
 
+  db = seed({ o1: mOrder() }); db._data.meta = { mirala: { settings: { pickupAddr: 'הרצל 5, חולון · א׳–ה׳ 8:00–16:00' } } };
+  await q(db, { kind: 'ready' }); sent.length = 0; await drain(db);
+  check('W6 pickup ready message carries the address and hours from the Mirala tab', /הרצל 5, חולון/.test((sent[0] || {}).text || ''), true);
+
   //  W3 — "התקבלה" (kind mirala) נשלחת ולא מסמנת את "מוכן" כנשלח
   db = seed({ o1: mOrder({ stage: '' }) });
   await q(db, { kind: 'mirala', extraLines: ['היי דנה', '', 'Mirala'], keySuffix: 'received' }); sent.length = 0; await drain(db);

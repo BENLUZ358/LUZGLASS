@@ -5593,6 +5593,13 @@ async function sqSendHashavshevet(id, force){
     updateStage(id, 'chash').then(() => { if(window.lgDrafterBarShow) window.lgDrafterBarShow(sqSeenTab === 'seen', true); }).catch(e => console.warn('chash:', e && e.message));
     sqSaveState();
   } };
+  //  Mirala (בן, 8/12): הזמנה מהאתר לא נפתחת בחשבשבת מכאן — הסכום שם לא יצא כמו מה ששולם.
+  //  ממשיכה לשרטט כרגיל, והחשבונית נעשית ביד (השרת גם מסרב: mirala-manual).
+  if((orders.find(o => o.id === id) || {}).mirala){
+    markChash();
+    showToast('🛒 הזמנה מהאתר — עברה לשרטט. בחשבשבת: חשבונית ביד לפי הסכום ששולם');
+    return;
+  }
   const btn   = document.getElementById('sqHbSend') || document.getElementById('sqBtnChash');
   const label = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = 'שולח לחשבשבת...'; }

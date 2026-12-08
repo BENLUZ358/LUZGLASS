@@ -60,6 +60,9 @@ function miralaAdminClean(prices, settings) {
   ['floatM2', 'ledM2', 'install', 'cornersAdd'].forEach(k => S[k] = Number(S[k]) || 0);
   S.ship.zones = (S.ship.zones || []).map(z => ({ name: String(z.name).trim(), price: Number(z.price) || 0, cities: Array.isArray(z.cities) ? z.cities : miralaAdminCities(z.cities) }));
   S.lacobel = (S.lacobel || []).filter(l => l && String(l.name || '').trim());
+  //  מספר וואטסאפ של האתר: 05X → 9725X (לקישור wa.me); כתובת איסוף — טקסט חופשי קצר
+  { const d = String(S.wa || '').replace(/\D/g, ''); S.wa = d.startsWith('0') ? '972' + d.slice(1) : d; }
+  S.pickupAddr = String(S.pickupAddr || '').trim().slice(0, 160);
   return { prices: P, settings: S };
 }
 
