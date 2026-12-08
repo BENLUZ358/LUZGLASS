@@ -56,6 +56,8 @@ function lgOptyReportRows(jobs, day, mats, rep) {
       const key = j.job + '_' + pos;
       push({ key, src: 'opty', job: j.job, client: String(p.client || '').trim(), name: String(p.name || '').trim(),
         glass: String(j.matName || j.mat || '').trim(), mat: String(j.mat || ''), w: lgOptyReportNet(p.h, p.grind), h: lgOptyReportNet(p.w, p.grind), qty: Number(p.qty) || 1,
+        //  ow/oh = המלבן הכללי בשיפוע (בן, 8/12) — רק למדבקת שבר; w/h = המידה הסופית
+        ...(p.ow ? { ow: lgOptyReportNet(p.oh, p.grind), oh: lgOptyReportNet(p.ow, p.grind) } : {}),
         chisum, paint: pr.paint, cnc: pr.cnc, triplex: pr.triplex, hidden: !!hide[key] });
     });
   });
@@ -66,6 +68,7 @@ function lgOptyReportRows(jobs, day, mats, rep) {
     //  src 'broken' = שבר שיובא מתחנת הבדיקה (בן, 29/11) — orderId/idx כדי לבטל את הסימון אם מוחקים
     push({ key: 'm_' + id, id, src: m.src === 'broken' ? 'broken' : 'manual', orderId: m.orderId || '', idx: m.idx != null ? m.idx : '', client: String(m.client || '').trim(), name: String(m.name || '').trim(),
       glass: String(m.glass || '').trim(), mat: '', w: Number(m.w) || 0, h: Number(m.h) || 0, qty: Number(m.qty) || 1,
+      ...(Number(m.ow) > 0 ? { ow: Number(m.ow), oh: Number(m.oh) || 0 } : {}),
       chisum: k === 'chisum' || k === 'paint', paint: k === 'paint' ? (String(m.color || '').trim() || 'צבע') : '', cnc: k === 'cnc', triplex: k === 'triplex' ? 'טריפלקס' : '', hidden: false });
   });
   return rows;
@@ -99,6 +102,7 @@ function lgOptyBrokenToImport(orders, mats, since, loose) {
   Object.entries(loose || {}).forEach(([k, v]) => {
     if (!v || !v.checkedAt || v.optyRepNo) return;
     out.push({ loose: k, orderId: '', idx: '', orderNum: '', client: String(v.client || '').trim(), name: String(v.name || '').trim(), w: Number(v.w) || 0, h: Number(v.h) || 0,
+      ...(Number(v.ow) > 0 ? { ow: Number(v.ow), oh: Number(v.oh) || 0 } : {}),
       qty: 1, item: v.shape ? 'צורה ' + v.shape : '', glass: String(v.glass || ''), checkedAt: Number(v.checkedAt) || 0, pre: Number(v.checkedAt) >= from });
   });
   (orders || []).forEach(o => {
@@ -193,7 +197,7 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
     const nBroken = o ? 0 : (waiting[String(r.key)] || 0), inPend = !o && nBroken >= Math.max(1, Number(r.qty) || 1);
     const why = !o ? (inPend ? 'כבר רשום כשבר' : '') : open ? 'כבר רשום כשבר' : early ? 'ההזמנה עוד לא נחתכה' : '';
     const kind = r.triplex ? 'triplex' : r.paint ? 'paint' : r.cnc && !r.chisum ? 'cnc' : 'chisum';
-    const out = { key: r.key, direct: !o, guess: !!(o && it.optyGuess && it.optyShape), kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', mat: r.mat || '', w: r.w, h: r.h, qty: Number(r.qty) || 1, src: r.src || '',
+    const out = { key: r.key, direct: !o, guess: !!(o && it.optyGuess && it.optyShape), kind, color: r.paint && r.paint !== 'צבע' ? String(r.paint) : '', client: r.client || 'בלי שם לקוח', name: r.name || '', glass: r.glass || '', mat: r.mat || '', w: r.w, h: r.h, ...(r.ow ? { ow: r.ow, oh: r.oh } : {}), qty: Number(r.qty) || 1, src: r.src || '',
       shape, job, orderId: o ? String(o.id) : '', idx: o ? idx : null, orderNum: o ? String(o.orderNum || '') : '', item: String(it.name || ''), open: open || inPend, canBreak: !why, why, nBroken };
     out.txt = [out.client, out.name, out.orderNum, out.shape, out.w + 'x' + out.h, out.h + 'x' + out.w].join(' ').toLowerCase();
     return out;
@@ -202,7 +206,9 @@ function lgOptyRepBreakList(rows, jobs, orders, loose) {
 
 //  מדבקת שבר לזכוכית שהוצאה מדוח (בן, 3/12: "כל לחיצה של שבר — גם ידפיס לי מדבקה שאדע לחתוך את זה")
 function lgOptyRepBreakLabel(x, mats) {
-  const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true, dims: Math.round(Number(x.w) || 0) + ' × ' + Math.round(Number(x.h) || 0),
+  const l = { title: x.client === 'בלי שם לקוח' ? '' : String(x.client || ''), broken: true,
+    //  מדבקת שבר = המידה הכללית לחיתוך מחדש (בן, 8/12) — בשיפוע ow/oh, אחרת כמו בשאר
+    dims: Math.round(Number(x.ow || x.w) || 0) + ' × ' + Math.round(Number(x.ow ? x.oh : x.h) || 0),
     sketchName: String(x.name || x.item || ''), glass: lgOptyGlassHe(x.mat, x.glass, mats), orderNum: String(x.orderNum || '') };   // בעברית (בן, 7/12)
   if (x.shape) { l.shape = String(x.shape); l.withShape = true; }
   if (x.guess) l.guess = true;     // חיבור לפי ניחוש — "לא בטוח" על המדבקה (בן, 8/12)

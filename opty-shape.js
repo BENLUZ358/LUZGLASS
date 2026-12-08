@@ -236,6 +236,24 @@ function lgOptyShapeDraw(ctx, geo, bx, by, bw, bh) {
   return true;
 }
 
+//  מדבקת שבר בשיפוע (בן, 8/12): בכל מקום מוצגת המידה הסופית, ורק במדבקת שבר — המלבן הכללי לחיתוך מחדש.
+//  dims = "רוחב × גובה" של הפריט (סופי) → אותו כיוון, במידה הכללית (בלי הליטוש); null כשאין שיפוע
+function lgOptyOverallDims(geo, dims) {
+  const cut = lgOptyCutSize(geo); if (!cut) return null;
+  const m = String(dims || '').match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/); if (!m) return null;
+  const a = Number(m[1]), b = Number(m[2]), fx = cut.w - 2, fy = cut.h - 2;
+  const ox = Math.round(geo.w - 2), oy = Math.round(geo.h - 2);
+  return Math.abs(a - fx) + Math.abs(b - fy) <= Math.abs(a - fy) + Math.abs(b - fx) ? ox + ' × ' + oy : oy + ' × ' + ox;
+}
+//  דפדפן: מדבקות שבר עם מספר צורה → המידה הכללית כשיש שיפוע
+async function lgOptyBrokenOverall(labels) {
+  if (typeof _lgDb === 'undefined') return labels;
+  const want = [...new Set((labels || []).filter(l => l && l.shape).map(l => l.shape))], got = {};
+  await Promise.all(want.map(s => _lgDb.ref('meta/optyGeo/' + s).once('value').then(v => { got[s] = v.val(); }).catch(() => {})));
+  (labels || []).forEach(l => { const d = l && got[l.shape] && lgOptyOverallDims(got[l.shape], l.dims); if (d) l.dims = d; });
+  return labels;
+}
+
 //  דפדפן: מדבקות עם withShape → טוען את הצורה מ-meta/optyGeo/<מספר> (נשמרה בקליטה, opty.html)
 async function lgOptyLoadGeos(labels) {
   if (typeof _lgDb === 'undefined') return labels;
@@ -313,4 +331,4 @@ function lgOptyChip(order, idx) {
 }
 function lgOptyShapeViewById(id, idx) { const o = _lgOptyOrders[id]; if (o) lgOptyShapeView(o, idx); }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { lgOptyShapeParse, lgOptyFeatures, lgOptyShapeSvg, lgOptyShapeDraw, lgOptyChip, lgOptyCutSize, lgOptyNetGeo, lgOptySlopeText };
+if (typeof module !== 'undefined' && module.exports) module.exports = { lgOptyShapeParse, lgOptyFeatures, lgOptyShapeSvg, lgOptyShapeDraw, lgOptyChip, lgOptyCutSize, lgOptyNetGeo, lgOptySlopeText, lgOptyOverallDims };

@@ -547,15 +547,15 @@ details.rprev[open] .rprev-open{opacity:.5;}
 <script src="firebase-db.js?v=20261207m"></script>
 <script src="opty-paradox.js?v=20261116c"></script>
 <script src="opty-match.js?v=20261208a"></script>
-<script src="opty-shape.js?v=20261116d"></script>
-<script src="opty-layout.js?v=20261206a"></script>
+<script src="opty-shape.js?v=20261208f"></script>
+<script src="opty-layout.js?v=20261208f"></script>
 <script src="opty-hub.js?v=20261202a"></script>
-<script src="opty-report.js?v=20261208a"></script>
+<script src="opty-report.js?v=20261208f"></script>
 <script src="board-broken.js?v=20261202a"></script>
 <script src="lg-qr.js?v=20261117"></script>
 <script src="avivi-wrap.js?v=20261118b"></script>
 <script src="print-labels.js?v=20261208a"></script>
-<script src="order-labels.js?v=20261208a"></script>
+<script src="order-labels.js?v=20261208f"></script>
 <script src="lg-icons.js?v=20261103"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -882,7 +882,7 @@ async function saveJobs() {
   FOUND.forEach(f => {
     const inp = document.querySelector(`[data-jobday="${f.job}"]`);
     const day = (inp && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) ? inp.value : f.day;
-    const rec = lgOptyJobRecord(f.job, f.text, day, ROWS, now);
+    const rec = lgOptyJobRecord(f.job, f.text, day, ROWS, now, DAT);   // DAT — מידה סופית בשיפוע (בן, 8/12)
     rec.sheets.forEach(sh => { sh.feat = lgOptySheetStats(sh, DAT).features; });   // חורים/חריצים — להערכת העבודה
     recs[f.job] = rec;
     ['job', 'day', 'mat', 'matName', 'importedAt', 'sheets', 'pieces'].forEach(k => { up['meta/optyJobs/' + f.job + '/' + k] = rec[k]; });
@@ -1429,7 +1429,7 @@ async function repPendWrite(path, val, okMsg) {
   const r = await repPendRef().once('value').catch(() => null); if (r) REPP = r.val() || {};
   repRender();
 }
-const repClean = r => { const o = {}; ['key', 'src', 'job', 'day', 'client', 'name', 'glass', 'mat', 'w', 'h', 'qty', 'chisum', 'paint', 'cnc', 'triplex', 'orderId', 'idx'].forEach(f => { if (r[f] !== undefined && r[f] !== '') o[f] = r[f]; }); return o; };
+const repClean = r => { const o = {}; ['key', 'src', 'job', 'day', 'client', 'name', 'glass', 'mat', 'w', 'h', 'ow', 'oh', 'qty', 'chisum', 'paint', 'cnc', 'triplex', 'orderId', 'idx'].forEach(f => { if (r[f] !== undefined && r[f] !== '') o[f] = r[f]; }); return o; };
 //  הוספת שורות לדוח שכבר יצא (בן, 29/11). תעודה שכבר הודפסה — הזכוכית תופיע בה רק בהדפסה חוזרת
 async function repAddRows(no, rows) {
   const add = rows.map(r => Object.assign(repClean(r), { addedAt: Date.now(), addedBy: _whoAmI() }));
@@ -1657,7 +1657,7 @@ async function repBreakAsk(no) {
       let saved = false;
       if (x.direct) {
         const k = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-        await _lgDb.ref('workday/csLoose/' + k).set({ fromRep: String(no), fromKey: String(x.key), w: x.w, h: x.h, glass: x.glass, shape: x.shape,
+        await _lgDb.ref('workday/csLoose/' + k).set({ fromRep: String(no), fromKey: String(x.key), w: x.w, h: x.h, ...(x.ow ? { ow: x.ow, oh: x.oh } : {}), glass: x.glass, shape: x.shape,
           client: x.client === 'בלי שם לקוח' ? '' : x.client, name: x.name, kind: x.kind, color: x.color, at: Date.now(), by: _whoAmI() });
         await looseLoad(); saved = true;
       } else {
@@ -1786,13 +1786,13 @@ function repBrokenAsk() {
     try {
       if (to === 'pend') {
         const u = {};
-        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = Object.assign({ src: 'broken', orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, qty: 1, glass: glass[j],
+        sel.forEach(({ x }, j) => { u['manual/' + repPendRef().child('manual').push().key] = Object.assign({ src: 'broken', orderId: x.orderId, idx: x.idx, w: x.w, h: x.h, ...(x.ow ? { ow: x.ow, oh: x.oh } : {}), qty: 1, glass: glass[j],
           client: x.client, name: x.name || x.orderNum, kind: 'chisum', color: '', at: Date.now(), by: _whoAmI() }, x.loose ? { loose: x.loose } : {}); });
         await repPendRef().update(u);
         const r = await repPendRef().once('value'); REPP = r.val() || {};
       } else {
         await repAddRows(to, sel.map(({ x }, j) => ({ key: x.loose ? 'bl_' + x.loose : 'b_' + x.orderId + '_' + x.idx, src: 'broken', orderId: x.orderId, idx: x.idx, client: x.client,
-          name: x.name || x.orderNum, glass: glass[j], w: x.w, h: x.h, qty: 1, chisum: true })));
+          name: x.name || x.orderNum, glass: glass[j], w: x.w, h: x.h, ...(x.ow ? { ow: x.ow, oh: x.oh } : {}), qty: 1, chisum: true })));
       }
       const marks = {};
       sel.forEach(({ x }) => { marks[x.loose ? 'workday/csLoose/' + x.loose + '/optyRepNo' : 'orders/' + x.orderId + '/brokenChisum/' + x.idx + '/optyRepNo'] = to === 'pend' ? 'pending' : String(to); });

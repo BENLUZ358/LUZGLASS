@@ -149,7 +149,16 @@ function lgOptyLayoutSvg(sheet, info, geos, opts) {
 
 //  ─── רשומת אופטימיזציה (meta/optyJobs/<job>) — מקור מידע נפרד על מה שנחתך (בן, 17/11) ───
 //  day = יום העבודה שבן בחר. pieces[pos] מ-Pezzi (מה שרשום באופטי-ווי), גם לזכוכית שלא מחוברת להזמנה.
-function lgOptyJobRecord(job, r01Text, day, pezziRows, nowMs) {
+//  geos = { <מספר צורה>: ציור .dat } (בן, 8/12): בזכוכית עם שיפוע אופטי-ווי שומר את המלבן שלפני
+//  חיתוך השיפוע (706×1887 במקום 686×1887). w/h = המידה הסופית של החתיכה (הצד הרחב של השיפוע),
+//  ow/oh = המלבן הכללי מאופטי-ווי — רק למדבקת שבר ("שאדע מה לחתוך").
+function lgOptyPieceFinal(pc, geo) {
+  const cutOf = typeof lgOptyCutSize === 'function' ? lgOptyCutSize : (typeof require === 'function' ? require('./opty-shape.js').lgOptyCutSize : null);
+  const cut = geo && cutOf ? cutOf(geo) : null;
+  if (!cut || !(cut.w > 0) || !(cut.h > 0) || (Math.abs(cut.w - pc.w) < 0.5 && Math.abs(cut.h - pc.h) < 0.5)) return pc;
+  return Object.assign(pc, { ow: pc.w, oh: pc.h, w: cut.w, h: cut.h });
+}
+function lgOptyJobRecord(job, r01Text, day, pezziRows, nowMs, geos) {
   const rows = (pezziRows || []).filter(r => r && String(r.CODCOM || '').trim() === job);
   const pieces = {};
   rows.forEach(r => {
@@ -158,6 +167,7 @@ function lgOptyJobRecord(job, r01Text, day, pezziRows, nowMs) {
       w: Number(r.DIMXPZ) || 0, h: Number(r.DIMYPZ) || 0, qty: Number(r.QTAPZ) || 1,
       shape: String(r.SAGOMA || '').trim(), grind: Number(r.MOLATURA) || 0,
       note: String(r.NOTE || '').trim() };   //  "חיסום/חור", "ללא חיסום/ללא", "/גרפיקה" — ההערה שממנה יוצא הדוח (בן, 17/11)
+    if (geos && pieces[pos].shape) lgOptyPieceFinal(pieces[pos], geos[pieces[pos].shape]);
   });
   const first = rows[0] || {};
   return { job, day, mat: String(first.COD_MAT_COMP || '').trim(), matName: String(first.DESCR_MAT_COMP || '').trim(),
@@ -440,5 +450,5 @@ function lgOptyHours(units, model) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { lgOptySheetHead, lgOptyLooseLabels, lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
+  module.exports = { lgOptyPieceFinal, lgOptySheetHead, lgOptyLooseLabels, lgOptyLayoutParse, lgOptySheetSeq, lgOptyCutDay, lgOptyLayoutSvg, lgOptyJobRecord, lgOptyCutStamps, lgOptyCutState, lgOptyTodayIso, lgOptyJobLabels, lgOptyChunks, lgOptyPieceSearch, lgOptyPieceCut, lgOptyMatChisum, lgOptyWorkAdd, lgOptyPieceReady, lgOptyNoteInfo, lgOptyMatHe, lgOptyMatLabel, lgOptySheetStats, lgOptyUnits, lgOptyDayStats, lgOptyDayVerdict, lgOptyFit, lgOptyHours };
 }

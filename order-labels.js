@@ -36,6 +36,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') (function 
       if (typeof lgOptyLoadGeos === 'function') await lgOptyLoadGeos(labels);
     }
     if (opts && opts.broken) labels.forEach(l => { l.broken = true; });   // "שבר" — מהחיסום (בן, 16/11)
+    //  מדבקת שבר בשיפוע = המלבן הכללי, לא המידה הסופית (בן, 8/12)
+    if (opts && opts.broken && typeof lgOptyBrokenOverall === 'function') await lgOptyBrokenOverall(labels);
     if (!labels.length) { toast('אין פריט עם מידות להדפסה'); return; }
     const gs = labels.filter(l => l.guess && l.shape).map(l => l.shape);
     if (gs.length && !confirm('⚠ החיבור של צורה ' + gs.join(', ') + ' לזכוכית לא בטוח — המערכת ניחשה אותו.\nבדוק מול הסקיצה לפני שחותכים מחדש.\n\nלהדפיס בכל זאת?')) return;
