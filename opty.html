@@ -630,14 +630,25 @@ function setDb(files) {
   DB = [...files].filter(f => /^(pezzi|pezzican|magaz)\.db$/i.test(f.name));
   $('gotDb').textContent = DB.length ? '✓ ' + DB.map(f => f.name).join(' + ') : 'לא נמצאו Pezzi.DB / PezziCan.DB — בחר את תיקיית DBLITE';
   $('gotDb').className = 'got' + (DB.length ? ' ok' : '');
-  $('btnCheck').disabled = !DB.length;
+  $('btnCheck').disabled = !DB.length || !!DAT_BUSY;
 }
 $('inDb').addEventListener('change', e => setDb(e.target.files));
 $('inDat').addEventListener('change', e => setDat(e.target.files));
-async function setDat(files) {
+//  9/12: "בדוק" נלחץ בזמן שהקבצים עוד נקראו מהדיסק-און-קי (5,500 קבצים) → R01S היה ריק → האופטימיזציות של היום לא נשמרו.
+//  עכשיו "בדוק" נעול עד שהקריאה נגמרת, ו-check מחכה לה בכל מקרה.
+let DAT_BUSY = null;
+function setDat(files) {
+  const p = readDat(files);
+  DAT_BUSY = p; $('btnCheck').disabled = true;
+  const done = () => { if (DAT_BUSY === p) DAT_BUSY = null; $('btnCheck').disabled = !DB.length || !!DAT_BUSY; };
+  p.then(done, done);
+  return p;
+}
+async function readDat(files) {
   const fs = [...files].filter(f => /^\d+\.dat$/i.test(f.name));
   const rs = [...files].filter(f => /^M\d+\.R01$/i.test(f.name));
   DAT = {}; R01S = [];
+  if (fs.length || rs.length) { $('gotDat').textContent = '⏳ קורא ' + (fs.length + rs.length) + ' קבצים… חכה לסימן ✓'; $('gotDat').className = 'got'; }
   await Promise.all(fs.map(async f => { const g = lgOptyShapeParse(await f.text()); if (g) DAT[f.name.replace(/\.dat$/i, '')] = g; }));
   await Promise.all(rs.map(async f => { R01S.push({ job: f.name.replace(/\.R01$/i, '').toUpperCase(), text: await f.text(), ms: Number(f.lastModified) || 0 }); }));
   R01S.sort((a, b) => a.job.localeCompare(b.job));
@@ -719,6 +730,7 @@ async function loadOrders() {
 async function check() {
   $('btnCheck').disabled = true; $('out').innerHTML = ''; st('קורא את הקבצים…');
   try {
+    if (DAT_BUSY) await DAT_BUSY.catch(() => {});      // קבצי הצורות והחיתוך עוד נקראים — מחכים להם
     const rows = [];
     MAGAZ = [];
     for (const f of DB) {
@@ -750,7 +762,7 @@ async function check() {
     render();
   } catch (e) {
     console.error(e); st('✗ ' + (e.message || 'הקריאה נכשלה'), 'bad');
-  } finally { $('btnCheck').disabled = !DB.length; }
+  } finally { $('btnCheck').disabled = !DB.length || !!DAT_BUSY; }
 }
 
 //  "לבדיקה" שלא ידועה ההזמנה שלו (מועמדים בכמה הזמנות, או רק לפי מידה) → meta/optyReview/<צורה> עם המועמדים
