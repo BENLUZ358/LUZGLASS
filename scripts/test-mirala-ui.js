@@ -141,5 +141,21 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   w.MiralaView = { render: async () => { throw new Error('webgl'); } };
   $(w, '#v3dBtn').click(); await tick(30);
   check('U16b no 3D on the device → plain message, no picture', [$(w, '#v3dImg').hidden, /לא הצלחנו/.test($(w, '#v3dMsg').textContent)], [true, true]);
+  //  U17–U22 — תיקוני סקירה ומועצה (9/12)
+  w = await open(catalog(), null, JSON.stringify([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, { type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }]));
+  await nav(w, 'cart'); const ct = $(w, '#s-cart').textContent;
+  check('U17 removed shape in an old cart is called "דגם שהוסר", not a rectangle', [/דגם שהוסר/.test(ct), /מראה מלבן/.test(ct)], [true, false]);
+  check('U18 flipped shape says so in the cart', /הפוכה/.test(ct), true);
+  w.eval(`Object.assign(S,{shape:'z01',w:154,h:70,step:0})`); await nav(w, 'cfg');
+  const opts = w.document.querySelectorAll('#stepBody [data-pick]');
+  check('U19 first step: a short list + link to all shapes, model size as caption', [opts.length <= 10, !!$(w, '#stepBody a[href="#mirrors"]'), /דגם 154×70/.test($(w, '#stepBody').textContent), !!$(w, '#stepBody [data-pick="z01"]')], [true, true, true, true]);
+  w.eval(`Object.assign(S,{step:1})`); await nav(w, 'home'); await nav(w, 'cfg');
+  check('U20a model ratio kept → no stretch note', !!$(w, '#stretchNote:not([hidden])'), false);
+  typeIn(w, 'in-w', '100'); typeIn(w, 'in-h', '100');
+  check('U20b far from the model ratio → stretch note', !!$(w, '#stretchNote:not([hidden])'), true);
+  check('U21 shaped mirror price says it is by the surrounding rectangle', /המלבן/.test($(w, '#stepBody').textContent), true);
+  w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.MiralaView = { render: async () => new w.Blob(['x']) };
+  $(w, '#v3dBtn').click(); await tick(30); await nav(w, 'home');
+  check('U22 leaving the screen (back button) closes the room view', [$(w, '#v3d').hidden, w.document.body.style.overflow], [true, '']);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -12,13 +12,14 @@ const API = (a, extra) => '/api/mirala?a=' + a + (PREVIEW ? '&preview=' + encode
 
 let CAT = null, PR = {}, ST = {};
 const DS = { round: 'קוטר בלבד' };
-const SHAPES = MIRALA_SHAPES.map(s => Object.assign({ ds: DS[s.id] || 'רוחב וגובה' }, s));
+const SHAPES = MIRALA_SHAPES.map(s => Object.assign({ ds: DS[s.id] || (s.w0 ? `דגם ${s.w0}×${s.h0}` : 'רוחב וגובה') }, s));
 const FEATURED = ['rect', 'round', 'oval', 'z34', 'z36', 'z33'];   //  בבית — 6 בלבד; כל ה-40 בעמוד המראות
 //  יחס רוחב/גובה לתמונה קטנה: צורות זגאגי לפי הדגם, השאר 60×90
 const ratioOf = s => s.one ? 1 : s.w0 ? s.w0 / s.h0 : 60 / 90;
 function thumb(s, box, o) { const r = ratioOf(s), w = r >= box[0] / box[1] ? box[0] : Math.round(box[1] * r), h = r >= box[0] / box[1] ? Math.round(box[0] / r) : box[1];
   return mirSvg(s.id, w, h, Object.assign({ shadow: false }, o)); }
-const sh = id => SHAPES.find(s => s.id === id) || SHAPES[0];
+//  צורה שירדה מהאתר (סל ישן) — לא 'מלבן' (סקירה, 9/12)
+const sh = id => SHAPES.find(s => s.id === id) || { id, nm: 'דגם שהוסר', kind: 'shape', one: false, ds: '' };
 
 //  צבע לדוגמה לפי שם הזכוכית (משוער — "הצבע במסך משוער")
 function swatch(nm) {
@@ -78,6 +79,7 @@ function wa(text) {
 const SCR = ['home', 'mirrors', 'cfg', 'table', 'cart', 'checkout', 'status', 'help', 'menu'];
 let ROUTE_ARG = '';
 function go(hash) {
+  v3dClose();
   if (!CAT) return;
   //  קישור המעקב עובד גם כשהאתר סגור (סקירה I4) — הלקוח שכבר שילם תמיד רואה את ההזמנה
   if (!CAT.on && !/^status\//.test(String(hash || ''))) return soon();
@@ -141,14 +143,17 @@ function pickShape(id) { const was = sh(S.shape); S.shape = id; S.flip = false; 
   if (s.w0 && (!S.w || was.w0 && S.w === was.w0 && S.h === was.h0)) { S.w = s.w0; S.h = s.h0; } else if (s.one && S.w) S.h = S.w; }
 //  ===== הדמיה בחדר (בן, 9/12) — ההדמיה של זגאגי, נטענת רק בלחיצה =====
 let V3D = null, v3dView = 'angle', v3dSeq = 0, v3dBack = null;
+//  מתיחה רחוקה מהדגם (יותר מ-30% ביחס רוחב/גובה) — הערה רכה, לא חסימה (מועצה, 9/12)
+function stretchNote() { const n = $('stretchNote'), s = sh(S.shape); if (!n) return;
+  n.hidden = !(s.w0 && S.w && S.h && Math.abs(Math.log((S.w / S.h) / (s.w0 / s.h0))) > Math.log(1.3)); }
 function v3dBtn() { const b = $('v3dBtn'); if (b) b.hidden = !(S.step >= 1 && hasSize() && miralaSizeCheck(mirItem(S), ST).ok); }
 async function v3dPaint() {
   const seq = ++v3dSeq, img = $('v3dImg'), msg = $('v3dMsg'), it = mirItem(S);
   document.querySelectorAll('[data-v3d]').forEach(b => b.classList.toggle('on', b.dataset.v3d === v3dView));
-  img.hidden = true; msg.hidden = false; msg.textContent = 'מכינים את ההדמיה…';
+  img.hidden = true; msg.hidden = false; msg.textContent = 'מכינים את ההדמיה… בפעם הראשונה זה לוקח כמה שניות';
   try {
     const mod = window.MiralaView || (V3D = V3D || await import('./view3d.js'));
-    const blob = await mod.render(it, { view: v3dView });
+    const blob = await Promise.race([mod.render(it, { view: v3dView }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 25000))]);
     if (seq !== v3dSeq || $('v3d').hidden) return;
     if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
     img.src = URL.createObjectURL(blob); img.alt = `מראה ${sh(it.shape).nm} ${sh(it.shape).one ? 'קוטר ' + it.w : it.w + '×' + it.h} ס"מ בחדר רחצה לדוגמה`;
@@ -170,7 +175,7 @@ function prog(el, lab, steps, i) {
   $(lab).innerHTML = `<span>שלב ${i + 1} מתוך ${steps.length}</span><b>${steps[i]}</b>`;
 }
 function drawMirror() {
-  v3dBtn();
+  v3dBtn(); stretchNote();
   const box = $('draw'), one = sh(S.shape).one, empty = !S.w || (!one && !S.h);
   const w = S.w || 60, h = one ? w : (S.h || 90), room = 230;
   const cw = box.clientWidth || 340, ch = box.clientHeight || 290;
@@ -209,11 +214,12 @@ function stepper(k, label, v, hint) {
 }
 function renderCfg() {
   gid = 0; prog('prog', 'progL', STEPS, S.step); drawMirror(); const b = $('stepBody'), s = sh(S.shape), lm = L();
-  if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${SHAPES.map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div>`;
+  if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${[...new Set([...(sh(S.shape).nm === 'דגם שהוסר' ? [] : [S.shape]), ...FEATURED])].map(sh).map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div><a class="linkbtn" href="#mirrors" style="display:block;text-align:center">כל הצורות (${SHAPES.length}) ←</a>`;
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
     <div class="size" ${s.one ? 'style="grid-template-columns:1fr"' : ''}>${s.one ? stepper('w', 'קוטר', S.w, 'ס"מ · מקצה לקצה') : stepper('w', 'רוחב', S.w, 'ס"מ · מצד לצד') + stepper('h', 'גובה', S.h, 'ס"מ · מלמטה למעלה')}</div>
+    ${s.kind === 'shape' ? '<div class="sub">מחיר מראה בצורה מחושב לפי המלבן שמסביב לה (רוחב × גובה), כולל החיתוך.</div>' : ''}
     <div class="err" id="sErr" role="alert">צריך מידה בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ. למידה אחרת — <a href="#" data-wa>כתבו לנו</a>.</div>
-    ${s.w0 ? `<div class="sub">מידת הדגם: ${s.w0} × ${s.h0} ס"מ — אפשר לשנות לכל רוחב וגובה, הצורה נמתחת בהתאם.</div><button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>` : ''}
+    ${s.w0 ? `<div class="sub">מידת הדגם: ${s.w0} × ${s.h0} ס"מ — אפשר לשנות לכל רוחב וגובה, הצורה נמתחת בהתאם.</div><div class="sub" id="stretchNote" style="color:var(--brass, #8A6A2F);font-weight:600" hidden>שימו לב: ביחס הזה הצורה תיראה מתוחה לעומת הדגם — בדקו בציור למעלה.</div><button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>` : ''}
     <div class="tip"><svg class="ic"><use href="#i-ruler"/></svg><div><b>לפני שמקלידים:</b> בגומחה הורידו 1 ס"מ. אפשר חצאי ס"מ (60.5). <a href="#help">איך מודדים</a><br><b>לא בטוחים?</b> אחרי ההזמנה נבדוק איתכם בוואטסאפ לפני שחותכים.</div></div>
     <div class="q" style="font-size:19px">צריך חור לשקע או לברז?</div><div class="shapes" style="grid-template-columns:1fr 1fr">
       <button class="opt ${!S.hole ? 'on' : ''}" data-hole="0"><div class="nm">לא</div></button><button class="opt ${S.hole ? 'on' : ''}" data-hole="1"><div class="nm">כן</div><div class="ds">נשלח הצעת מחיר</div></button></div>
@@ -347,8 +353,8 @@ $('s-table').addEventListener('input', e => { const k = e.target.dataset.k; if (
 // ===== סל =====
 function itemLine(c) {
   if (c.type === 'mir') { const s = sh(c.shape);
-    return { t: 'מראה ' + s.nm, d: (s.one ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ · ' + c.thick + ' מ"מ · ' + (c.hang === 'float' ? 'צפה' : 'מודבקת') + (c.led ? ' · לד' : '') + (c.install ? ' · עם הרכבה' : ''),
-      art: mirSvg(c.shape, s.one ? 50 : 40, s.one ? 50 : 64, { shadow: false }) }; }
+    return { t: 'מראה ' + s.nm + (c.flip ? ' (הפוכה)' : ''), d: (s.one ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ · ' + c.thick + ' מ"מ · ' + (c.hang === 'float' ? 'צפה' : 'מודבקת') + (c.led ? ' · לד' : '') + (c.install ? ' · עם הרכבה' : ''),
+      art: `<span style="display:inline-block${c.flip ? ';transform:scaleX(-1)' : ''}">${s.one ? mirSvg(c.shape, 50, 50, { shadow: false }) : mirSvg(c.shape, ...((r => r >= 50 / 64 ? [50, Math.round(50 / r)] : [Math.round(64 * r), 64])((c.w || 60) / (c.h || 90))), { shadow: false })}</span>` }; }
   const g = glassOf(c.sku) || { nm: c.sku }, lc = (ST.lacobel || []).find(l => (l.code || l.name) === c.lac);
   return { t: 'זכוכית לשולחן', d: esc(g.nm) + ' · ' + (c.shape === 'round' ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ' + (c.temp ? ' · מחוסמת' : '') + (lc ? ' · ' + esc(lc.name) : ''),
     art: `<svg width="56" height="34" aria-hidden="true"><rect x="2" y="2" width="52" height="30" rx="${c.shape === 'rect' ? 3 : 15}" fill="${lc ? esc(lc.hex) : '#A9BAC1'}" opacity=".6"/></svg>` };

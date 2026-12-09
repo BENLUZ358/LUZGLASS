@@ -4,6 +4,7 @@
 //  ולכן היא מופיעה בתור הסקיצות, בשרטט ובחשבונית בלי שינוי.
 const path = require('path');
 const { miralaPath, MIRALA_SHAPES } = require('../mirala-core.js');
+const ZS = require('../mirala-shapes.js').MIRALA_ZSHAPES;
 
 let _font = false;
 function _canvas() {
@@ -49,9 +50,14 @@ const TSH = { rect: 'מלבן', oval: 'אובלי', round: 'עגול' };
 //  פריט מהסל (ס"מ) → שורת ציור
 function lgMiralaSketchRow(it, names) {
   if (it.type === 'mir') {
-    return { title: 'מראה ' + (SH[it.shape] || it.shape), shape: it.shape, w: it.w, h: it.h, flip: !!it.flip, round: it.shape === 'round',
+    //  צורת זגאגי (בן, 9/12): הפוכה בכותרת, מבט מלפנים, קובץ הדגם, מידת המקור והמתיחה בכל כיוון (מועצה, 9/12)
+    const z = ZS.find(q => q.id === it.shape), f = v => (Math.round(v * 100) / 100).toFixed(2);
+    const zl = !z ? [] : [`דגם: ${SH[it.shape]} (Mirors.dwg) · מקור ${z.bw} × ${z.bh} מ"מ`, 'מבט מלפנים (הצד של המראה)',
+      ...(Math.abs(it.w * 10 / z.bw - 1) > 0.01 || Math.abs(it.h * 10 / z.bh - 1) > 0.01
+        ? [`מתיחה: רוחב ×${f(it.w * 10 / z.bw)}, גובה ×${f(it.h * 10 / z.bh)} — לא הגדלה אחידה`] : [])];
+    return { title: 'מראה ' + (SH[it.shape] || it.shape) + (z && it.flip ? ' — הפוכה' : ''), shape: it.shape, w: it.w, h: it.h, flip: !!it.flip, round: it.shape === 'round',
       lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `עובי: ${it.thick} מ"מ · ${names[it.sku] || it.sku}`,
-        `תליה: ${it.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת'}`, ...(it.led ? ['לד מסביב'] : []), ...(it.flip ? ['הצורה הפוכה'] : []), `הרכבה: ${it.install ? 'כן' : 'לא'}`] };
+        `תליה: ${it.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת'}`, ...(it.led ? ['לד מסביב'] : []), ...(it.flip ? ['הצורה הפוכה'] : []), `הרכבה: ${it.install ? 'כן' : 'לא'}`, ...zl] };
   }
   return { title: 'זכוכית לשולחן — ' + (TSH[it.shape] || it.shape), shape: it.shape === 'round' ? 'round' : it.shape, w: it.w, h: it.h, round: it.shape === 'round', corners: !!it.corners,
     lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `זכוכית: ${names[it.sku] || it.sku}${it.lac ? ' · צבע ' + it.lac : ''}`,

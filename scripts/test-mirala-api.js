@@ -141,7 +141,12 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   check('F9 drawing sizes in mm', require('../api/_mirala-sketch.js').lgMiralaSketchRow({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }, {}).lines[0], 'מידה: 600 × 900 מ"מ');
   { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }, {});
     const png = await SK.lgMiralaSketch({ title: 'בדיקה', sub: '' }, [row]);
-    check('F10 ZGAGI shape: drawing named like the model, flipped noted, picture made', [row.title, row.lines.includes('הצורה הפוכה'), String(png).startsWith('data:image/png') && png.length > 5000], ['מראה צורתית 5', true, true]); }
+    check('F10 ZGAGI shape: drawing named like the model, flipped noted, picture made', [row.title, row.lines.includes('הצורה הפוכה'), String(png).startsWith('data:image/png') && png.length > 5000], ['מראה צורתית 5 — הפוכה', true, true]); }
+  { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }, {});
+    const st = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 120, h: 76, thick: 5, hang: 'glue', sku: '5MIRS' }, {}), joined = st.lines.join(' | ');
+    check('F11 factory drawing: flipped in the title, seen from the front, model file + original size, uneven stretch spelled out',
+      [row.title, /מבט מלפנים/.test(row.lines.join(' ')), /Mirors\.dwg/.test(joined), /מקור 900 × 756 מ"מ/.test(joined), /רוחב ×1\.33, גובה ×1.01/.test(joined), /מתיחה/.test(row.lines.join(' '))],
+      ['מראה צורתית 5 — הפוכה', true, true, true, true, false]); }
 
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

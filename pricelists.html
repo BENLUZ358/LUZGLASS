@@ -590,10 +590,10 @@ function mirFilter(){
 function mirPreview(){
   const el = $('mirPrev'); if(!el) return;
   const c = miralaAdminClean(MIR.P, MIR.S);
-  const a = miralaPrice({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, c.prices, c.settings);
+  const a = miralaPrice({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }, c.prices, c.settings);
   const sku = Object.keys(MIR.S.tblSkus).find(k => MIR.S.tblSkus[k]);
   const t = sku && miralaPrice({ type: 'tbl', sku, shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }, c.prices, c.settings);
-  el.innerHTML = `מראה קשת 60×90, 5 מ"מ: <b>${a ? '₪' + Math.round(a.total) : '—'}</b><br>
+  el.innerHTML = `מראה אובלית 60×90, 5 מ"מ: <b>${a ? '₪' + Math.round(a.total) : '—'}</b><br>
     שולחן 120×70 מחוסם${sku ? ' (' + E(sku) + ')' : ''}: <b>${t ? '₪' + Math.round(t.total) : (sku ? 'אין מחיר' : 'לא סומן מק"ט')}</b>`;
 }
 function mirBar(){
