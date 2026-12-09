@@ -145,7 +145,7 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }, {});
     const st = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 120, h: 76, thick: 5, hang: 'glue', sku: '5MIRS' }, {}), joined = st.lines.join(' | ');
     check('F11 factory drawing: flipped in the title, seen from the front, model file + original size, uneven stretch spelled out',
-      [row.title, /מבט מלפנים/.test(row.lines.join(' ')), /דגם: שעועית \(צורתית 5, Mirors\.dwg\)/.test(joined), /מקור 900 × 756 מ"מ/.test(joined), /רוחב ×1\.33, גובה ×1.01/.test(joined), /מתיחה/.test(row.lines.join(' '))],
+      [row.title, /מבט מלפנים/.test(row.lines.join(' ')), /דגם: שעועית · צורתית 5 \| קובץ השרטוט: Mirors\.dwg/.test(joined), /מקור 900 × 756 מ"מ/.test(joined), /רוחב ×1\.33, גובה ×1.01/.test(joined), /מתיחה/.test(row.lines.join(' '))],
       ['מראה שעועית — הפוכה', true, true, true, true, false]); }
 
   //  F12–F15 — לד, קרשים, פירוק מחיר, משלוח כבוי (בן, 9/12)
@@ -160,7 +160,7 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
     check('F13 LED on a glued mirror refused by the server', (await call(db, 'checkout', { cart: [glued], ship, customer: cust, seen_total: 1 })).status, 400); }
   { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'rect', w: 80, h: 100, thick: 5, hang: 'float', led: true, ledColor: 'neutral', power: 'yes' }, {}), t = row.lines.join(' | ');
     check('F14 factory drawing: LED colour + touch switch + power point, suggested battens, weight',
-      [/לד: טבעי 4000K/.test(t), /מתג מגע/.test(t), /נקודת חשמל: יש/.test(t), /קרשים \(מוצע/.test(t), /2 קרשים: 70 ס"מ/.test(t), /15% ו-85%/.test(t), /משקל: ~10 ק"ג/.test(t)], [true, true, true, true, true, true, true]); }
+      [/לד: טבעי · 4000 קלווין/.test(t), /מתג מגע/.test(t), /נקודת חשמל: יש/.test(t), /קרשים — מוצע/.test(t), /מספר קרשים: 2 · אורך 70 ס"מ/.test(t), /15% ו-85%/.test(t), /משקל: ~10 ק"ג/.test(t)], [true, true, true, true, true, true, true]); }
   { db = seed(); db._data.meta.mirala.settings.ship = { delivery: false, pickup: true, zones: settings.ship.zones };
     r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
     const pk = await call(db, 'checkout', { cart: [mir()], ship: { kind: 'pickup' }, customer: cust, seen_total: total([mir()], { kind: 'pickup' }) });
