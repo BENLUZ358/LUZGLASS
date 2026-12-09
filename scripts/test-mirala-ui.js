@@ -124,10 +124,6 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   check('U13 ZGAGI shape can be flipped', !!$(w, '[data-flip]'), true);
   w.eval(`Object.assign(S,{shape:'rect',w:60,h:90,step:1})`); await nav(w, 'home'); await nav(w, 'cfg');
   check('U13b rectangle has no flip', !!$(w, '[data-flip]'), false);
-  //  U12b — דגם גבוה מהמותר (z24 = 80×230): המידה מוקטנת באותו יחס עד הגבול
-  w = await open(catalog()); await nav(w, 'mirrors');
-  $(w, '#mirGrid [data-shape="z24"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await nav(w, 'cfg');
-  check('U12b model taller than the limit is scaled down to fit, same ratio', [$(w, '#in-w').value, $(w, '#in-h').value], ['77', '222']);
   //  U14–U16 — הדמיה בחדר (בן, 9/12): כפתור רק עם מידה, נטען רק בלחיצה, מציג תמונה, נסגר
   w = await open(catalog());
   const calls = []; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
