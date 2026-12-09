@@ -93,6 +93,12 @@ async function checkout(db, req, ctx) {
   if (!cc.ok) return { status: 400, body: { error: cc.errors[0] } };
   for (const it of cc.items) if (it.type === 'mir' && !lgMiralaMirSku(it, L.settings, L.catalog)) return { status: 400, body: { error: 'המראה הזאת עוד לא זמינה' } };
   if (Math.round(Number(b.seen_total)) !== Math.round(cc.total)) return { status: 409, body: { error: 'המחיר התעדכן', newTotal: cc.total, total: cc.total } };
+  //  פירוק המחיר לכל חלק (מראה/צפה/לד/הרכבה) — לחשבונית שנעשית ביד (מועצה, 9/12). השורה האחרונה סוגרת עיגול
+  for (const it of cc.items) {
+    const pl = (miralaPrice(it, L.prices, L.settings) || { lines: [] }).lines.map(l => ({ key: l.key, label: l.label, amount: Math.round(l.amount) }));
+    if (pl.length) pl[pl.length - 1].amount += it.price - pl.reduce((t, l) => t + l.amount, 0);
+    it.priceLines = pl;
+  }
   const pid = rnd(16), token = rnd(24), now = ctx.now();
   const pending = { pid, cart: cc.items, ship, shipPrice: cc.shipPrice, customer: { name, phone, email, biz }, total: cc.total, lead: cc.lead, at: now, token, status: 'open', provider: ctx.provider };
   await db.ref('waMeta/miralaPending/' + pid).set(pending);
@@ -130,11 +136,10 @@ async function _createOrder(db, p, ctx) {
   const items = p.cart.map(it => {
     const sku = it.type === 'mir' ? lgMiralaMirSku(it, L.settings, L.catalog) : lgMiralaTblSku(it, L.catalog);
     const mm = it.type === 'mir' ? it.thick : (/^(\d{1,2})/.exec(sku) || [])[1];
-    //  פירוק המחיר לכל חלק (מראה/צפה/לד/הרכבה) — לחשבונית שנעשית ביד (מועצה, 9/12). השורה האחרונה סוגרת עיגול
-    const pl = (miralaPrice(it, L.prices, L.settings) || { lines: [] }).lines.map(l => ({ key: l.key, label: l.label, amount: Math.round(l.amount) }));
-    if (pl.length) pl[pl.length - 1].amount += it.price - pl.reduce((t, l) => t + l.amount, 0);
+    //  פירוק המחיר — נקבע בקופה (סקירה 9/12: מחירון ששונה לפני התשלום לא משנה אותו)
+    const pl = it.priceLines || []; it = Object.assign({}, it); delete it.priceLines;
     return { name: names[sku] || sku, sku, w: Math.round(it.w * 10), h: Math.round(it.h * 10), mm: Number(mm) || '', quantity: 1,
-      chisum: it.type === 'tbl' && !!it.temp, litush: true, price: it.price, priceLines: pl, miralaOpts: it };
+      chisum: it.type === 'tbl' && !!it.temp, litush: true, price: it.price, priceLines: pl, quote: miralaQuoteId([it]), miralaOpts: it };
   });
   const S = require('./_mirala-sketch');
   const rows = p.cart.map((it, i) => S.lgMiralaSketchRow(Object.assign({}, it, { sku: items[i].sku }), names));
@@ -152,7 +157,7 @@ async function _createOrder(db, p, ctx) {
     notes: [p.ship.kind === 'pickup' ? 'איסוף עצמי' : `משלוח: ${p.ship.city}, ${p.ship.street}${p.ship.floor ? ', קומה ' + p.ship.floor : ''}${p.ship.lift ? ', מעלית: ' + p.ship.lift : ''}`,
       p.customer.biz ? `חשבונית לעסק: ${p.customer.biz.name} ח.פ ${p.customer.biz.id}` : '', p.customer.email ? 'מייל: ' + p.customer.email : ''].filter(Boolean).join(' · '),
     manualNotify: { phone: p.customer.phone, original: 'send' },
-    mirala: { pid: p.pid, token: p.token, num, quote: miralaQuoteId(p.cart), total: p.total, shipPrice: p.shipPrice || 0, ship: p.ship, lead: p.lead, paidAt: p.paidAt, email: p.customer.email || '', biz: p.customer.biz || null },
+    mirala: { pid: p.pid, token: p.token, num, quote: p.cart.map(it => miralaQuoteId([it])).join(', '), total: p.total, shipPrice: p.shipPrice || 0, ship: p.ship, lead: p.lead, paidAt: p.paidAt, email: p.customer.email || '', biz: p.customer.biz || null },
     date: when.toLocaleDateString('he-IL', tz), time: when.toLocaleTimeString('he-IL', Object.assign({}, tz, { hour: '2-digit', minute: '2-digit' })),
     createdAt: now, updatedAt: now,
   };

@@ -165,5 +165,12 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
     r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
     const pk = await call(db, 'checkout', { cart: [mir()], ship: { kind: 'pickup' }, customer: cust, seen_total: total([mir()], { kind: 'pickup' }) });
     check('F15 delivery switched off: delivery refused with a clear reason, pickup works', [r.status, /איסוף/.test(r.body.error), pk.status], [400, true, 200]); }
+  { db = seed(); const it = mir({ hang: 'float' }), it2 = mir({ shape: 'rect' });
+    const c = await call(db, 'checkout', { cart: [it, it2], ship, customer: cust, seen_total: total([it, it2]) });
+    db._data.meta.mirala.prices.mir[5].shape = 9999;                              //  המחיר שונה בין הקופה לתשלום
+    const p = await call(db, 'paytest', { pid: c.body.pid, ok: true }), o = db._data.orders[p.body.orderId];
+    check('F16 price split frozen at checkout (price list changed before payment); quote number per item',
+      [o.items[0].priceLines.every(l => l.amount >= 0), o.items[0].priceLines.reduce((t, l) => t + l.amount, 0) === o.items[0].price, o.items[0].priceLines[0].amount < 9999 * 0.54, o.items.map(x => x.quote), o.mirala.quote],
+      [true, true, true, [C.miralaQuoteId([it]), C.miralaQuoteId([it2])], C.miralaQuoteId([it]) + ', ' + C.miralaQuoteId([it2])]); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

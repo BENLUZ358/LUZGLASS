@@ -131,14 +131,14 @@ function miralaCartCheck(cart, ship, prices, settings) {
   } else errors.push('בחרו משלוח או איסוף');
   const lead = items.reduce((m, it) => Math.max(m, miralaLead(it, s)), 0);
   const total = items.reduce((t, it) => t + it.price, 0) + shipPrice;
-  return { ok: !errors.length, errors, items, shipPrice, total, lead };
+  return { ok: !errors.length, errors: [...new Set(errors)], items, shipPrice, total, lead };
 }
 
 //  משלוח דולק: לא כובה במנהל ויש לפחות אזור אחד
 function miralaDeliveryOn(settings) { const c = (settings && settings.ship) || {}; return c.delivery !== false && (c.zones || []).length > 0; }
 
 //  המע"מ שבתוך מחיר כולל מע"מ (ברירת מחדל 18%)
-function miralaVat(total, settings) { const r = Number((settings && settings.vat) || 18); return Math.round(total * r / (100 + r)); }
+function miralaVat(total, settings) { const r = Number(settings && settings.vat != null ? settings.vat : 18); return Math.round(total * r / (100 + r)); }
 
 //  מספר הצעה (בן, 9/12): נגזר מההגדרה עצמה — אותה מראה = אותו מספר, בלי לשמור בשרת
 function miralaQuoteId(items) {

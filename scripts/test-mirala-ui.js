@@ -208,5 +208,21 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
     w = await open(null, 'https://luzglass.vercel.app/mirala/#status/' + TK2, null, async u => ({ ok: true, status: 200, json: async () => (String(u).includes('a=status') ? view : { on: false }) }));
     await tick(80);
     check('U33 site closed + tracking link opened straight from WhatsApp → the order, not "בקרוב"', [$(w, '#s-status').classList.contains('on'), /M-1502/.test($(w, '#stHead').textContent)], [true, true]); }
+  //  U34–U37 — תיקוני סקירה (9/12)
+  { const off = Object.assign({}, settings, { ship: { delivery: false, pickup: true, zones: settings.ship.zones } });
+    w = await open(catalog({ settings: off }), 'https://luzglass.vercel.app/mirala/?preview=sod#cfg/q=oval_60_90_5_g_0_1_0', JSON.stringify([{ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue', install: true, price: 1 }])); await tick(60);
+    check('U34a quote link with install while delivery is off → install dropped, not in the quote', [w.eval('S.install'), /הרכבה ₪/.test($(w, '#stepBody').textContent.replace(/\s+/g, ' '))], [false, false]);
+    await nav(w, 'cart');
+    check('U34b old cart item with install while delivery is off → marked, cannot continue', [/משלוח/.test($(w, '#cartBody .fe').textContent), !!$(w, '#cartBody a[href="#checkout"]')], [true, false]); }
+  { const led = Object.assign({}, settings, { ledOn: true });
+    w = await open(catalog({ settings: led }), 'https://luzglass.vercel.app/mirala/?preview=sod123&x=1#cfg'); w.URL.createObjectURL = () => 'blob:x';
+    w.eval(`Object.assign(S,{shape:'oval',w:60,h:90,step:3})`); await nav(w, 'home'); await nav(w, 'cfg');
+    let opened = ''; w.open = u => { opened = decodeURIComponent(u); }; $(w, '[data-quote-wa]').click(); await tick();
+    check('U35 shared quote link never carries the preview key', [/preview/.test(opened), /x=1/.test(opened)], [false, true]);
+    w = await open(catalog({ settings }), 'https://luzglass.vercel.app/mirala/#cfg/q=rect_150_200_6_f_n_0_0'); await tick(60);
+    check('U36 quote link re-checked: LED off now and too heavy to float → glued, no LED', [w.eval('S.hang'), w.eval('S.led')], ['glue', false]);
+    w = await open(catalog({ settings: led }), 'https://luzglass.vercel.app/mirala/#cfg/q=z05_90.5_76_5_f_w_0_1'); await tick(60);
+    const q = $(w, '#quote'), amts = [...q.querySelectorAll('.ln b')].map(b => b.textContent).filter(t => /^₪/.test(t.trim())).slice(0, -1).map(t => +t.replace(/\D/g, '')), tot = +q.querySelector('.tot span:last-child').textContent.replace(/\D/g, '');
+    check('U37 quote lines add up exactly to the total', amts.reduce((a, b) => a + b, 0), tot); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

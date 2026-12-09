@@ -233,8 +233,16 @@ function sizeOk() {
 function stepper(k, label, v, hint) {
   return `<div class="fld"><label for="in-${k}">${label}</label><div class="stp"><button data-dec="${k}" aria-label="פחות">−</button><input id="in-${k}" inputmode="decimal" value="${v || ''}" placeholder="—" data-k="${k}" autocomplete="off"><button data-inc="${k}" aria-label="יותר">+</button></div><div class="unit">${hint || 'ס"מ'}</div></div>`;
 }
+//  כללי התליה והתוספות על כל מצב (גם מקישור הצעה ישן): כבדה → מודבקת, לד רק בצפה ורק כשמותר, הרכבה רק כשיש משלוחים (סקירה 9/12)
+function cfgFix() {
+  const s = sh(S.shape), w = S.w, h = s.one ? S.w : S.h;
+  if (w && h && miralaWeight(w, h, S.thick) > L().floatMaxKg && S.hang === 'float') S.hang = 'glue';
+  if (!ST.ledOn || S.hang !== 'float') S.led = false;
+  if (!delOn()) S.install = false;
+}
 function renderCfg() {
   if (ROUTE_ARG && cfgFromCode(ROUTE_ARG)) { ROUTE_ARG = ''; history.replaceState(null, '', '#cfg'); }
+  cfgFix();
   gid = 0; prog('prog', 'progL', STEPS, S.step); drawMirror(); const b = $('stepBody'), s = sh(S.shape), lm = L();
   if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${[...new Set([...(sh(S.shape).nm === 'דגם שהוסר' ? [] : [S.shape]), ...FEATURED])].map(sh).map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div><a class="linkbtn" href="#mirrors" style="display:block;text-align:center">כל הצורות (${SHAPES.length}) ←</a>`;
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
@@ -271,7 +279,9 @@ function renderCfg() {
   if (S.step === 3) {
     //  הצעת מחיר מול העיניים (בן, 9/12): מספר הצעה, שורה לכל חלק, מע"מ בפנים, זמן, סטייה, "נבדוק איתכם"
     const it = mirItem(S), p = priceOf(it), tot = p ? Math.round(p.total) : 0, qid = miralaQuoteId([it]), mn = ST.minPol || 0.2;
-    const row = (l, v) => `<div class="ln"><span>${l}</span><b>${v}</b></div>`, amt = k => { const l = p && p.lines.find(x => x.key === k); return l ? fmt(l.amount) : ''; };
+    //  סכומים מעוגלים שמסתכמים בדיוק לסה"כ — השורה האחרונה סוגרת את העיגול (כמו בשרת)
+    const rl = p ? p.lines.map(l => ({ key: l.key, amount: Math.round(l.amount) })) : []; if (rl.length) rl[rl.length - 1].amount += tot - rl.reduce((t, l) => t + l.amount, 0);
+    const row = (l, v) => `<div class="ln"><span>${l}</span><b>${v}</b></div>`, amt = k => { const l = rl.find(x => x.key === k); return l ? fmt(l.amount) : ''; };
     b.innerHTML = `<div class="q">הצעת מחיר</div><div class="sub">מספר הצעה <b dir="ltr">${qid}</b> · ${new Date().toLocaleDateString('he-IL')}</div><div class="sumbox" id="quote">
       <div class="ln" style="font-weight:700"><span>מראה ${s.nm}${S.flip ? ' (הפוכה)' : ''}</span><b>${s.one ? 'קוטר ' + S.w : S.w + '×' + S.h} ס"מ · ${S.thick} מ"מ</b></div>
       ${p ? row(p.m2 < mn ? `מחיר מינימום (${mn.toFixed(2)} מ"ר)` : `${p.charged_m2.toFixed(2)} מ"ר × ${fmt(p.rate)}`, amt('mirror')) : ''}
@@ -281,7 +291,7 @@ function renderCfg() {
       ${S.install ? row('הרכבה', amt('install')) : ''}
       ${row('משלוח / איסוף', delOn() ? 'נבחר בקופה' : 'איסוף עצמי מהמפעל — חינם')}
       <div class="ln tot"><span>סה"כ כולל מע"מ</span><span>${p ? fmt(tot) : '—'}</span></div>
-      ${p ? `<div class="ln" style="font-size:13px"><span>מתוכו מע"מ ${Number(ST.vat || 18)}%</span><b>${fmt(miralaVat(tot, ST))}</b></div>` : ''}</div>
+      ${p ? `<div class="ln" style="font-size:13px"><span>מתוכו מע"מ ${Number(ST.vat ?? 18)}%</span><b>${fmt(miralaVat(tot, ST))}</b></div>` : ''}</div>
       <p class="note">מוכן תוך ${leadOf(it)} ימי עסקים · משקל ~${miralaWeight(it.w, it.h, it.thick)} ק"ג · סטייה במידה עד ±2 מ"מ.<br>נבדוק איתכם בוואטסאפ לפני שחותכים.</p>
       <button class="cta ghost full" data-quote-wa="1">שלחו לי את ההצעה בוואטסאפ</button>`;
   }
@@ -303,7 +313,9 @@ function cfgFromCode(code) {
 }
 function sendQuote() {
   const it = mirItem(S), p = priceOf(it), s = sh(S.shape); if (!p) return;
-  const url = location.origin + location.pathname + location.search + '#cfg/' + cfgCode(S);
+  //  בלי קוד התצוגה המוקדמת — הקישור נשלח לאנשים אחרים (סקירה 9/12)
+  const q = new URLSearchParams(location.search); q.delete('preview'); const qs = q.toString();
+  const url = location.origin + location.pathname + (qs ? '?' + qs : '') + '#cfg/' + cfgCode(S);
   const t = [`הצעת מחיר Mirala ${miralaQuoteId([it])}`, `מראה ${s.nm}${S.flip ? ' (הפוכה)' : ''} · ${s.one ? 'קוטר ' + S.w : S.w + '×' + S.h} ס"מ · ${S.thick} מ"מ`,
     S.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת לקיר', ...(S.led ? [`לד ${MIRALA_LED[S.ledColor] || MIRALA_LED.warm}`] : []), ...(S.install ? ['עם הרכבה'] : []),
     `סה"כ ${fmt(p.total)} כולל מע"מ (בלי משלוח) · מוכן תוך ${leadOf(it)} ימי עסקים`, `לפתוח את ההצעה: ${url}`].join('\n');
@@ -417,7 +429,8 @@ function itemLine(c) {
 }
 function updCart() { const n = $('cartN'); n.hidden = !CART.length; n.textContent = CART.length; }
 //  המחיר בסל מחושב מחדש מהמחירון הנוכחי; פריט שכבר לא עובר בדיקה מסומן
-function repriceCart() { CART.forEach(c => { const x = Object.assign({}, c), r = miralaSizeCheck(x, ST), p = r.ok && priceOf(x); c.bad = r.ok && p ? '' : (r.err || 'אין מחיר'); if (p) c.price = Math.round(p.total); }); }
+function repriceCart() { CART.forEach(c => { const x = Object.assign({}, c), r = miralaSizeCheck(x, ST), p = r.ok && priceOf(x); c.bad = r.ok && p ? '' : (r.err || 'אין מחיר'); if (p) c.price = Math.round(p.total);
+  if (!c.bad && c.install && !delOn()) c.bad = 'הרכבה — רק עם משלוח, ואין משלוחים כרגע. הסירו והוסיפו מחדש בלי הרכבה.'; }); }
 const cartTotal = () => CART.reduce((s, c) => s + (c.bad ? 0 : c.price), 0);
 function renderCart() {
   gid = 500; repriceCart(); saveCart(); const b = $('cartBody');
