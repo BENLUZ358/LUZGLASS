@@ -138,7 +138,10 @@ document.addEventListener('click', e => {
 // ===== מגדיר מראה =====
 //  צורת זגאגי: מידת הדגם נכנסת כהתחלה (בן, 9/12); מעבר בין צורות לא מוחק מידה שהלקוח הקליד
 function pickShape(id) { const was = sh(S.shape); S.shape = id; S.flip = false; const s = sh(id);
-  if (s.w0 && (!S.w || was.w0 && S.w === was.w0 && S.h === was.h0)) { S.w = s.w0; S.h = s.h0; } else if (s.one && S.w) S.h = S.w; }
+  if (s.w0 && (!S.w || was.w0 && S.w === modelSize(was)[0] && S.h === modelSize(was)[1])) [S.w, S.h] = modelSize(s); else if (s.one && S.w) S.h = S.w; }
+//  מידת הדגם, מוקטנת באותו יחס אם היא מעל גבולות האתר (z24 = 80×230 → 77×222)
+function modelSize(s) { const lm = L(), k = Math.min(1, lm.maxW / s.w0, lm.maxH / s.h0), f = v => Math.floor(v * k * 2 + 1e-9) / 2;
+  return k < 1 ? [f(s.w0), f(s.h0)] : [s.w0, s.h0]; }
 //  ===== הדמיה בחדר (בן, 9/12) — ההדמיה של זגאגי, נטענת רק בלחיצה =====
 let V3D = null, v3dView = 'angle', v3dSeq = 0, v3dBack = null;
 function v3dBtn() { const b = $('v3dBtn'); if (b) b.hidden = !(S.step >= 1 && hasSize() && miralaSizeCheck(mirItem(S), ST).ok); }
