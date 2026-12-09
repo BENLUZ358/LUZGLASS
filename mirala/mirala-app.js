@@ -139,12 +139,38 @@ document.addEventListener('click', e => {
 //  צורת זגאגי: מידת הדגם נכנסת כהתחלה (בן, 9/12); מעבר בין צורות לא מוחק מידה שהלקוח הקליד
 function pickShape(id) { const was = sh(S.shape); S.shape = id; S.flip = false; const s = sh(id);
   if (s.w0 && (!S.w || was.w0 && S.w === was.w0 && S.h === was.h0)) { S.w = s.w0; S.h = s.h0; } else if (s.one && S.w) S.h = S.w; }
+//  ===== הדמיה בחדר (בן, 9/12) — ההדמיה של זגאגי, נטענת רק בלחיצה =====
+let V3D = null, v3dView = 'angle', v3dSeq = 0, v3dBack = null;
+function v3dBtn() { const b = $('v3dBtn'); if (b) b.hidden = !(S.step >= 1 && hasSize() && miralaSizeCheck(mirItem(S), ST).ok); }
+async function v3dPaint() {
+  const seq = ++v3dSeq, img = $('v3dImg'), msg = $('v3dMsg'), it = mirItem(S);
+  document.querySelectorAll('[data-v3d]').forEach(b => b.classList.toggle('on', b.dataset.v3d === v3dView));
+  img.hidden = true; msg.hidden = false; msg.textContent = 'מכינים את ההדמיה…';
+  try {
+    const mod = window.MiralaView || (V3D = V3D || await import('./view3d.js'));
+    const blob = await mod.render(it, { view: v3dView });
+    if (seq !== v3dSeq || $('v3d').hidden) return;
+    if (img.src && img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
+    img.src = URL.createObjectURL(blob); img.alt = `מראה ${sh(it.shape).nm} ${sh(it.shape).one ? 'קוטר ' + it.w : it.w + '×' + it.h} ס"מ בחדר רחצה לדוגמה`;
+    img.hidden = false; msg.hidden = true;
+  } catch (e) { if (seq === v3dSeq) msg.textContent = 'לא הצלחנו להציג הדמיה במכשיר הזה. הציור למעלה מראה את הצורה והמידה.'; }
+}
+function v3dOpen() { v3dBack = document.activeElement; $('v3d').hidden = false; document.body.style.overflow = 'hidden'; $('v3dClose').focus(); v3dPaint(); }
+function v3dClose() { if ($('v3d').hidden) return; $('v3d').hidden = true; v3dSeq++; document.body.style.overflow = ''; if (v3dBack && v3dBack.focus) v3dBack.focus(); }
+document.addEventListener('click', e => {
+  if (e.target.closest('#v3dBtn')) { v3dOpen(); return; }
+  if (e.target.closest('#v3dClose') || e.target.id === 'v3d') { v3dClose(); return; }
+  const v = e.target.closest('[data-v3d]'); if (v && v.dataset.v3d !== v3dView) { v3dView = v.dataset.v3d; v3dPaint(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') v3dClose(); });
+
 const STEPS = ['צורה', 'מידה', 'תליה ותוספות', 'סיכום'];
 function prog(el, lab, steps, i) {
   $(el).innerHTML = steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
   $(lab).innerHTML = `<span>שלב ${i + 1} מתוך ${steps.length}</span><b>${steps[i]}</b>`;
 }
 function drawMirror() {
+  v3dBtn();
   const box = $('draw'), one = sh(S.shape).one, empty = !S.w || (!one && !S.h);
   const w = S.w || 60, h = one ? w : (S.h || 90), room = 230;
   const cw = box.clientWidth || 340, ch = box.clientHeight || 290;

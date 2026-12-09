@@ -127,6 +127,22 @@ function miralaCartCheck(cart, ship, prices, settings) {
 //  שם עיר להשוואה: בלי מקפים, גרשיים ורווחים כפולים ("תל-אביב יפו" = "תל אביב-יפו")
 function miralaCityKey(c) { return String(c == null ? '' : c).replace(/[-–־"'׳״]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
+//  הדמיית המראה בחדר (בן, 9/12) — הנתונים להדמיה של זגאגי (mirala/zg, renderShower). מ"מ; null לצורה לא מוכרת
+function miralaViewPayload(it) {
+  const s = _mShape(it && it.shape); if (!s) return null;
+  const w = Math.round((Number(it.w) || 0) * 10), h = s.one ? w : Math.round((Number(it.h) || 0) * 10);
+  const m = { type: 'מראה', thicknessMm: Number(it.thick) || 5, widthMm: w, heightMm: h, shape: s.id, led: !!it.led, ledColor: 'warm',
+    mountHeightMm: h >= 1400 ? 50 : Math.max(950, Math.min(1500 - h / 2, 2200 - h)) };
+  if (s.id === 'rect') m.cornerRadiusMm = 0;
+  const z = _ZS.find(q => q.id === s.id);
+  if (z) {
+    const pts = []; for (let i = 0; i < z.p.length; i += 2) { const x = z.p[i] / 10000 * z.bw; pts.push({ x: it.flip ? z.bw - x : x, y: z.p[i + 1] / 10000 * z.bh }); }
+    m.shape = 'contour';
+    m.template = { v: 1, id: z.id, name: s.nm, baseWidthMm: z.bw, baseHeightMm: z.bh, resizeMode: 'stretch', points: pts };
+  }
+  return { renderV: 1, product: 'mirror', mirror: m };
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck, miralaCityKey };
+  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck, miralaCityKey, miralaViewPayload };
 }
