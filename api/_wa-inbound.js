@@ -258,6 +258,11 @@ async function _markazan(db, order, entry, now, o) {
     await require('./_attach-suggest').lgAttachSuggestFor(db, order, { now, caption: entry.caption || '', fetcher: a.fetcher,
                                                                        shrink: a.shrink, deadline });
   } catch (e) { console.warn('wa-inbound: attach suggest failed', e && e.name); }
+  //  קריאה אוטומטית (בן, 10/12) — רק לכרטיסים ב-LG_AUTO_READ (נאור). לא זורק
+  try {
+    const deadline = Math.min(o.deadline != null ? o.deadline : Infinity, Date.now() + 40000);
+    await require('./_auto-read').lgAutoReadFor(db, order, { now, deadline, fetcher: (o.attach || {}).fetcher, dispatch: o.autoReadDispatch });
+  } catch (e) { console.warn('wa-inbound: auto read failed', e && e.name); }
 }
 
 // ─── עיבוד ──────────────────────────────────────────────────────────

@@ -313,6 +313,18 @@ async function handleAdmin(body, deps) {
     return fn(deps.db, { key: b.key, text: b.text },
       { by: String(deps.by || ''), now: deps.now, provider: deps.provider, sendPending: deps.sendPending });
   }
+  //  קריאה אוטומטית — בדיקה בלבד, לא כותב (בן, 10/12): שתי קריאות על סקיצה קיימת
+  if (action === 'auto-read-test') {
+    const id = String(b.orderId || '');
+    if (!_keyOk(id) && !/^[A-Za-z0-9_-]{1,200}$/.test(id)) return { ok: false, message: 'מזהה לא תקין' };
+    const AR = require('./_auto-read');
+    const ord = (await deps.db.ref('orders/' + id).once('value')).val();
+    const cfg = ord && AR.LG_AUTO_READ[String(ord.customerId || '')];
+    if (!cfg) return { ok: false, message: 'לקוח לא ברשימה' };
+    const sk = (await deps.db.ref('sketches/' + id).once('value')).val();
+    const r = await AR.lgAutoReadCheck(deps.db, sk, cfg, { now: deps.now, deadline: Date.now() + 50000 });
+    return { ok: true, result: r };
+  }
   if (action === 'agent-lesson-delete') return require('./_agent-lessons').lgLessonDelete(deps.db, { id: b.id });
   //  "כללי" — הכלל רשאי לענות לבד גם ללקוחות אחרים (בלי ספרה/מחיר/תאריך). מאחורי verifyAdmin כמו כל השאר
   if (action === 'agent-lesson-general') return require('./_agent-lessons').lgLessonGeneral(deps.db, { id: b.id, on: b.on === true });
