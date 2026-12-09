@@ -246,7 +246,8 @@ function lgTextItemsLines(items) {
   const g = new Map();
   its.forEach((it, i) => { const k = it.quantityGroupId || ('i' + i); const c = g.get(k); if (c) c.n++; else g.set(k, { it, n: 1 }); });
   if (!g.size) return [];
-  return [{ text: '', kind: 'gap' }, { text: 'מה נקלט במערכת:', kind: 'head' }].concat([...g.values()].map(({ it, n }) => ({
+  //  בן, 9/12: בלי הכותרת "מה נקלט במערכת" — שייראה כמו הזמנה רגילה
+  return [{ text: '', kind: 'gap' }].concat([...g.values()].map(({ it, n }) => ({
     text: [String(it.name || '').trim(), 'רוחב ' + it.w + ' × גובה ' + it.h + ' מ"מ', 'כמות ' + n].filter(Boolean).join('   ·   '),
     kind: 'size' })));
 }

@@ -15,7 +15,7 @@ const svg = T.lgWaTextSvg(txt, { client: 'טום גלאס', when: '13/11/2026 13
 const L = T.lgWaTextSvgLines(svg);
 check('message SVG → its lines, header first, entities restored',
   L.map(l => [l.kind, l.text]),
-  [['head', 'הודעת וואטסאפ · טום גלאס · 13/11/2026 13:44'], ['line', 'מראה 6 ממ מלוטש'], ['line', '89.7 על 178.6 ×1'], ['line', 'מראה 5 80 על 60 X2 <b>&"']]);
+  [['head', 'טום גלאס · 13/11/2026 13:44'], ['line', 'מראה 6 ממ מלוטש'], ['line', '89.7 על 178.6 ×1'], ['line', 'מראה 5 80 על 60 X2 <b>&"']]);
 check('not a message SVG → null', [T.lgWaTextSvgLines('data:image/png;base64,AAAA'), T.lgWaTextSvgLines(null), T.lgWaTextSvgLines('data:image/svg+xml;charset=utf-8,%E0%A4%A')], [null, null, null]);
 
 //  _drafter-batch נטען בלי pdf-lib (נדרש רק בתוך _build)
@@ -23,7 +23,7 @@ const D = require(path.join(ROOT, 'api', '_drafter-batch.js'));
 const items = T.lgWaTextItems(F.lgWaFreeTextResolve(F.lgWaFreeTextParse('מראה 5\n80 על 60 X2\n50 על 40'), {}), {});
 check('what the system understood: one line per size, units grouped',
   D.lgTextItemsLines(items).map(l => [l.kind, l.text]),
-  [['gap', ''], ['head', 'מה נקלט במערכת:'], ['size', 'מראה 5   ·   רוחב 800 × גובה 600 מ"מ   ·   כמות 2'], ['size', 'מראה 5   ·   רוחב 500 × גובה 400 מ"מ   ·   כמות 1']]);
+  [['gap', ''], ['size', 'מראה 5   ·   רוחב 800 × גובה 600 מ"מ   ·   כמות 2'], ['size', 'מראה 5   ·   רוחב 500 × גובה 400 מ"מ   ·   כמות 1']]);
 check('no items → nothing added', D.lgTextItemsLines([]), []);
 
 const SRC = fs.readFileSync(path.join(ROOT, 'api', '_drafter-batch.js'), 'utf8');
@@ -33,7 +33,7 @@ check('batch items: text order gets the lines page, images unchanged',
 //  בן, 7/12: שתי רשימות מידות בעמוד בלבלו את השרטט — רק מה שנקלט
 const MSG = [{ kind: 'head', text: 'הודעת וואטסאפ' }, { kind: 'line', text: 'הזמנה BTR#1' }, { kind: 'line', text: 'מראה' }, { kind: 'size', text: '80/60 ס"מ — כמות: 2' }, { kind: 'size', text: '50/40 ס"מ — כמות: 1' }];
 check('7/12 page: customer size lines dropped, one list (mm)', D.lgTextPageLines(MSG, items).map(l => l.kind + ':' + l.text),
-  ['head:הודעת וואטסאפ', 'line:הזמנה BTR#1', 'line:מראה', 'gap:', 'head:מה נקלט במערכת:', 'size:מראה 5   ·   רוחב 800 × גובה 600 מ"מ   ·   כמות 2', 'size:מראה 5   ·   רוחב 500 × גובה 400 מ"מ   ·   כמות 1']);
+  ['head:הודעת וואטסאפ', 'line:הזמנה BTR#1', 'line:מראה', 'gap:', 'size:מראה 5   ·   רוחב 800 × גובה 600 מ"מ   ·   כמות 2', 'size:מראה 5   ·   רוחב 500 × גובה 400 מ"מ   ·   כמות 1']);
 check('7/12 nothing captured → message as is', D.lgTextPageLines(MSG, []), MSG);
 const MG = fs.readFileSync(path.join(ROOT, 'api', '_invoice-merge.js'), 'utf8');
 check('sketch page draws lines instead of an image', [/if \(img && Array\.isArray\(img\.lines\)\)/.test(MG), /const pic = !img \|\| img\.lines \? null/.test(MG)], [true, true]);

@@ -101,19 +101,32 @@ const _esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 function lgWaTextSvg(text, meta) {
   const m = meta || {};
   const lines = _norm(text).split('\n').map(l => l.trim()).filter(Boolean);
-  const W = 1200, PAD = 60, LH = 56, TOP = 150;
-  const H = TOP + lines.length * LH + PAD;
-  const head = [m.client, m.when].filter(Boolean).join(' · ');
-  const rows = lines.map((l, i) => {
-    const size = SIZE_LINE.test(l);
-    return `<text x="${W - PAD}" y="${TOP + i * LH}" font-size="${size ? 40 : 36}" font-weight="${size ? 700 : 400}"` +
-      ` fill="${size ? '#1a1714' : '#3a342c'}">${_esc(l)}</text>`;
+  //  בן, 9/12: "שתראה הזמנה רגילה" — למעלה מספר ההזמנה, הלקוח והתאריך; בלי "הודעת וואטסאפ",
+  //  בלי שורת מספר ההזמנה/תאריך החוזרת; סוג הזכוכית ככותרת; כל מידה גדולה ומודגשת: "70 × 80 ס"מ · כמות 1".
+  //  ⚠️ lgWaTextSvgLines קורא את זה בחזרה: השורה הראשונה בלי font-weight = כותרת, font-weight="700" = מידה.
+  const W = 1200, PAD = 60, TOP = 180;
+  const ref = (_norm(text).match(ORDER_REF) || [])[1] || '';
+  const head = [ref, m.client, m.when].filter(Boolean).join(' · ') || 'הזמנה';
+  const fixed = lines.some(l => SIZE_LINE.test(l));   // פורמט קבוע (אגן): שורה שאינה מידה = סוג הזכוכית → כותרת
+  let y = TOP, prevSize = false;
+  const rows = lines.filter(l => !_notHeading(l)).map((l, i) => {
+    const s = l.match(SIZE_LINE);
+    if (s) {
+      const out = `<text x="${W - PAD - 30}" y="${y}" font-size="54" font-weight="700" fill="#111111">${_esc(`${s[1]} × ${s[2]} ס"מ   ·   כמות ${s[3]}`)}</text>`;
+      y += 78; prevSize = true; return out;
+    }
+    if (!fixed) { const out = `<text x="${W - PAD}" y="${y}" font-size="46" font-weight="600" fill="#111111">${_esc(l)}</text>`; y += 70; return out; }
+    if (i && prevSize) y += 30;                      // רווח לפני כותרת חדשה
+    const out = `<text x="${W - PAD}" y="${y}" font-size="42" font-weight="600" fill="#5a4410">${_esc(l)}</text>` +
+      `<line x1="${PAD}" y1="${y + 18}" x2="${W - PAD}" y2="${y + 18}" stroke="#c9b98f" stroke-width="2"/>`;
+    y += 86; prevSize = false; return out;
   }).join('');
+  const H = y + PAD;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
     `<rect width="${W}" height="${H}" fill="#ffffff"/>` +
     `<g direction="rtl" text-anchor="start" font-family="Heebo, Arial, sans-serif">` +
-    `<text x="${W - PAD}" y="70" font-size="30" fill="#886c1f">${_esc('הודעת וואטסאפ' + (head ? ' · ' + head : ''))}</text>` +
-    `<line x1="${PAD}" y1="95" x2="${W - PAD}" y2="95" stroke="#d9d2c3" stroke-width="2"/>` +
+    `<text x="${W - PAD}" y="85" font-size="48" fill="#111111">${_esc(head)}</text>` +
+    `<line x1="${PAD}" y1="118" x2="${W - PAD}" y2="118" stroke="#111111" stroke-width="3"/>` +
     rows + `</g></svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
