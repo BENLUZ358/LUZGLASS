@@ -235,21 +235,24 @@ function lgQtyByGlass(items, skuCatalogMap) {
 
 // ─── סוג הזכוכית של פריט, לתצוגה ולסינון ───────────────────────────────
 //
-//  "8 שקוף" — עובי וסוג, בלי המק"ט ובלי חלק העיבוד שבשם ("חתוך"/"מלוטש"/
-//  "מחוסם"). זה מה שמופיע ברשימת הסינון.
+//  "8 מ״מ שקוף" — עובי וסוג, בלי המק"ט ובלי חלק העיבוד שבשם ("חתוך"/"מלוטש"/
+//  "מחוסם"). זה מה שמופיע ברשימת הסינון. טריפלקס: "8+8 טריפלקס קליר".
 //
 //  מקור: הפריט עצמו אם הוא נושא glass ו-mm (כך נוצרים פריטים באדמין),
 //  אחרת דרך המק"ט בקטלוג (workday לא שומר את השדות האלה על הפריט).
 //  פריט בלי מק"ט ובלי השדות — מוחזר null ולא משתתף בסינון.
+//  השם כמו במק"ט (בן, 9/12): "8 מ״מ קליר", ולטריפלקס "8+8 טריפלקס קליר" —
+//  לא "16 קליר". עד 9/12 טריפלקס 6+6 נפל לאותו כפתור עם 12 מ"מ רגיל.
+//  העובי של הטריפלקס נקרא משם המק"ט ("טריפלקס 8+8 קליר מחוסם").
 function lgGlassLabelOf(item, skuCatalogMap) {
   if (!item) return null;
   let glass = item.glass, mm = item.mm;
-  if ((!glass || !mm) && item.sku && skuCatalogMap) {
-    const e = skuCatalogMap[String(item.sku).toUpperCase().trim()];
-    if (e) { glass = glass || e.glass; mm = mm || e.mm; }
-  }
+  const e = item.sku && skuCatalogMap ? skuCatalogMap[String(item.sku).toUpperCase().trim()] : null;
+  if (e) { glass = glass || e.glass; mm = mm || e.mm; }
   if (!glass || !mm) return null;
-  return mm + ' ' + glass;
+  const name = String((e && e.name) || item.name || '');
+  const lam = name.includes('טריפלקס') && name.match(/(\d+)\s*\+\s*(\d+)/);
+  return lam ? lam[1] + '+' + lam[2] + ' טריפלקס ' + glass : mm + ' מ״מ ' + glass;
 }
 
 // רשימת הסוגים שקיימים בפועל בהזמנות שנתונות, עם כמה פריטים בכל אחד.
@@ -286,7 +289,7 @@ function lgGlassTypesWithCatalog(orders, skuCatalogMap) {
   lgGlassTypesInOrders(orders, skuCatalogMap).forEach(t => { counts[t.label] = t.count; });
   const labels = new Set(Object.keys(counts));
   Object.values(skuCatalogMap || {}).forEach(e => {
-    if (e && e.glass && e.mm) labels.add(e.mm + ' ' + e.glass);
+    if (e && e.glass && e.mm) labels.add(lgGlassLabelOf({ mm: e.mm, glass: e.glass, name: e.name }, null));
   });
   return [...labels]
     .map(label => (counts[label] ? { label, count: counts[label] } : { label }))

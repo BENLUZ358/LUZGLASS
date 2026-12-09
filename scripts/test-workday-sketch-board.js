@@ -90,35 +90,35 @@ const ids = list => list.map(o => o.id);
   ];
   const ctx = makeCtx(orders);
   check('BathPlace, 3M first (English/digits), then א.א.פנדה, then מאור by entry time',
-    ids(ctx.wdBoardOrders('8 שקוף', ctx.WD_OPTY_DEFAULTS)), ['z1', 'b1', 'n1', 'm1', 'old', 'm2']);
+    ids(ctx.wdBoardOrders('8 מ״מ שקוף', ctx.WD_OPTY_DEFAULTS)), ['z1', 'b1', 'n1', 'm1', 'old', 'm2']);
   const ctx2 = makeCtx(orders, { client: 'א.מ.מראות' });
-  check('the client filter keeps only that client', ids(ctx2.wdBoardOrders('8 שקוף', ctx2.WD_OPTY_DEFAULTS)), ['m1', 'old', 'm2']);
+  check('the client filter keeps only that client', ids(ctx2.wdBoardOrders('8 מ״מ שקוף', ctx2.WD_OPTY_DEFAULTS)), ['m1', 'old', 'm2']);
 }
 
 /* ── one sketch, two glass types ── */
 {
   const mixed = ord('x', 'א.מ.מראות', 1, [it('שקוף', 8), it('שקוף', 6), it('שקוף', 8), it('שקוף', 6)]);
   const ctx = makeCtx([mixed]);
-  check('8 שקוף: only the 8mm pieces', JSON.parse(JSON.stringify(ctx.wdBoardAvail(mixed, '8 שקוף'))), [0, 2]);
-  check('what is left is named with its count', ctx.wdBoardLeft(mixed, '8 שקוף'), '6 שקוף ×2');
+  check('8 שקוף: only the 8mm pieces', JSON.parse(JSON.stringify(ctx.wdBoardAvail(mixed, '8 מ״מ שקוף'))), [0, 2]);
+  check('what is left is named with its count', ctx.wdBoardLeft(mixed, '8 מ״מ שקוף'), '6 מ״מ שקוף ×2');
   check('glass types on the board, with piece counts, thinnest first',
-    JSON.parse(JSON.stringify(ctx.wdBoardGlassTypes())), [{ label: '6 שקוף', count: 2, left: 2 }, { label: '8 שקוף', count: 2, left: 2 }]);
+    JSON.parse(JSON.stringify(ctx.wdBoardGlassTypes())), [{ label: '6 מ״מ שקוף', count: 2, left: 2 }, { label: '8 מ״מ שקוף', count: 2, left: 2 }]);
 
   const drafted = makeCtx([mixed], { draft: [{ orderId: 'x', itemIdx: 0 }, { orderId: 'x', itemIdx: 2 }] });
   /* הסקיצה נשארת בתור של ה-8 (מסומנת 'בטיוטה') — כך המיקום והמספור זהים לאופטי ווי,
      שבו כלום לא נעלם עד working, ואפשר לחזור אליה. רק מה שכבר ירד לעבודה יוצא. */
-  check('after the 8mm are in the draft, the sketch keeps its place in the 8 שקוף queue', ids(drafted.wdBoardOrders('8 שקוף', [])), ['x']);
-  check('…with nothing left to add there', drafted.wdBoardAvail(mixed, '8 שקוף').length, 0);
-  check('…and stays in the 6 שקוף queue', ids(drafted.wdBoardOrders('6 שקוף', [])), ['x']);
-  check('…and nothing is "left" beside the 6', drafted.wdBoardLeft(mixed, '6 שקוף'), '');
+  check('after the 8mm are in the draft, the sketch keeps its place in the 8 שקוף queue', ids(drafted.wdBoardOrders('8 מ״מ שקוף', [])), ['x']);
+  check('…with nothing left to add there', drafted.wdBoardAvail(mixed, '8 מ״מ שקוף').length, 0);
+  check('…and stays in the 6 שקוף queue', ids(drafted.wdBoardOrders('6 מ״מ שקוף', [])), ['x']);
+  check('…and nothing is "left" beside the 6', drafted.wdBoardLeft(mixed, '6 מ״מ שקוף'), '');
 
   const sent = makeCtx([Object.assign({}, mixed, { stage: 'workday' })], { itemsSel: { x: [0, 2] } });
-  check('pieces already in work count as taken too', sent.wdBoardOrders('8 שקוף', []).length, 0);
-  check('the rest of a partly sent sketch is still on the board', ids(sent.wdBoardOrders('6 שקוף', [])), ['x']);
+  check('pieces already in work count as taken too', sent.wdBoardOrders('8 מ״מ שקוף', []).length, 0);
+  check('the rest of a partly sent sketch is still on the board', ids(sent.wdBoardOrders('6 מ״מ שקוף', [])), ['x']);
 }
 {
   const ctx = makeCtx([ord('e', 'לקוח', 1, [])]);
-  check('an order with no items is not on the board', ctx.wdBoardOrders('8 שקוף', []).length, 0);
+  check('an order with no items is not on the board', ctx.wdBoardOrders('8 מ״מ שקוף', []).length, 0);
 }
 
 /* ── "הוסף סקיצה": the filtered glass of this sketch, once, then the next one ── */
@@ -129,7 +129,7 @@ const ids = list => list.map(o => o.id);
   const calls = [];
   ctx.addGroupToDraft = (id, idxs) => { calls.push([id, idxs]); idxs.forEach(i => ctx.draftItems.push({ orderId: id, itemIdx: i })); };
   ctx.renderAvailable = () => {};
-  vm.runInContext('var wdBoardGlass = "8 שקוף", wdBoardIdx = 0, wdOptyNames = WD_OPTY_DEFAULTS.slice();\n' + bodyOf(WD, 'wdBoardAddSketch'), ctx);
+  vm.runInContext('var wdBoardGlass = "8 מ״מ שקוף", wdBoardIdx = 0, wdOptyNames = WD_OPTY_DEFAULTS.slice();\n' + bodyOf(WD, 'wdBoardAddSketch'), ctx);
   ctx.wdBoardAddSketch();
   check('adds only the 8mm pieces of the sketch, in one go', JSON.parse(JSON.stringify(calls)), [['a', [0, 2]]]);
   check('and moves on to the next sketch', vm.runInContext('wdBoardIdx', ctx), 1);
@@ -167,7 +167,7 @@ const ids = list => list.map(o => o.id);
   const ctx = makeCtx([x, y], { draft });
   vm.runInContext(bodyOf(WD, 'wdDraftIncomplete'), ctx);
   check('a sketch with only its 8mm in the draft is incomplete, and says what is missing',
-    JSON.parse(JSON.stringify(ctx.wdDraftIncomplete())), [{ id: 'x', missing: '6 שקוף ×2, 10 שקוף ×1' }]);
+    JSON.parse(JSON.stringify(ctx.wdDraftIncomplete())), [{ id: 'x', missing: '6 מ״מ שקוף ×2, 10 מ״מ שקוף ×1' }]);
 
   const full = makeCtx([x], { draft: [0, 1, 2, 3].map(i => ({ orderId: 'x', itemIdx: i })) });
   vm.runInContext(bodyOf(WD, 'wdDraftIncomplete'), full);
@@ -209,8 +209,8 @@ const ids = list => list.map(o => o.id);
   /* 2. a queue keeps its chip after its last sketch is drafted (same ruling as the sketch itself) */
   const y = ord('y', 'א.מ.מראות', 1, [it('שקוף', 8), it('שקוף', 6)]);
   const d = makeCtx([y], { draft: [{ orderId: 'y', itemIdx: 0 }] });
-  const t8 = JSON.parse(JSON.stringify(d.wdBoardGlassTypes())).find(t => t.label === '8 שקוף');
-  check('a fully drafted queue keeps its chip, with nothing left in it', t8, { label: '8 שקוף', count: 1, left: 0 });
+  const t8 = JSON.parse(JSON.stringify(d.wdBoardGlassTypes())).find(t => t.label === '8 מ״מ שקוף');
+  check('a fully drafted queue keeps its chip, with nothing left in it', t8, { label: '8 מ״מ שקוף', count: 1, left: 0 });
 
   /* 3. the names editor is not rebuilt under Ben's fingers */
   check('the board does not redraw over an open names editor', /wdBoardNamesOpen\s*&&\s*!wdBoardRedraw/.test(bodyOf(WD, 'renderSketchBoard')), true);

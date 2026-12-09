@@ -65,7 +65,7 @@ const tag = id => (CS.match(new RegExp('<[a-z]+[^>]*id="' + id + '"[^>]*>[\\s\\S
   const html = ctx.csSketchMetaHtml({ orderClient: 'א.מ.מראות', orderNum: 'L1075', sketchName: '3498', items: [it('שקוף', 8), it('שקוף', 8)] });
   check('the order number is a chip', /class="oc-num"[^>]*>L1075</.test(html), true);
   check('the sketch name is shown', /class="oc-name"[^>]*>3498</.test(html), true);
-  check('glass comes from the items', /8 שקוף[\s\S]{0,40}×2/.test(html), true);
+  check('glass comes from the items', /8 מ״מ שקוף[\s\S]{0,40}×2/.test(html), true);
   check('the client is not repeated in the header', /א\.מ\.מראות/.test(html), false);
   const noName = ctx.csSketchMetaHtml({ orderNum: 'L1', sketchName: '', items: [] });
   check('no sketch name says so', /ללא שם לסקיצה/.test(noName), true);

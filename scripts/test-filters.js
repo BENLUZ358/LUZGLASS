@@ -10,9 +10,9 @@
  *   workday active tab   glass options were full item names, no client
  *   check station        the only one with a client filter
  *
- * The glass label is thickness + type — "8 שקוף" — with neither the SKU nor
+ * The glass label is thickness + type — "8 מ״מ שקוף" — with neither the SKU nor
  * the process part of the item name. Matching is on that pair rather than a
- * substring, so "8 שקוף" stops also matching "18 שקוף".
+ * substring, so "8 מ״מ שקוף" stops also matching "18 מ״מ שקוף".
  *
  * Run: node scripts/test-filters.js
  */
@@ -52,23 +52,31 @@ const CAT = {
 };
 
 /* ── the label ─────────────────────────────────────────────────────────── */
-check('from the item itself', lgGlassLabelOf({ mm: 8, glass: 'שקוף' }, CAT), '8 שקוף');
+check('from the item itself', lgGlassLabelOf({ mm: 8, glass: 'שקוף' }, CAT), '8 מ״מ שקוף');
 check('through the sku when the item lacks the fields',
-      lgGlassLabelOf({ sku: '8SMH' }, CAT), '8 שקוף');
-check('lowercase sku still resolves', lgGlassLabelOf({ sku: '8smh' }, CAT), '8 שקוף');
+      lgGlassLabelOf({ sku: '8SMH' }, CAT), '8 מ״מ שקוף');
+check('lowercase sku still resolves', lgGlassLabelOf({ sku: '8smh' }, CAT), '8 מ״מ שקוף');
 check('the process part of the name is not in the label',
-      lgGlassLabelOf({ sku: '8SMH', name: "8 מ''מ שקוף מחוסם" }, CAT), '8 שקוף');
+      lgGlassLabelOf({ sku: '8SMH', name: "8 מ''מ שקוף מחוסם" }, CAT), '8 מ״מ שקוף');
 check('no sku and no fields → no label', lgGlassLabelOf({ name: 'משהו' }, CAT), null);
 check('unknown sku → no label', lgGlassLabelOf({ sku: 'NOPE' }, CAT), null);
+{ // בן, 9/12: טריפלקס בשם של המק"ט, ולא באותו כפתור עם 12 מ"מ רגיל
+  const T = { '88TC': { code: '88TC', mm: 16, glass: 'קליר', name: 'טריפלקס 8+8 קליר מחוסם' },
+              '66CMH': { code: '66CMH', mm: 12, glass: 'קליר', name: '6+6 טריפלקס קליר מחוסם' },
+              '12CM': { code: '12CM', mm: 12, glass: 'קליר', name: "12 מ''מ קליר מלוטש" } };
+  check('8+8 triplex is named like its sku', lgGlassLabelOf({ sku: '88TC' }, T), '8+8 טריפלקס קליר');
+  check('6+6 triplex is not 12mm clear', lgGlassLabelOf({ sku: '66CMH' }, T) !== lgGlassLabelOf({ sku: '12CM' }, T), true);
+  check('triplex even when the item carries mm/glass', lgGlassLabelOf({ sku: '88TC', mm: 16, glass: 'קליר' }, T), '8+8 טריפלקס קליר');
+}
 check('a tinted mirror keeps its own label',
-      lgGlassLabelOf({ sku: '5MIRAH' }, CAT), '5 מראה אפורה');
+      lgGlassLabelOf({ sku: '5MIRAH' }, CAT), '5 מ״מ מראה אפורה');
 
 /* ── the trap the old substring matching fell into ────────────────────── */
 {
   const order = { items: [{ sku: '18SMH' }] };
-  check('"8 שקוף" does not match an 18mm sheet',
-        lgOrderHasGlass(order, '8 שקוף', CAT), false);
-  check('"18 שקוף" matches it', lgOrderHasGlass(order, '18 שקוף', CAT), true);
+  check('"8 מ״מ שקוף" does not match an 18mm sheet',
+        lgOrderHasGlass(order, '8 מ״מ שקוף', CAT), false);
+  check('"18 מ״מ שקוף" matches it', lgOrderHasGlass(order, '18 מ״מ שקוף', CAT), true);
 }
 
 /* ── options come from the data, with counts, thin to thick ───────────── */
@@ -80,35 +88,35 @@ check('a tinted mirror keeps its own label',
   ];
   check('types present, counted and sorted by thickness',
         lgGlassTypesInOrders(orders, CAT),
-        [{ label: '5 מראה אפורה', count: 1 },
-         { label: '6 אפור', count: 2 },
-         { label: '8 שקוף', count: 2 }]);
+        [{ label: '5 מ״מ מראה אפורה', count: 1 },
+         { label: '6 מ״מ אפור', count: 2 },
+         { label: '8 מ״מ שקוף', count: 2 }]);
 
   check('an itemFilter narrows it to the relevant items',
         lgGlassTypesInOrders(orders, CAT, it => it.sku === '6AM'),
-        [{ label: '6 אפור', count: 2 }]);
+        [{ label: '6 מ״מ אפור', count: 2 }]);
 
   check('clients are deduped and sorted',
         lgClientsInOrders(orders), ['א.מ.מראות', 'גרין גלאס']);
 
   /* an order keeps its place if any one item matches */
   check('a mixed order matches on one of its types',
-        lgOrderHasGlass(orders[0], '6 אפור', CAT), true);
+        lgOrderHasGlass(orders[0], '6 מ״מ אפור', CAT), true);
   check('and not on a type it does not hold',
-        lgOrderHasGlass(orders[1], '8 שקוף', CAT), false);
+        lgOrderHasGlass(orders[1], '8 מ״מ שקוף', CAT), false);
   check('no filter selected matches everything',
         lgOrderHasGlass(orders[0], '', CAT), true);
 }
 
 /* ── the select builder keeps the current choice ──────────────────────── */
 {
-  const sel = { value: '6 אפור', innerHTML: '' };
-  lgFillFilterSelect(sel, [{ label: '6 אפור', count: 2 }, { label: '8 שקוף', count: 1 }], 'כל הזכוכיות');
-  check('a still-valid choice survives a rebuild', sel.value, '6 אפור');
-  check('the count is shown', sel.innerHTML.includes('6 אפור (2)'), true);
+  const sel = { value: '6 מ״מ אפור', innerHTML: '' };
+  lgFillFilterSelect(sel, [{ label: '6 מ״מ אפור', count: 2 }, { label: '8 מ״מ שקוף', count: 1 }], 'כל הזכוכיות');
+  check('a still-valid choice survives a rebuild', sel.value, '6 מ״מ אפור');
+  check('the count is shown', sel.innerHTML.includes('6 מ״מ אפור (2)'), true);
 
-  const gone = { value: '12 קליר', innerHTML: '' };
-  lgFillFilterSelect(gone, [{ label: '8 שקוף' }], 'כל הזכוכיות');
+  const gone = { value: '12 מ״מ קליר', innerHTML: '' };
+  lgFillFilterSelect(gone, [{ label: '8 מ״מ שקוף' }], 'כל הזכוכיות');
   check('a choice that no longer exists falls back to all', gone.value, '');
 
   const esc = { value: '', innerHTML: '' };
@@ -140,7 +148,7 @@ for (const page of ['admin.html', 'workday.html', 'check-station.html']) {
 
 /* ── סינון זכוכית בתור הסקיצות: כל סוגי הזכוכית מהקטלוג (בן, 06/10) ──
    הרשימה הקודמת נבנתה רק מהזמנות התור, ולכן בתור עם סקיצה אחת הוצע
-   "8 שקוף" ותו לא. בתור הסקיצות רוב ההזמנות עוד בלי פריטים — הסינון צריך
+   "8 מ״מ שקוף" ותו לא. בתור הסקיצות רוב ההזמנות עוד בלי פריטים — הסינון צריך
    להציע את כל הסוגים שהמפעל עובד איתם, מקטלוג המק"טים (חשבשבת). */
 {
   const cat = {
@@ -153,13 +161,13 @@ for (const page of ['admin.html', 'workday.html', 'check-station.html']) {
   const orders = [{ items: [{ sku: '8SMH' }, { sku: '8SMH' }] }, { items: [{ glass: 'מראה', mm: 4 }] }];
   const r = JSON.parse(JSON.stringify(lgGlassTypesWithCatalog(orders, cat)));
   check('every glass type in the catalog is offered, once, thinnest first',
-        r.map(x => x.label), ['4 מראה', '6 שקוף', '8 חלבי', '8 שקוף']);
-  check('types present in the queue carry their count', r.find(x => x.label === '8 שקוף').count, 2);
-  check('types not in the queue are offered without a "(0)"', r.find(x => x.label === '6 שקוף').count, undefined);
-  check('a type found only on an order item is still offered', r.some(x => x.label === '4 מראה'), true);
+        r.map(x => x.label), ['4 מ״מ מראה', '6 מ״מ שקוף', '8 מ״מ חלבי', '8 מ״מ שקוף']);
+  check('types present in the queue carry their count', r.find(x => x.label === '8 מ״מ שקוף').count, 2);
+  check('types not in the queue are offered without a "(0)"', r.find(x => x.label === '6 מ״מ שקוף').count, undefined);
+  check('a type found only on an order item is still offered', r.some(x => x.label === '4 מ״מ מראה'), true);
   // בלי קטלוג, פריט שיש לו רק מק"ט אינו ניתן לפענוח — נשאר מה שעל הפריט
   check('an empty catalog falls back to what the queue items carry',
-        JSON.parse(JSON.stringify(lgGlassTypesWithCatalog(orders, {}))).map(x => x.label), ['4 מראה']);
+        JSON.parse(JSON.stringify(lgGlassTypesWithCatalog(orders, {}))).map(x => x.label), ['4 מ״מ מראה']);
 
   const ADMIN = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
   check('the sketch queue fills its glass filter from the catalog',
