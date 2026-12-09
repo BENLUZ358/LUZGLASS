@@ -10,11 +10,13 @@
 
 //  הצורות (בן, 9/12): מלבן, עגולה, אובלית + 37 המראות הצורתיות של זגאגי (mirala-shapes.js). w0/h0 = מידת המקור בס"מ
 const _ZS = (typeof module !== 'undefined' && module.exports) ? require('./mirala-shapes.js').MIRALA_ZSHAPES : MIRALA_ZSHAPES;
+//  שמות לצורות של זגאגי, לפי המספר בשרטוט Mirors.dwg (בן אישר, 9/12). המספר נשאר בציור למפעל
+const MIRALA_ZNAMES = ['גל', 'ענן', 'עלה', 'חלוק', 'שעועית', 'דיונה', 'נחל', 'טיפה', 'נוצה', 'אבן', 'ענף', 'סירה', 'כינור', 'צדף', 'קנה', 'שיבולת', 'להבה', 'בובה', 'סלע', 'כרית', 'שקד', 'שיח', 'בועה', 'ברוש', 'גביש', 'ירח', 'כנף', 'שמש', 'כד', 'גבעול', 'זית', 'גבעה', 'אגס', 'שער', 'מגילה', 'אי', 'פעמון'];
 const MIRALA_SHAPES = [
   { id: 'rect', nm: 'מלבן', kind: 'rect', one: false },
   { id: 'round', nm: 'עגולה', kind: 'shape', one: true },
   { id: 'oval', nm: 'אובלית', kind: 'shape', one: false },
-].concat(_ZS.map(z => ({ id: z.id, nm: 'צורתית ' + z.n, kind: 'shape', one: false, w0: Math.round(z.bw / 10), h0: Math.round(z.bh / 10) })));
+].concat(_ZS.map(z => ({ id: z.id, nm: MIRALA_ZNAMES[z.n - 1] || 'צורתית ' + z.n, n: z.n, kind: 'shape', one: false, w0: Math.round(z.bw / 10), h0: Math.round(z.bh / 10) })));
 const MIRALA_TBL_SHAPES = { rect: { nm: 'מלבן', one: false }, oval: { nm: 'אובלי', one: false }, round: { nm: 'עגול', one: true } };
 
 function _mShape(id) { return MIRALA_SHAPES.find(s => s.id === id) || null; }

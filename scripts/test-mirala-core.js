@@ -49,5 +49,7 @@ check('C16 unknown table sku refused', C.miralaCartCheck([tbl({ sku: 'NOPE' })],
   const d = C.miralaPath('z01', 154, 70), nums = d.match(/-?[\d.]+/g).map(Number), xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2);
   check('C21 ZGAGI path fits the box', [d[0], d.slice(-1), Math.min(...xs) >= 0, Math.max(...xs) <= 154, Math.min(...ys) >= 0, Math.max(...ys) <= 70, Math.round(Math.max(...xs)), Math.round(Math.max(...ys))], ['M', 'Z', true, true, true, true, 154, 70]);
   check('C22 ZGAGI shape priced at the shape price', r2(C.miralaPrice(mir({ shape: 'z05' }), prices, settings).total), r2(0.54 * 650));
-  check('C23 unknown shape refused', C.miralaSizeCheck(mir({ shape: 'arch' }), settings).ok, false); }
+  check('C23 unknown shape refused', C.miralaSizeCheck(mir({ shape: 'arch' }), settings).ok, false);
+  const nm = id => C.MIRALA_SHAPES.find(s => s.id === id).nm, zn = C.MIRALA_SHAPES.filter(s => /^z/.test(s.id)).map(s => s.nm);
+  check('C24 shapes have names (Ben 9/12), each once', [nm('z01'), nm('z02'), nm('z05'), nm('z37'), new Set(zn).size, zn.some(n => /צורתית/.test(n))], ['גל', 'ענן', 'שעועית', 'פעמון', 37, false]); }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

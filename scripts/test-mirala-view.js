@@ -14,7 +14,7 @@ const mir = o => Object.assign({ type: 'mir', shape: 'rect', w: 60, h: 90, thick
   check('V2 round = diameter both ways', [C.miralaViewPayload(mir({ shape: 'round', w: 70, h: 0 })).mirror.widthMm, C.miralaViewPayload(mir({ shape: 'round', w: 70, h: 0 })).mirror.heightMm], [700, 700]);
   check('V3 tall mirror stands near the floor', C.miralaViewPayload(mir({ w: 60, h: 180 })).mirror.mountHeightMm < 200, true);
   const z = C.miralaViewPayload(mir({ shape: 'z05', w: 90, h: 76 })), zf = C.miralaViewPayload(mir({ shape: 'z05', w: 90, h: 76, flip: true }));
-  check('V4 ZGAGI shape goes as its contour, flipped when asked', [z.mirror.shape, z.mirror.template.name, zf.mirror.template.points[0].x === z.mirror.template.baseWidthMm - z.mirror.template.points[0].x], ['contour', 'צורתית 5', true]);
+  check('V4 ZGAGI shape goes as its contour, flipped when asked', [z.mirror.shape, z.mirror.template.name, zf.mirror.template.points[0].x === z.mirror.template.baseWidthMm - z.mirror.template.points[0].x], ['contour', 'שעועית', true]);
   const bad = [];
   for (const s of C.MIRALA_SHAPES) for (const flip of [false, true]) for (const [w, h] of [[60, 90], [200, 100], [40, 220]]) {
     const res = ok(C.miralaViewPayload(mir({ shape: s.id, w, h: s.one ? w : h, flip, led: flip })));

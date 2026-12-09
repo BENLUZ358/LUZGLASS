@@ -52,7 +52,7 @@ function lgMiralaSketchRow(it, names) {
   if (it.type === 'mir') {
     //  צורת זגאגי (בן, 9/12): הפוכה בכותרת, מבט מלפנים, קובץ הדגם, מידת המקור והמתיחה בכל כיוון (מועצה, 9/12)
     const z = ZS.find(q => q.id === it.shape), f = v => (Math.round(v * 100) / 100).toFixed(2);
-    const zl = !z ? [] : [`דגם: ${SH[it.shape]} (Mirors.dwg) · מקור ${z.bw} × ${z.bh} מ"מ`, 'מבט מלפנים (הצד של המראה)',
+    const zl = !z ? [] : [`דגם: ${SH[it.shape]} (צורתית ${z.n}, Mirors.dwg) · מקור ${z.bw} × ${z.bh} מ"מ`, 'מבט מלפנים (הצד של המראה)',
       ...(Math.abs(it.w * 10 / z.bw - 1) > 0.01 || Math.abs(it.h * 10 / z.bh - 1) > 0.01
         ? [`מתיחה: רוחב ×${f(it.w * 10 / z.bw)}, גובה ×${f(it.h * 10 / z.bh)} — לא הגדלה אחידה`] : [])];
     return { title: 'מראה ' + (SH[it.shape] || it.shape) + (z && it.flip ? ' — הפוכה' : ''), shape: it.shape, w: it.w, h: it.h, flip: !!it.flip, round: it.shape === 'round',
