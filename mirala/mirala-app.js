@@ -11,8 +11,13 @@ const Q = new URLSearchParams(location.search), PREVIEW = Q.get('preview') || ''
 const API = (a, extra) => '/api/mirala?a=' + a + (PREVIEW ? '&preview=' + encodeURIComponent(PREVIEW) : '') + (extra || '');
 
 let CAT = null, PR = {}, ST = {};
-const DS = { arch: 'רוחב וגובה', pebble: 'רוחב וגובה', round: 'קוטר בלבד', capsule: 'רוחב וגובה', oval: 'רוחב וגובה', rect: 'רוחב וגובה' };
-const SHAPES = MIRALA_SHAPES.map(s => Object.assign({ ds: DS[s.id] || '' }, s));
+const DS = { round: 'קוטר בלבד' };
+const SHAPES = MIRALA_SHAPES.map(s => Object.assign({ ds: DS[s.id] || 'רוחב וגובה' }, s));
+const FEATURED = ['rect', 'round', 'oval', 'z34', 'z36', 'z33'];   //  בבית — 6 בלבד; כל ה-40 בעמוד המראות
+//  יחס רוחב/גובה לתמונה קטנה: צורות זגאגי לפי הדגם, השאר 60×90
+const ratioOf = s => s.one ? 1 : s.w0 ? s.w0 / s.h0 : 60 / 90;
+function thumb(s, box, o) { const r = ratioOf(s), w = r >= box[0] / box[1] ? box[0] : Math.round(box[1] * r), h = r >= box[0] / box[1] ? Math.round(box[0] / r) : box[1];
+  return mirSvg(s.id, w, h, Object.assign({ shadow: false }, o)); }
 const sh = id => SHAPES.find(s => s.id === id) || SHAPES[0];
 
 //  צבע לדוגמה לפי שם הזכוכית (משוער — "הצבע במסך משוער")
@@ -29,7 +34,7 @@ const isLac = g => g && /לקובל/.test(g.nm || '');
 const glassOf = sku => ((CAT && CAT.tblGlass) || []).find(g => g.sku === sku);
 
 // ===== מצב =====
-const S = { shape: 'arch', w: 0, h: 0, thick: 5, hang: 'glue', led: false, install: false, step: 0, flip: false, hole: false, adv: false };
+const S = { shape: 'rect', w: 0, h: 0, thick: 5, hang: 'glue', led: false, install: false, step: 0, flip: false, hole: false, adv: false };
 const T = { sku: '', lac: 0, shape: 'rect', w: 120, h: 70, corners: false, temp: true, under: 'legs', install: false, step: 0 };
 let CART = [];
 try { CART = JSON.parse(localStorage.getItem('miralaCart') || '[]'); if (!Array.isArray(CART)) CART = []; } catch (e) { CART = []; }
@@ -110,12 +115,12 @@ function showBar(tot, sub, next, onNext, onBack) {
 function hideBar() { bar.classList.remove('on'); document.body.classList.remove('has-pbar'); }
 
 // ===== בית + קולקציה =====
-function fromPrice(s) { const w = s.one ? 50 : 60, h = s.one ? 50 : 90, p = priceOf({ type: 'mir', shape: s.id, w, h, thick: 5, hang: 'glue' });
+function fromPrice(s) { const r = ratioOf(s), w = s.one ? 50 : r >= 1 ? 90 : Math.round(90 * r * 2) / 2, h = s.one ? 50 : r >= 1 ? Math.round(90 / r * 2) / 2 : 90, p = priceOf({ type: 'mir', shape: s.id, w, h, thick: 5, hang: 'glue' });
   return `${s.one ? 'קוטר ' + w : w + '×' + h} ${p ? 'מ-<b style="color:var(--ink)">' + fmt(p.total) + '</b>' : ''}`; }
 function renderHome() {
-  $('heroArt').innerHTML = `<div style="display:flex;align-items:flex-end;gap:22px">${mirSvg('arch', 110, 190)}${person(150)}${mirSvg('pebble', 100, 130)}</div>`;
-  $('homeShapes').innerHTML = SHAPES.map(s => `<a class="card pcard" href="#cfg" data-shape="${s.id}"><div class="im">${mirSvg(s.id, s.one ? 100 : 80, s.one ? 100 : 130, { shadow: false })}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${fromPrice(s)}</div></div></a>`).join('');
-  $('tileMirror').innerHTML = mirSvg('arch', 40, 60, { shadow: false });
+  $('heroArt').innerHTML = `<div style="display:flex;align-items:flex-end;gap:22px">${mirSvg('z34', 95, 190)}${person(150)}${mirSvg('z36', 120, 130)}</div>`;
+  $('homeShapes').innerHTML = FEATURED.map(sh).map(s => `<a class="card pcard" href="#cfg" data-shape="${s.id}"><div class="im">${thumb(s, [100, 130])}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${fromPrice(s)}</div></div></a>`).join('');
+  $('tileMirror').innerHTML = mirSvg('z34', 30, 60, { shadow: false });
   $('tileTable').innerHTML = `<svg width="70" height="40" aria-hidden="true"><rect x="2" y="6" width="66" height="22" rx="11" fill="#9AA7AD" opacity=".6"/></svg>`;
   const ld = ST.lead || {};
   const st = document.querySelector('#s-home .steps .step:last-child span');
@@ -123,14 +128,17 @@ function renderHome() {
 }
 function renderMirrors(f = 'all') {
   const list = SHAPES.filter(s => f === 'all' || (f === 'shape' && s.kind === 'shape') || (f === 'rect' && s.kind === 'rect') || f === 'float');
-  $('mirGrid').innerHTML = list.map(s => `<a class="card gcard" href="#cfg" data-shape="${s.id}" ${f === 'float' ? 'data-float="1"' : ''}><div class="im">${s.id === 'arch' ? '<span class="tag">הכי נמכרת</span>' : ''}${mirSvg(s.id, s.one ? 110 : 90, s.one ? 110 : 150, { shadow: false })}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${fromPrice(s)}</div></div></a>`).join('');
+  $('mirGrid').innerHTML = list.map(s => `<a class="card gcard" href="#cfg" data-shape="${s.id}" ${f === 'float' ? 'data-float="1"' : ''}><div class="im">${thumb(s, [130, 150])}</div><div class="tx"><div class="nm">${s.nm}</div><div class="pr">${fromPrice(s)}</div></div></a>`).join('');
 }
 document.addEventListener('click', e => {
   const c = e.target.closest('.chip'); if (c) { document.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === c)); renderMirrors(c.dataset.f); return; }
-  const a = e.target.closest('[data-shape]'); if (a && a.tagName === 'A') { S.shape = a.dataset.shape; S.step = 1; if (a.dataset.float) S.hang = 'float'; }
+  const a = e.target.closest('[data-shape]'); if (a && a.tagName === 'A') { pickShape(a.dataset.shape); S.step = 1; if (a.dataset.float) S.hang = 'float'; }
 });
 
 // ===== מגדיר מראה =====
+//  צורת זגאגי: מידת הדגם נכנסת כהתחלה (בן, 9/12); מעבר בין צורות לא מוחק מידה שהלקוח הקליד
+function pickShape(id) { const was = sh(S.shape); S.shape = id; S.flip = false; const s = sh(id);
+  if (s.w0 && (!S.w || was.w0 && S.w === was.w0 && S.h === was.h0)) { S.w = s.w0; S.h = s.h0; } else if (s.one && S.w) S.h = S.w; }
 const STEPS = ['צורה', 'מידה', 'תליה ותוספות', 'סיכום'];
 function prog(el, lab, steps, i) {
   $(el).innerHTML = steps.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('');
@@ -175,11 +183,11 @@ function stepper(k, label, v, hint) {
 }
 function renderCfg() {
   gid = 0; prog('prog', 'progL', STEPS, S.step); drawMirror(); const b = $('stepBody'), s = sh(S.shape), lm = L();
-  if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${SHAPES.map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${mirSvg(x.id, x.one ? 46 : 38, x.one ? 46 : 58, { shadow: false })}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div>`;
+  if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${SHAPES.map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div>`;
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
     <div class="size" ${s.one ? 'style="grid-template-columns:1fr"' : ''}>${s.one ? stepper('w', 'קוטר', S.w, 'ס"מ · מקצה לקצה') : stepper('w', 'רוחב', S.w, 'ס"מ · מצד לצד') + stepper('h', 'גובה', S.h, 'ס"מ · מלמטה למעלה')}</div>
     <div class="err" id="sErr" role="alert">צריך מידה בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ. למידה אחרת — <a href="#" data-wa>כתבו לנו</a>.</div>
-    ${S.shape === 'pebble' ? `<button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>` : ''}
+    ${s.w0 ? `<div class="sub">מידת הדגם: ${s.w0} × ${s.h0} ס"מ — אפשר לשנות לכל רוחב וגובה, הצורה נמתחת בהתאם.</div><button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>` : ''}
     <div class="tip"><svg class="ic"><use href="#i-ruler"/></svg><div><b>לפני שמקלידים:</b> בגומחה הורידו 1 ס"מ. אפשר חצאי ס"מ (60.5). <a href="#help">איך מודדים</a><br><b>לא בטוחים?</b> אחרי ההזמנה נבדוק איתכם בוואטסאפ לפני שחותכים.</div></div>
     <div class="q" style="font-size:19px">צריך חור לשקע או לברז?</div><div class="shapes" style="grid-template-columns:1fr 1fr">
       <button class="opt ${!S.hole ? 'on' : ''}" data-hole="0"><div class="nm">לא</div></button><button class="opt ${S.hole ? 'on' : ''}" data-hole="1"><div class="nm">כן</div><div class="ds">נשלח הצעת מחיר</div></button></div>
@@ -223,7 +231,7 @@ function openSheet(d) { $('shD').textContent = d; $('sheet').classList.add('on')
 function closeSheet() { $('sheet').classList.remove('on'); $('scrim').classList.remove('on'); }
 document.addEventListener('click', e => { if (e.target.id === 'scrim' || e.target.closest('[data-close]')) { if (e.target.closest('[data-more]')) location.hash = 'mirrors'; closeSheet(); } });
 $('s-cfg').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return;
-  if (t.dataset.pick) { S.shape = t.dataset.pick; S.flip = false; renderCfg(); }
+  if (t.dataset.pick) { pickShape(t.dataset.pick); renderCfg(); }
   if (t.dataset.flip) { S.flip = !S.flip; drawMirror(); }
   if (t.dataset.hole) { S.hole = t.dataset.hole === '1'; renderCfg(); }
   if (t.dataset.adv) { S.adv = true; renderCfg(); }

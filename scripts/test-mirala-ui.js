@@ -114,5 +114,15 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   w.localStorage.setItem('miralaCart', JSON.stringify([{ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }]));
   await nav(w, 'home'); await nav(w, 'status/' + TK); await tick(60);
   check('U10 site closed: tracking still shows the order, cart emptied', [$(w, '#s-status').classList.contains('on'), /M-1501/.test($(w, '#stHead').textContent), JSON.parse(w.localStorage.getItem('miralaCart') || '[]').length], [true, true, 0]);
+  //  U11–U13 — הצורות של זגאגי (בן, 9/12)
+  w = await open(catalog());
+  check('U11a home shows 6 featured shapes, gallery all 40', [w.document.querySelectorAll('#homeShapes .card').length, w.document.querySelectorAll('#mirGrid .card').length], [6, 40]);
+  const zsvg = $(w, '#mirGrid [data-shape="z01"] svg'), ratio = (zsvg.getAttribute('width') - 12) / (zsvg.getAttribute('height') - 12);
+  check('U11b ZGAGI thumbnail keeps the model proportions (154×70)', Math.abs(ratio - 154 / 70) < 0.1, true);
+  $(w, '#mirGrid [data-shape="z01"]').dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await nav(w, 'cfg');
+  check('U12 picking a ZGAGI shape fills its model size, which can be changed', [$(w, '#in-w').value, $(w, '#in-h').value, /154 × 70/.test($(w, '#stepBody').textContent)], ['154', '70', true]);
+  check('U13 ZGAGI shape can be flipped', !!$(w, '[data-flip]'), true);
+  w.eval(`Object.assign(S,{shape:'rect',w:60,h:90,step:1})`); await nav(w, 'home'); await nav(w, 'cfg');
+  check('U13b rectangle has no flip', !!$(w, '[data-flip]'), false);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

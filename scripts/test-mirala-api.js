@@ -139,6 +139,9 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   const hs = require('fs').readFileSync(require('path').join(__dirname, '..', 'api', 'hashavshevet-order.js'), 'utf8');
   check('F8 site orders are held back from Hashavshevet (invoice by hand until the accountant decides)', hs.indexOf("code: 'mirala-manual'") > 0 && hs.indexOf("code: 'mirala-manual'") < hs.indexOf('const accountKey = await pickAccountKey'), true);
   check('F9 drawing sizes in mm', require('../api/_mirala-sketch.js').lgMiralaSketchRow({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }, {}).lines[0], 'מידה: 600 × 900 מ"מ');
+  { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }, {});
+    const png = await SK.lgMiralaSketch({ title: 'בדיקה', sub: '' }, [row]);
+    check('F10 ZGAGI shape: drawing named like the model, flipped noted, picture made', [row.title, row.lines.includes('הצורה הפוכה'), String(png).startsWith('data:image/png') && png.length > 5000], ['מראה צורתית 5', true, true]); }
 
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
