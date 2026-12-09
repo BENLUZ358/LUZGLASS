@@ -124,23 +124,29 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   check('U13 ZGAGI shape can be flipped', !!$(w, '[data-flip]'), true);
   w.eval(`Object.assign(S,{shape:'rect',w:60,h:90,step:1})`); await nav(w, 'home'); await nav(w, 'cfg');
   check('U13b rectangle has no flip', !!$(w, '[data-flip]'), false);
-  //  U14–U16 — הדמיה בחדר (בן, 9/12): כפתור רק עם מידה, נטען רק בלחיצה, מציג תמונה, נסגר
+  //  U14–U16 — הדמיה חיה כמו בזגאגי (בן, 9/12): בתוך המגדיר, מתעדכנת לבד בכל שינוי, בלי כפתור
   w = await open(catalog());
   const calls = []; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
   w.MiralaView = { render: async (it, o) => { calls.push([it.shape, it.w, it.h, it.flip, o.view]); return new w.Blob(['x']); } };
-  w.eval(`Object.assign(S,{shape:'oval',w:0,h:0,step:1})`); await nav(w, 'cfg');
-  check('U14a no room view before there is a size', $(w, '#v3dBtn').hidden, true);
-  typeIn(w, 'in-w', '60'); typeIn(w, 'in-h', '90');
-  check('U14b room view button appears with a size', $(w, '#v3dBtn').hidden, false);
-  $(w, '#v3dBtn').click(); await tick(30);
-  check('U15 opens the window, draws this mirror from the side, shows the picture', [$(w, '#v3d').hidden, calls[0], $(w, '#v3dImg').hidden, $(w, '#v3dImg').getAttribute('src')], [false, ['oval', 60, 90, false, 'angle'], false, 'blob:x']);
-  $(w, '[data-v3d="front"]').click(); await tick(30);
-  check('U15b "מלפנים" redraws from the front', calls[1] && calls[1][4], 'front');
+  w.eval(`Object.assign(S,{shape:'oval',w:0,h:0,step:1})`); await nav(w, 'cfg'); await tick(450);
+  check('U14a no size → simple drawing, no 3D yet, no extra button', [calls.length, $(w, '#draw').classList.contains('real'), !!$(w, '#v3dBtn')], [0, false, false]);
+  typeIn(w, 'in-w', '60'); typeIn(w, 'in-h', '9'); typeIn(w, 'in-h', '90'); await tick(450);
+  check('U14b size typed → one 3D picture of this mirror from the side, shown in place', [calls.length, calls[0], $(w, '#draw').classList.contains('real'), $(w, '#v3lImg').getAttribute('src'), $(w, '#v3lImg').hidden], [1, ['oval', 60, 90, false, 'angle'], true, 'blob:x', false]);
+  $(w, '[data-v3d="front"]').click(); await tick(450);
+  check('U15a "מלפנים" redraws from the front', calls[1] && calls[1][4], 'front');
+  typeIn(w, 'in-w', '70'); await tick(450);
+  check('U15b changing the size redraws by itself', calls[2] && calls[2].slice(1, 3), [70, 90]);
+  const n = calls.length; await nav(w, 'home'); await nav(w, 'cfg'); await tick(450);
+  check('U15c nothing changed → no new drawing', calls.length, n);
+  $(w, '#v3lImg').click(); await tick();
+  check('U15d tap the picture → big view of the same picture', [$(w, '#v3d').hidden, $(w, '#v3dImg').getAttribute('src')], [false, 'blob:x']);
   w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await tick();
-  check('U16a Escape closes it', $(w, '#v3d').hidden, true);
-  w.MiralaView = { render: async () => { throw new Error('webgl'); } };
-  $(w, '#v3dBtn').click(); await tick(30);
-  check('U16b no 3D on the device → plain message, no picture', [$(w, '#v3dImg').hidden, /לא הצלחנו/.test($(w, '#v3dMsg').textContent)], [true, true]);
+  check('U15e Escape closes the big view', $(w, '#v3d').hidden, true);
+  let tries = 0; w.MiralaView = { render: async () => { tries++; throw new Error('webgl'); } };
+  typeIn(w, 'in-w', '80'); await tick(450);
+  check('U16a no 3D on the device → back to the simple drawing + short note', [$(w, '#draw').classList.contains('real'), /לא נתמכת/.test($(w, '#v3lNote').textContent), $(w, '#v3lNote').hidden], [false, true, false]);
+  typeIn(w, 'in-w', '90'); await tick(450);
+  check('U16b it does not keep trying on that device', tries, 1);
   //  U17–U22 — תיקוני סקירה ומועצה (9/12)
   w = await open(catalog(), null, JSON.stringify([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, { type: 'mir', shape: 'z05', w: 90, h: 76, thick: 5, hang: 'glue', flip: true }]));
   await nav(w, 'cart'); const ct = $(w, '#s-cart').textContent;
@@ -155,7 +161,7 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   check('U20b far from the model ratio → stretch note', !!$(w, '#stretchNote:not([hidden])'), true);
   check('U21 shaped mirror price says it is by the surrounding rectangle', /המלבן/.test($(w, '#stepBody').textContent), true);
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.MiralaView = { render: async () => new w.Blob(['x']) };
-  $(w, '#v3dBtn').click(); await tick(30); await nav(w, 'home');
+  await tick(450); $(w, '#v3lImg').click(); await tick(); await nav(w, 'home');
   check('U22 leaving the screen (back button) closes the room view', [$(w, '#v3d').hidden, w.document.body.style.overflow], [true, '']);
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

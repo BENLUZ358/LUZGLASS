@@ -185,17 +185,21 @@ body.focus .fab{display:none}
 .fe{color:var(--bad);font-size:14px;margin-top:4px;display:none}.fe.on{display:block}
 .in2 input.bad{border-color:var(--bad)}
 .box{background:var(--muted);border-radius:var(--r-sm);padding:10px 14px;font-size:14px;color:var(--ink2);margin-top:8px}
-.v3dbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:10px 0 2px;border:1.5px solid var(--line, #E4DCCD);border-radius:999px;background:var(--surface);color:var(--ink);font-weight:700;font-size:16px}
-.v3dbtn .ic{width:20px;height:20px}
-.v3dbtn[hidden],.v3d[hidden],#v3dImg[hidden],.v3d-msg[hidden]{display:none}
+.d2{position:absolute;inset:0}
+.draw.real{height:auto;max-height:62dvh;padding:0;background:#E6E2DA}.draw.real .d2{visibility:hidden}
+#v3lImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;cursor:zoom-in;transition:opacity .2s}
+.draw.busy #v3lImg{opacity:.55}
+.v3l-st{position:absolute;top:10px;inset-inline-start:10px;background:rgba(255,255,255,.92);color:var(--ink2);font-size:13px;font-weight:700;padding:5px 12px;border-radius:999px;box-shadow:0 1px 4px rgba(28,25,23,.12)}
+.v3l-note{font-size:13px;color:var(--ink2);margin:6px 2px 0}
+#v3lImg[hidden],.v3l-st[hidden],.v3l-note[hidden],.v3d-seg[hidden]{display:none}
+.v3d[hidden]{display:none}
 .v3d{position:fixed;inset:0;z-index:80;background:rgba(28,25,23,.55);display:flex;align-items:flex-end;justify-content:center}
 .v3d-in{background:var(--surface);width:100%;max-width:720px;max-height:100dvh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
 @media (min-width:760px){.v3d{align-items:center}.v3d-in{border-radius:24px}}
 .v3d-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.v3d-hd h3{font-size:21px}
 .v3d-x{width:44px;height:44px;border-radius:50%;font-size:18px;background:var(--bg, #FAF7F2)}
 .v3d-pic{position:relative;background:#E6E2DA;border-radius:16px;overflow:hidden;min-height:240px;display:flex;align-items:center;justify-content:center}
-#v3dImg{display:block;width:100%;height:auto;max-height:70dvh;object-fit:contain}
-.v3d-msg{padding:30px 20px;text-align:center;color:var(--ink2);font-weight:600}
+#v3dImg{display:block;width:100%;height:auto;max-height:80dvh;object-fit:contain}
 .v3d-seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 4px;background:var(--bg, #FAF7F2);padding:4px;border-radius:999px}
 .v3d-seg button{min-height:44px;border-radius:999px;font-weight:700;color:var(--ink2)}
 .v3d-seg button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 4px rgba(28,25,23,.12)}
@@ -310,8 +314,9 @@ body.has-pbar .fab{display:none}
 <!-- ========== MIRROR CONFIGURATOR ========== -->
 <section class="scr" id="s-cfg"><div class="wrap">
   <div class="cfg-top"><div class="prog" id="prog"></div><div class="prog-l" id="progL"></div></div>
-  <div class="draw" id="draw"><div class="floor"></div></div>
-  <button class="v3dbtn" id="v3dBtn" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13M3 21h18M9 21v-6h6v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>איך זה ייראה בחדר</button>
+  <div class="draw" id="draw"><div class="d2" id="d2"><div class="floor"></div></div><img id="v3lImg" alt="" hidden><div class="v3l-st" id="v3lSt" role="status" hidden></div></div>
+  <div class="v3d-seg" id="v3lBar" role="group" aria-label="זווית ההדמיה" hidden><button data-v3d="angle" class="on">מהצד</button><button data-v3d="front">מלפנים</button></div>
+  <p class="v3l-note" id="v3lNote" hidden></p>
   <div id="stepBody"></div>
 </div></section>
 
@@ -407,8 +412,7 @@ body.has-pbar .fab{display:none}
 <div class="v3d" id="v3d" role="dialog" aria-modal="true" aria-labelledby="v3dT" hidden>
   <div class="v3d-in">
     <div class="v3d-hd"><h3 id="v3dT">המראה שלכם בחדר</h3><button class="v3d-x" id="v3dClose" aria-label="סגירה">✕</button></div>
-    <div class="v3d-pic"><img id="v3dImg" alt="" hidden><div class="v3d-msg" id="v3dMsg" role="status"></div></div>
-    <div class="v3d-seg" role="group" aria-label="זווית"><button data-v3d="angle" class="on">מהצד</button><button data-v3d="front">מלפנים</button></div>
+    <div class="v3d-pic"><img id="v3dImg" alt=""></div>
     <p class="note">להמחשה בלבד: הגודל ביחס לחדר לפי המידה שבחרתם; החדר, האור והצבעים לדוגמה.</p>
   </div>
 </div>
@@ -435,7 +439,7 @@ body.has-pbar .fab{display:none}
 </svg>
 
 <script src="/mirala-shapes.js?v=20261209a"></script>
-<script src="/mirala-core.js?v=20261209a"></script>
-<script src="mirala-app.js?v=20261209b"></script>
+<script src="/mirala-core.js?v=20261209c"></script>
+<script src="mirala-app.js?v=20261209c"></script>
 </body>
 </html>
