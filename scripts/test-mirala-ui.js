@@ -233,5 +233,15 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
     check('U38c one tap fixes it to centimetres, price back', [w.eval('S.w'), w.eval('S.h'), $(w, '#in-w').value, $(w, '#pTot').textContent !== '—', !!$(w, '[data-mm]')], [70, 150, '70', true, false]);
     typeIn(w, 'in-w', '5000');
     check('U38d not a millimetre size (÷10 still too big) → no offer', !!$(w, '[data-mm]'), false); }
+  //  U39–U42 — מעבר על כל המסכים (בן 9/12: "שלא חסר כלום בתצוגה")
+  { w = await open(catalog()); w.eval(`Object.assign(S,{shape:'oval',w:0,h:0,step:3})`); await nav(w, 'home'); await nav(w, 'cfg');
+    check('U39 quote never shows 0×0 — no size sends back to the size step', [w.eval('S.step'), /0×0/.test($(w, '#stepBody').textContent)], [1, false]);
+    w = await open(catalog(), undefined, '[]'); await nav(w, 'checkout');
+    check('U40 empty cart → checkout goes back to the cart', w.location.hash, '#cart');
+    const off = Object.assign({}, settings, { ship: { delivery: false, pickup: true, zones: settings.ship.zones } });
+    w = await open(catalog({ settings: off }), undefined, JSON.stringify([{ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue', price: 1 }])); await nav(w, 'checkout');
+    check('U41 pickup → summary line says pickup, not "משלוח"', /איסוף עצמי/.test($(w, '#coSum').textContent) && !/משלוח/.test($(w, '#coSum').textContent), true);
+    await nav(w, 'home');
+    check('U42 no delivery → home text does not promise "מביאים"', [/מביאים/.test($(w, '#s-home .hero p').textContent), /אוספים מהמפעל/.test($(w, '#s-home .hero p').textContent)], [false, true]); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

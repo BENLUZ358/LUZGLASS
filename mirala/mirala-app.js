@@ -130,6 +130,7 @@ function renderHome() {
   //  משלוח עם מתג (בן, 9/12): הטקסטים מההגדרות, לא "משלוח לכל המרכז" קבוע
   const zn = ((ST.ship || {}).zones || []).map(z => z.name).filter(Boolean);
   $('heroEye').textContent = delOn() ? 'ישר מהמפעל · משלוח ל' + (zn.length ? zn.join(', ') : 'אזורים נבחרים') : 'ישר מהמפעל · איסוף עצמי מהמפעל · משלוחים בקרוב';
+  const hp = document.querySelector('#s-home .hero p'); if (hp) hp.textContent = 'בוחרים צורה, מקלידים מידה, רואים מחיר מיד. אנחנו חותכים ומלטשים' + (delOn() ? ' ומביאים אליכם.' : ', ואתם אוספים מהמפעל.');
   if (st) st.textContent = `מוכן תוך ${ld.cut || 2}–${ld.temp || 5} ימי עסקים${delOn() ? ', משלוח יום–יומיים אחרי' : ', איסוף עצמי מהמפעל'}. עדכונים בוואטסאפ.`;
 }
 function renderMirrors(f = 'all') {
@@ -250,6 +251,7 @@ function cfgFix() {
 function renderCfg() {
   if (ROUTE_ARG && cfgFromCode(ROUTE_ARG)) { ROUTE_ARG = ''; history.replaceState(null, '', '#cfg'); }
   cfgFix();
+  if (S.step > 1 && !(hasSize() && sizeValid())) S.step = 1;   //  בלי מידה תקינה אין תליה/הצעה (לא 0×0)
   gid = 0; prog('prog', 'progL', STEPS, S.step); drawMirror(); const b = $('stepBody'), s = sh(S.shape), lm = L();
   if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${[...new Set([...(sh(S.shape).nm === 'דגם שהוסר' ? [] : [S.shape]), ...FEATURED])].map(sh).map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div><a class="linkbtn" href="#mirrors" style="display:block;text-align:center">כל הצורות (${SHAPES.length}) ←</a>`;
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
@@ -457,6 +459,7 @@ let SHIP = 'delivery', RECHECK = false, BIZ = false, PAYING = false;
 const shipCfg = () => Object.assign({ pickup: true, zones: [] }, ST.ship || {});
 function shipNow() { return { kind: SHIP, city: $('cCity').value.trim(), street: $('cAddr').value.trim(), floor: $('cFloor').value.trim(), lift: $('cLift').value.trim() }; }
 function renderCo() {
+  if (!CART.length) { location.hash = 'cart'; return; }   //  סל ריק — אין מה לשלם
   repriceCart();
   const cfg = shipCfg(), inst = CART.some(c => c.install), zp = (cfg.zones || []).map(z => Number(z.price) || 0), dOn = delOn();
   if (!cfg.pickup && SHIP === 'pickup') SHIP = 'delivery';
@@ -474,7 +477,7 @@ function renderCo() {
      ${big > 150 ? `<div class="box">מראה של ${big} ס"מ — צריך רכב מתאים (מסחרי או גגון) ושני אנשים. הביאו שמיכה לעטיפה.</div>` : ''}</span><span class="pr">חינם</span></button>` : ''}
    ${!dOn && cfg.pickup === false ? '<div class="tip"><div>כרגע אין משלוח ואין איסוף — <a href="#" data-wa>כתבו לנו בוואטסאפ</a>.</div></div>' : ''}`;
   $('addrF').style.display = SHIP === 'delivery' ? '' : 'none';
-  $('coSum').innerHTML = `<div class="ln"><span>מוצרים (${CART.length})</span><b>${fmt(cartTotal())}</b></div><div class="ln"><span>משלוח</span><b>${SHIP === 'pickup' ? 'חינם' : shipP ? fmt(shipP) : '—'}</b></div><div class="ln tot"><span>לתשלום</span><span>${fmt(cartTotal() + shipP)}</span></div>`;
+  $('coSum').innerHTML = `<div class="ln"><span>מוצרים (${CART.length})</span><b>${fmt(cartTotal())}</b></div><div class="ln"><span>${SHIP === 'pickup' ? 'איסוף עצמי' : 'משלוח'}</span><b>${SHIP === 'pickup' ? 'חינם' : shipP ? fmt(shipP) : '—'}</b></div><div class="ln tot"><span>לתשלום</span><span>${fmt(cartTotal() + shipP)}</span></div>`;
   const rc = $('recheck'); rc.classList.toggle('on', RECHECK); rc.setAttribute('aria-checked', RECHECK);
   const bz = $('biz'); bz.classList.toggle('on', BIZ); bz.setAttribute('role', 'checkbox'); bz.setAttribute('aria-checked', BIZ);
   $('bizF').hidden = !BIZ;
