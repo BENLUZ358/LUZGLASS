@@ -12,11 +12,11 @@ const settings = { on: true, ledOn: false, floatM2: 120, ledM2: 300, install: 25
   limits: { min: 10, maxW: 320, maxH: 222, floatMaxKg: 35 }, lead: { cut: 2, shape: 4, temp: 5, floatExtra: 1 },
   ship: { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['תל אביב', 'רמת גן'] }] }, lacobel: [{ code: 'L1', name: 'שחור', hex: '#000' }],
   mirSku: { 4: '4MIRM', 5: '5MIRM', 6: '6MIRM' } };
-const mir = o => Object.assign({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue', led: false, install: false }, o);
+const mir = o => Object.assign({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue', led: false, install: false }, o);
 const tbl = o => Object.assign({ type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, corners: false, temp: true, under: 'legs' }, o);
 
 const p1 = C.miralaPrice(mir(), prices, settings);
-check('C1 arch 60x90 5mm glued = 0.54 m2 × shape price', [r2(p1.m2), r2(p1.total)], [0.54, r2(0.54 * 650)]);
+check('C1 oval 60x90 5mm glued = 0.54 m2 × shape price', [r2(p1.m2), r2(p1.total)], [0.54, r2(0.54 * 650)]);
 const p2 = C.miralaPrice(mir({ shape: 'rect', w: 30, h: 30 }), prices, settings);
 check('C2 rect 30x30 charged at 0.2 m2 minimum', [r2(p2.charged_m2), r2(p2.total)], [0.2, 90]);
 const p3 = C.miralaPrice(mir({ hang: 'float' }), prices, settings);
@@ -40,7 +40,14 @@ check('C15 weight 100x100x5 = 12.5 → 13kg', C.miralaWeight(100, 100, 5), 13);
 check('C16 unknown table sku refused', C.miralaCartCheck([tbl({ sku: 'NOPE' })], { kind: 'pickup' }, prices, settings).ok, false);
 
 { const z = { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['תל אביב יפו'] }] }, st = Object.assign({}, settings, { ship: z });
-  const ok = c => C.miralaCartCheck([{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }], { kind: 'delivery', city: c, street: 'x' }, prices, st).ok;
+  const ok = c => C.miralaCartCheck([{ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }], { kind: 'delivery', city: c, street: 'x' }, prices, st).ok;
   check('C17 city match ignores dashes, double spaces, quotes', [ok('תל-אביב יפו'), ok('  תל  אביב-יפו '), ok('חיפה')], [true, true, false]);
   check('C18 table shape from the object prototype is refused', C.miralaSizeCheck({ type: 'tbl', sku: 'x', shape: 'constructor', w: 100, h: 60, temp: true, under: 'legs' }, settings).ok, false); }
+{ const ids = C.MIRALA_SHAPES.map(s => s.id), z = C.MIRALA_SHAPES.find(s => s.id === 'z01');
+  check('C19 shapes = rect, round, oval + the 37 ZGAGI shapes (no arch/pebble/capsule)', [ids.slice(0, 3), ids.length, ids[3], ids[39], ['arch', 'pebble', 'capsule'].some(x => ids.includes(x))], [['rect', 'round', 'oval'], 40, 'z01', 'z37', false]);
+  check('C20 ZGAGI shape: shape price, not one-size, base size in cm', [z.kind, z.one, z.w0, z.h0], ['shape', false, 154, 70]);
+  const d = C.miralaPath('z01', 154, 70), nums = d.match(/-?[\d.]+/g).map(Number), xs = nums.filter((_, i) => i % 2 === 0), ys = nums.filter((_, i) => i % 2);
+  check('C21 ZGAGI path fits the box', [d[0], d.slice(-1), Math.min(...xs) >= 0, Math.max(...xs) <= 154, Math.min(...ys) >= 0, Math.max(...ys) <= 70, Math.round(Math.max(...xs)), Math.round(Math.max(...ys))], ['M', 'Z', true, true, true, true, 154, 70]);
+  check('C22 ZGAGI shape priced at the shape price', r2(C.miralaPrice(mir({ shape: 'z05' }), prices, settings).total), r2(0.54 * 650));
+  check('C23 unknown shape refused', C.miralaSizeCheck(mir({ shape: 'arch' }), settings).ok, false); }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

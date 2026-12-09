@@ -12,7 +12,7 @@ const d = A.miralaAdminDefaults();
 check('A0 defaults: site off, design numbers', [d.settings.on, d.prices.mir[5].rect, d.prices.mir[5].shape, d.settings.floatM2, d.settings.install], [false, 450, 650, 120, 250]);
 d.prices.tbl = { '08S': { plain: 380, temp: 520, shapeAdd: 15 } };
 d.settings.ship.zones = [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }];
-const cart = [{ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'float' }, { type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }];
+const cart = [{ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'float' }, { type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }];
 check('A1 defaults pass a sample cart', C.miralaCartCheck(cart, { kind: 'delivery', city: 'רמת גן' }, d.prices, d.settings).ok, true);
 check('A2 table rows: glass only, no Galina, no hardware, no inactive', A.miralaAdminTblRows(CAT).map(r => r.code), ['08S', '5MIRM']);
 check('A3 non-number price refused with Hebrew message', /מחיר/.test(A.miralaAdminValidate({ mir: { 5: { rect: 'abc', shape: 650 } }, tbl: {} }, d.settings).join(' ')), true);

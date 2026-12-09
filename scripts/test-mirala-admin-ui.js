@@ -17,7 +17,7 @@ const tick = () => new Promise(r => setTimeout(r, 20));
       lgJsStr: s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'"), lgRequireAuthAsync: async () => null,
       firebase: { auth: () => ({ currentUser: { email: 'admin@test' } }) }, confirm: () => true, scrollTo() {} });
     w.HTMLElement.prototype.scrollIntoView = function () {};
-    w.eval(read('pricelists-logic.js')); w.eval(read('mirala-core.js')); w.eval(read('mirala-admin.js'));
+    w.eval(read('pricelists-logic.js')); w.eval(read('mirala-shapes.js') + ';window.MIRALA_ZSHAPES=MIRALA_ZSHAPES;'); w.eval(read('mirala-core.js')); w.eval(read('mirala-admin.js'));
   } });
   const w = dom.window;
   w.eval(`CAT = [{ code: '08S', name: 'זכוכית 8', kind: 'glass' }, { code: '06GAL', name: 'גלינה 6', kind: 'glass' }]`);

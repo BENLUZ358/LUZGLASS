@@ -18,6 +18,7 @@
     { "source": "/api/user-pwstate", "destination": "/api/wa-inbound?user=pwstate" },
     { "source": "/api/mirala", "destination": "/api/wa-inbound?mirala=1" },
     { "source": "/mirala-core.js", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala-core.js" },
+    { "source": "/mirala-shapes.js", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala-shapes.js" },
     { "source": "/api/:path*", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/api/:path*" },
     { "source": "/:path*", "has": [{ "type": "host", "value": "(www\\.)?mirala\\.co\\.il" }], "destination": "/mirala/:path*" }
   ],

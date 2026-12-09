@@ -12,7 +12,7 @@ const settings = { on: true, previewKey: 'sod123', ledOn: false, floatM2: 120, l
   ship: { pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }] }, lacobel: [], tblSkus: { '08S': true, '06GAL': true }, mirSku: { 4: '4MIRM', 5: '5MIRM', 6: '6MIRM' } };
 const seed = () => fakeDb({ meta: { mirala: { prices, settings }, orderCounter: 1500 },
   skuCatalog: { a: { code: '08S', name: 'זכוכית 8 שקוף' }, b: { code: '06GAL', name: 'גלינה 6' } } });
-const mir = o => Object.assign({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, o);
+const mir = o => Object.assign({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }, o);
 const tbl = o => Object.assign({ type: 'tbl', sku: '08S', shape: 'rect', w: 120, h: 70, temp: true, under: 'legs' }, o);
 const cust = { name: 'דנה כהן', phone: '050-1234567', email: 'dana@example.com', biz: null };
 const ship = { kind: 'delivery', city: 'רמת גן', street: 'הרצל 1', floor: '2', lift: 'כן' };
@@ -138,7 +138,7 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
   check('F7 delivery order is a delivery customer; pickup is not', [db._data.orders[f.id].deliveryClient, db._data.orders[g.id].deliveryClient], [true, false]);
   const hs = require('fs').readFileSync(require('path').join(__dirname, '..', 'api', 'hashavshevet-order.js'), 'utf8');
   check('F8 site orders are held back from Hashavshevet (invoice by hand until the accountant decides)', hs.indexOf("code: 'mirala-manual'") > 0 && hs.indexOf("code: 'mirala-manual'") < hs.indexOf('const accountKey = await pickAccountKey'), true);
-  check('F9 drawing sizes in mm', require('../api/_mirala-sketch.js').lgMiralaSketchRow({ type: 'mir', shape: 'arch', w: 60, h: 90, thick: 5, hang: 'glue' }, {}).lines[0], 'מידה: 600 × 900 מ"מ');
+  check('F9 drawing sizes in mm', require('../api/_mirala-sketch.js').lgMiralaSketchRow({ type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'glue' }, {}).lines[0], 'מידה: 600 × 900 מ"מ');
 
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

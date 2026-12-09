@@ -8,29 +8,28 @@
 //  מידות בס"מ, בצעדים של 0.5.
 //  ════════════════════════════════════════════════════════════════════════
 
+//  הצורות (בן, 9/12): מלבן, עגולה, אובלית + 37 המראות הצורתיות של זגאגי (mirala-shapes.js). w0/h0 = מידת המקור בס"מ
+const _ZS = (typeof module !== 'undefined' && module.exports) ? require('./mirala-shapes.js').MIRALA_ZSHAPES : MIRALA_ZSHAPES;
 const MIRALA_SHAPES = [
-  { id: 'arch', nm: 'קשת', kind: 'shape', one: false },
-  { id: 'pebble', nm: 'אורגנית', kind: 'shape', one: false },
-  { id: 'round', nm: 'עגולה', kind: 'shape', one: true },
-  { id: 'capsule', nm: 'קפסולה', kind: 'shape', one: false },
-  { id: 'oval', nm: 'אובלית', kind: 'shape', one: false },
   { id: 'rect', nm: 'מלבן', kind: 'rect', one: false },
-];
+  { id: 'round', nm: 'עגולה', kind: 'shape', one: true },
+  { id: 'oval', nm: 'אובלית', kind: 'shape', one: false },
+].concat(_ZS.map(z => ({ id: z.id, nm: 'צורתית ' + z.n, kind: 'shape', one: false, w0: Math.round(z.bw / 10), h0: Math.round(z.bh / 10) })));
 const MIRALA_TBL_SHAPES = { rect: { nm: 'מלבן', one: false }, oval: { nm: 'אובלי', one: false }, round: { nm: 'עגול', one: true } };
 
 function _mShape(id) { return MIRALA_SHAPES.find(s => s.id === id) || null; }
 
 function miralaPath(shape, w, h) {
-  const r = Math.min(w / 2, h);
   switch (shape) {
-    case 'arch': return `M0 ${h} V${r} A${w / 2} ${r} 0 0 1 ${w} ${r} V${h} Z`;
     case 'rect': return `M0 0 H${w} V${h} H0 Z`;
     case 'round': case 'oval': return `M${w / 2} 0 A${w / 2} ${h / 2} 0 1 1 ${w / 2} ${h} A${w / 2} ${h / 2} 0 1 1 ${w / 2} 0 Z`;
-    case 'capsule': { const c = Math.min(w, h) / 2;
-      return `M${c} 0 H${w - c} A${c} ${c} 0 0 1 ${w} ${c} V${h - c} A${c} ${c} 0 0 1 ${w - c} ${h} H${c} A${c} ${c} 0 0 1 0 ${h - c} V${c} A${c} ${c} 0 0 1 ${c} 0 Z`; }
-    case 'pebble': return `M${w * .2} ${h * .06} C${w * .6} ${-h * .03} ${w * 1.02} ${h * .12} ${w * .97} ${h * .5} C${w * .93} ${h * .88} ${w * .6} ${h * 1.01} ${w * .3} ${h * .95} C${-w * .03} ${h * .88} ${-w * .03} ${h * .3} ${w * .2} ${h * .06} Z`;
-    default: return '';
   }
+  const z = _ZS.find(s => s.id === shape);
+  if (!z) return '';
+  const r = v => Math.round(v * 10) / 10, p = z.p;
+  let d = '';
+  for (let i = 0; i < p.length; i += 2) d += (i ? 'L' : 'M') + r(p[i] / 10000 * w) + ' ' + r(h - p[i + 1] / 10000 * h);
+  return d + 'Z';
 }
 
 const _half = v => { const n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? Math.round(n * 2) / 2 : 0; };
