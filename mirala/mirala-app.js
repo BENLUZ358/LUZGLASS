@@ -208,9 +208,16 @@ function drawMirror() {
     <span class="dlabel" style="top:10px;left:50%;transform:translateX(-50%)">${empty ? 'הקלידו מידה' : (one ? 'קוטר ' + w : w + ' × ' + h) + ' ס"מ'}</span>`;
 }
 const hasSize = () => S.w && (sh(S.shape).one || S.h);
+//  מידה בטווח (בלי לבדוק לד/תליה — הם בשלב שלהם). בן 9/12: 700×1500 קיבל מחיר ₪68,250 — מחוץ לטווח אין מחיר
+function sizeValid(w, h) { const it = Object.assign(mirItem(S), w ? { w, h: sh(S.shape).one ? w : h } : {}); return !!(it.w && it.h) && miralaSizeCheck(it, Object.assign({}, ST, { ledOn: true })).ok; }
+//  הקלידו במ"מ? (700×1500 → 70×150) — רק כשהמידה לא בטווח ואחרי חלוקה ב-10 היא כן
+function mmGuess() { if (!hasSize() || sizeValid()) return null; const w = num(S.w / 10), h = sh(S.shape).one ? w : num(S.h / 10); return sizeValid(w, h) ? [w, h] : null; }
+function mmFix() { const box = $('mmFix'); if (!box) return; const g = mmGuess();
+  box.innerHTML = g ? `<button class="linkbtn" data-mm="1">הקלדתם במילימטרים? לחצו לתקן ל-${sh(S.shape).one ? 'קוטר ' + g[0] : g[0] + ' × ' + g[1]} ס"מ</button>` : ''; }
 function cfgBar() {
-  const it = mirItem(S), p = hasSize() ? priceOf(it) : null, k = hasSize() ? miralaWeight(it.w, it.h, it.thick) : 0, mn = ST.minPol || 0.2;
-  const sub = p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום למראה קטנה' : ''} · ~${k} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : 'המחיר יופיע אחרי שתקלידו מידה';
+  mmFix();
+  const it = mirItem(S), ok = hasSize() && sizeValid(), p = ok ? priceOf(it) : null, k = ok ? miralaWeight(it.w, it.h, it.thick) : 0, mn = ST.minPol || 0.2;
+  const sub = hasSize() && !ok ? `המידה מחוץ לטווח — בין ${L().min} ל-${L().maxW}×${L().maxH} ס"מ` : p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום למראה קטנה' : ''} · ~${k} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : 'המחיר יופיע אחרי שתקלידו מידה';
   const last = S.step === STEPS.length - 1;
   if (S.step === 1 && S.hole) {
     showBar('הצעת מחיר', 'מראה עם חור — נחזור אליכם עם מחיר', 'שלחו בוואטסאפ',
@@ -248,7 +255,7 @@ function renderCfg() {
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
     <div class="size" ${s.one ? 'style="grid-template-columns:1fr"' : ''}>${s.one ? stepper('w', 'קוטר', S.w, 'ס"מ · מקצה לקצה') : stepper('w', 'רוחב', S.w, 'ס"מ · מצד לצד') + stepper('h', 'גובה', S.h, 'ס"מ · מלמטה למעלה')}</div>
     ${s.kind === 'shape' ? '<div class="sub">מחיר מראה בצורה מחושב לפי המלבן שמסביב לה (רוחב × גובה), כולל החיתוך.</div>' : ''}
-    <div class="err" id="sErr" role="alert">צריך מידה בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ. למידה אחרת — <a href="#" data-wa>כתבו לנו</a>.</div>
+    <div id="mmFix"></div><div class="err" id="sErr" role="alert">צריך מידה בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ. למידה אחרת — <a href="#" data-wa>כתבו לנו</a>.</div>
     ${s.w0 ? `<div class="sub">מידת הדגם: ${s.w0} × ${s.h0} ס"מ — אפשר לשנות לכל רוחב וגובה, הצורה נמתחת בהתאם.</div><div class="sub" id="stretchNote" style="color:var(--brass, #8A6A2F);font-weight:600" hidden>שימו לב: ביחס הזה הצורה תיראה מתוחה לעומת הדגם — בדקו בציור למעלה.</div><button class="linkbtn" data-flip="1">⇆ הפוך את הצורה לצד השני</button>` : ''}
     <div class="tip"><svg class="ic"><use href="#i-ruler"/></svg><div><b>לפני שמקלידים:</b> בגומחה הורידו 1 ס"מ. אפשר חצאי ס"מ (60.5). <a href="#help">איך מודדים</a><br><b>לא בטוחים?</b> אחרי ההזמנה נבדוק איתכם בוואטסאפ לפני שחותכים.</div></div>
     <div class="q" style="font-size:19px">צריך חור לשקע או לברז?</div><div class="shapes" style="grid-template-columns:1fr 1fr">
@@ -329,6 +336,7 @@ $('s-cfg').addEventListener('click', e => { const t = e.target.closest('button')
   if (t.dataset.flip) { S.flip = !S.flip; drawMirror(); }
   if (t.dataset.hole) { S.hole = t.dataset.hole === '1'; renderCfg(); }
   if (t.dataset.adv) { S.adv = true; renderCfg(); }
+  if (t.dataset.mm) { const g = mmGuess(); if (g) { S.w = g[0]; S.h = g[1]; renderCfg(); sizeOk(); } return; }
   if (t.dataset.thick) { S.thick = +t.dataset.thick; renderCfg(); }
   if (t.dataset.hang) { if (t.getAttribute('aria-disabled')) return;
     if (t.dataset.hang === 'glue' && S.led) { S.led = false; toast('לד רק עם מראה צפה — הלד הוסר'); }
@@ -369,7 +377,7 @@ function drawT() {
 }
 function tBar() {
   const it = tblItem(T), ok = miralaSizeCheck(Object.assign({}, it), ST), p = ok.ok ? priceOf(it) : null, last = T.step === TSTEPS.length - 1, mn = T.temp ? (ST.minTmp || .5) : (ST.minPol || .2);
-  showBar(p ? fmt(p.total) : '—', p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום למראה קטנה' : ''} · ~${miralaWeight(it.w, it.h, mmOf(it))} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : (ok.err || 'אין מחיר לזכוכית הזאת כרגע'),
+  showBar(p ? fmt(p.total) : '—', p ? `${p.m2.toFixed(2)} מ"ר${p.m2 < mn ? ' · מחיר מינימום לזכוכית קטנה' : ''} · ~${miralaWeight(it.w, it.h, mmOf(it))} ק"ג · מוכן תוך ${leadOf(it)} ימי עסקים` : (ok.err || 'אין מחיר לזכוכית הזאת כרגע'),
     last ? 'הוסף לסל' : 'המשך',
     () => { if (!p && T.step >= 1) { toast(ok.err || 'אין מחיר לזכוכית הזאת כרגע'); return; }
             if (last) { CART.push(Object.assign(tblItem(T), { price: Math.round(p.total) })); saveCart(); openSheet('זכוכית לשולחן · ' + fmt(p.total)); T.step = 0; return; }

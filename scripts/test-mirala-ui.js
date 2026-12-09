@@ -224,5 +224,14 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
     w = await open(catalog({ settings: led }), 'https://luzglass.vercel.app/mirala/#cfg/q=z05_90.5_76_5_f_w_0_1'); await tick(60);
     const q = $(w, '#quote'), amts = [...q.querySelectorAll('.ln b')].map(b => b.textContent).filter(t => /^₪/.test(t.trim())).slice(0, -1).map(t => +t.replace(/\D/g, '')), tot = +q.querySelector('.tot span:last-child').textContent.replace(/\D/g, '');
     check('U37 quote lines add up exactly to the total', amts.reduce((a, b) => a + b, 0), tot); }
+  //  U38 — בן הקליד 700×1500 (מ"מ) וקיבל ₪68,250 (9/12): אין מחיר למידה מחוץ לטווח, והצעה לתקן לס"מ
+  { w = await open(catalog()); w.eval(`Object.assign(S,{shape:'oval',w:0,h:0,step:1})`); await nav(w, 'cfg');
+    typeIn(w, 'in-w', '700'); typeIn(w, 'in-h', '1500');
+    check('U38a size out of range → no price in the bar, says why', [$(w, '#pTot').textContent, /מידה/.test($(w, '#pSub').textContent)], ['—', true]);
+    check('U38b looks like millimetres → offer 70 × 150 ס"מ', [!!$(w, '[data-mm]'), /70 × 150/.test(($(w, '[data-mm]') || {}).textContent || '')], [true, true]);
+    $(w, '[data-mm]').click(); await tick();
+    check('U38c one tap fixes it to centimetres, price back', [w.eval('S.w'), w.eval('S.h'), $(w, '#in-w').value, $(w, '#pTot').textContent !== '—', !!$(w, '[data-mm]')], [70, 150, '70', true, false]);
+    typeIn(w, 'in-w', '5000');
+    check('U38d not a millimetre size (÷10 still too big) → no offer', !!$(w, '[data-mm]'), false); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
