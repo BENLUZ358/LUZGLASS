@@ -37,7 +37,19 @@ check('client cut at 12 letters matches a pair whose OptyWay name starts with it
     [{ ours: 'אומנות הזכוכית', opty: 'אומנות הזכוכית' }])), [['5', 'o2', 0]]);
 {
   const r = M.lgOptyMatch([P('5', 'ד"ר', '56891', 500, 600)], [{ id: 'o5', orderClient: 'ד"ר', sketchName: '56891', items: [{ w: 500, h: 600 }] }]);
-  check('same name but not in the pairs → not found (Ben: only the names he gave)', [r.auto.length, r.notFound.length], [0, 1]);
+  check('same name, not in the pairs, sketch name + size match → linked (Ben 9/12: AV, ערן נאור)', [r.auto.length, r.notFound.length], [1, 0]);
+}
+check('AV ↔ A.V גלאס מקלחונים (not in pairs), ירנה ↔ ירנה 1, +2mm',
+  auto(M.lgOptyMatch([P('276888', 'AV', 'ירנה', 627, 1837)], [{ id: 'av', orderClient: 'A.V גלאס מקלחונים', sketchName: 'ירנה 1', items: [{ w: 800, h: 1850 }, { w: 625, h: 1835 }] }])), [['276888', 'av', 1]]);
+check('ערן נאור (not in pairs) מירי ↔ מירי כהן',
+  auto(M.lgOptyMatch([P('276897', 'ערן נאור', 'מירי', 462, 1902)], [{ id: 'en', orderClient: 'ערן נאור', sketchName: 'מירי כהן', items: [{ w: 460, h: 1900 }] }])), [['276897', 'en', 0]]);
+{
+  const r = M.lgOptyMatch([P('11', 'ערן נאור', 'אחר', 462, 1902)], [{ id: 'en', orderClient: 'ערן נאור', sketchName: 'מירי כהן', items: [{ w: 460, h: 1900 }] }]);
+  check('same name not in pairs, sketch name differs → not found (no size-only guess)', [r.auto.length, r.review.length, r.notFound.length], [0, 0, 1]);
+}
+{
+  const r = M.lgOptyMatch([P('12', 'דר', 'x', 300, 300)], [{ id: 'd', orderClient: 'דרור כהן', sketchName: 'y', items: [{ w: 300, h: 300 }] }]);
+  check('OptyWay name is only the start of another client, sketch differs → not found', [r.auto.length, r.review.length], [0, 0]);
 }
 check('our full card name starts with the pair (פלג מקלחונים בע"מ, טום גלאס 25701384)',
   auto(M.lgOptyMatch([P('10', 'טום גלס', 'נדב', 92, 1502)], [{ id: 'o7', orderClient: 'טום גלאס  25701384', sketchName: 'נדב', items: [{ w: 92, h: 1502 }] }])), [['10', 'o7', 0]]);

@@ -45,8 +45,12 @@ function _lgOptyClientKeys(optyClient, pairs) {
   const n = lgOptyNorm(optyClient); if (!n) return [];
   //  אופטי-ווי חותך אחרי 12 תווים — שם חתוך מתאים לזוג שהשם שלו מתחיל בו
   const cut = String(optyClient).trim().length >= LG_OPTY_CLIENT_MAX;
-  return [...new Set((pairs || []).filter(p => { const o = lgOptyNorm(p.opty); return o === n || (cut && o.startsWith(n)); })
+  const keys = [...new Set((pairs || []).filter(p => { const o = lgOptyNorm(p.opty); return o === n || (cut && o.startsWith(n)); })
     .map(p => lgOptyNorm(p.ours)))];
+  //  לא בזוגות — השם עצמו (בן, 9/12: AV ↔ 'A.V גלאס מקלחונים', 'ערן נאור' ↔ 'ערן נאור' לא חוברו ולא הגיעו לניחוש).
+  //  רק לקוח שהשם שלו אצלנו מתחיל בשם שבאופטי-ווי, ורק עם שם סקיצה תואם (ר' direct ב-lgOptyMatch) — לקוח שלא אצלנו לא יתאים לכלום.
+  if (!keys.length && n.length >= 2) keys.direct = [n];
+  return keys;
 }
 
 //  שם סקיצה: שווה אחרי ניקוי, או (מספר של 4+ ספרות) סוף מספר ה-PO (אביבי)
@@ -97,7 +101,7 @@ function lgOptyMatch(pieces, orders, pairs) {
 
   groups.forEach(list => {
     const p0 = list[0];
-    const keys = _lgOptyClientKeys(p0.client, allPairs);
+    const ck = _lgOptyClientKeys(p0.client, allPairs), direct = !!ck.direct, keys = direct ? ck.direct : ck;
     //  השם אצלנו מתחיל בשם שבזוג — 'פלג מקלחונים בע"מ', 'טום גלאס  25701384'
     const sameClientSize = rows.filter(r => keys.some(k => r.client.startsWith(k)) && free(r) && _lgOptyDimOk(p0, r.it));
     //  שם תואם = שם הסקיצה, או מספר ההזמנה שלנו כתוב באופטי-ווי (L1281 — בן: מעכשיו נרשם שם)
@@ -117,7 +121,8 @@ function lgOptyMatch(pieces, orders, pairs) {
     //  שם תואם אבל המידה רחוקה (השרטט שינה, 717→739) → לבדיקה עם כל הפריטים של אותה הזמנה
     const nameOnly = !named.length && p0.name ? rows.filter(r => keys.some(k => r.client.startsWith(k)) && free(r)
       && nameOk(r)) : [];
-    const cands = (named.length ? named : nameOnly.length ? nameOnly : sameClientSize).map(r => ({ orderId: r.o.id, idx: r.idx }));
+    //  לפי השם עצמו (לא בזוגות) — רק כשגם שם הסקיצה תואם; לפי מידה בלבד זה ניחוש רחוק מדי
+    const cands = (named.length ? named : nameOnly.length ? nameOnly : direct ? [] : sameClientSize).map(r => ({ orderId: r.o.id, idx: r.idx }));
     const by = named.length || nameOnly.length ? 'name' : 'size';      // 'size' = רק לקוח+מידה, ההזמנה לא ידועה
     list.forEach(p => cands.length ? out.review.push({ piece: p, cands, by }) : out.notFound.push(p));
   });
