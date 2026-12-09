@@ -148,5 +148,22 @@ const call = (db, a, body, query) => M.handleMirala({ method: body ? 'POST' : 'G
       [row.title, /מבט מלפנים/.test(row.lines.join(' ')), /דגם: שעועית \(צורתית 5, Mirors\.dwg\)/.test(joined), /מקור 900 × 756 מ"מ/.test(joined), /רוחב ×1\.33, גובה ×1.01/.test(joined), /מתיחה/.test(row.lines.join(' '))],
       ['מראה שעועית — הפוכה', true, true, true, true, false]); }
 
+  //  F12–F15 — לד, קרשים, פירוק מחיר, משלוח כבוי (בן, 9/12)
+  { db = seed(); db._data.meta.mirala.settings.ledOn = true;
+    const on = Object.assign({}, settings, { ledOn: true }), it = mir({ hang: 'float', led: true, ledColor: 'neutral', power: 'no', install: true });
+    const c = await call(db, 'checkout', { cart: [it], ship, customer: cust, seen_total: C.miralaCartCheck([it], ship, prices, on).total });
+    const p = await call(db, 'paytest', { pid: c.body.pid, ok: true }), o = db._data.orders[p.body.orderId], x = o.items[0];
+    check('F12 LED colour + power point kept; price split per part on the item; delivery and quote number on the order',
+      [c.status, x.miralaOpts.ledColor, x.miralaOpts.power, x.priceLines.map(l => l.key), x.priceLines.reduce((t, l) => t + l.amount, 0) === x.price, o.mirala.quote, o.mirala.shipPrice],
+      [200, 'neutral', 'no', ['mirror', 'float', 'led', 'install'], true, C.miralaQuoteId([it]), 150]);
+    const glued = mir({ led: true, ledColor: 'cool' });
+    check('F13 LED on a glued mirror refused by the server', (await call(db, 'checkout', { cart: [glued], ship, customer: cust, seen_total: 1 })).status, 400); }
+  { const SK = require('../api/_mirala-sketch.js'), row = SK.lgMiralaSketchRow({ type: 'mir', shape: 'rect', w: 80, h: 100, thick: 5, hang: 'float', led: true, ledColor: 'neutral', power: 'yes' }, {}), t = row.lines.join(' | ');
+    check('F14 factory drawing: LED colour + touch switch + power point, suggested battens, weight',
+      [/לד: טבעי 4000K/.test(t), /מתג מגע/.test(t), /נקודת חשמל: יש/.test(t), /קרשים \(מוצע/.test(t), /2 קרשים: 70 ס"מ/.test(t), /15% ו-85%/.test(t), /משקל: ~10 ק"ג/.test(t)], [true, true, true, true, true, true, true]); }
+  { db = seed(); db._data.meta.mirala.settings.ship = { delivery: false, pickup: true, zones: settings.ship.zones };
+    r = await call(db, 'checkout', { cart: [mir()], ship, customer: cust, seen_total: total([mir()]) });
+    const pk = await call(db, 'checkout', { cart: [mir()], ship: { kind: 'pickup' }, customer: cust, seen_total: total([mir()], { kind: 'pickup' }) });
+    check('F15 delivery switched off: delivery refused with a clear reason, pickup works', [r.status, /איסוף/.test(r.body.error), pk.status], [400, true, 200]); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

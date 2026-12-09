@@ -17,13 +17,13 @@ const settings = { on: true, ledOn: false, floatM2: 120, ledM2: 300, install: 25
   mirSku: { 4: '4MIRM', 5: '5MIRM', 6: '6MIRM' } };
 const catalog = o => Object.assign({ on: true, prices, settings, tblGlass: [{ sku: '08S', nm: 'זכוכית 8 שקוף', mm: 8 }, { sku: '06LAC', nm: 'לקובל 6', mm: 6 }], wa: '972500000000' }, o);
 
-async function open(cat, url, store) {
+async function open(cat, url, store, fx) {
   const html = read('mirala/index.html').replace(/<script\b[^>]*\bsrc=[^>]*><\/script>/g, '');
   const dom = new JSDOM(html, { runScripts: 'dangerously', url: url || 'https://luzglass.vercel.app/mirala/', pretendToBeVisual: true });
   const w = dom.window;
   if (store) w.localStorage.setItem('miralaCart', store);
   w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = function () {};
-  w.fetch = async u => ({ ok: true, status: 200, json: async () => (String(u).includes('a=catalog') ? cat : {}) });
+  w.fetch = fx || (async u => ({ ok: true, status: 200, json: async () => (String(u).includes('a=catalog') ? cat : {}) }));
   //  כמו בדפדפן: תגי script (const בראש קובץ משותף בין הקבצים)
   for (const f of ['mirala-shapes.js', 'mirala-core.js', 'mirala/mirala-app.js']) { const sc = w.document.createElement('script'); sc.textContent = read(f); w.document.body.appendChild(sc); }
   await tick(60);
@@ -163,5 +163,50 @@ const nav = async (w, h) => { w.location.hash = h; w.dispatchEvent(new w.HashCha
   w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {}; w.MiralaView = { render: async () => new w.Blob(['x']) };
   await tick(450); $(w, '#v3lImg').click(); await tick(); await nav(w, 'home');
   check('U22 leaving the screen (back button) closes the room view', [$(w, '#v3d').hidden, w.document.body.style.overflow], [true, '']);
+  //  U23–U33 — תליה מפורטת, לד, הצעת מחיר, משלוח כבוי, קישור מעקב (בן, 9/12)
+  { const led = Object.assign({}, settings, { ledOn: true });
+    w = await open(catalog({ settings: led })); const seen = []; w.URL.createObjectURL = () => 'blob:x'; w.URL.revokeObjectURL = () => {};
+    w.MiralaView = { render: async it => { seen.push([it.hang, it.led, it.ledColor]); return new w.Blob(['x']); } };
+    w.eval(`Object.assign(S,{shape:'oval',w:60,h:90,step:2})`); await nav(w, 'cfg');
+    const g = $(w, '[data-hang="glue"]').textContent, f = $(w, '[data-hang="float"]').textContent;
+    check('U23 mounting cards spell it out: glue not included, glued cannot come off; floating = battens, what is in the box, plasterboard',
+      [/דבק/.test(g) && /לא כלול/.test(g), /בלי להישבר/.test(g), /קרשים/.test(f), /בקופסה/.test(f), /גבס/.test(f)], [true, true, true, true, true]);
+    $(w, '[data-led]').click(); await tick();
+    check('U25a LED on a glued mirror → moves to floating and says so', [w.eval('S.hang'), w.eval('S.led'), /צפה/.test($(w, '#toast').textContent)], ['float', true, true]);
+    check('U25b three light colours, warm first', [...w.document.querySelectorAll('[data-lc]')].map(b => b.dataset.lc), ['warm', 'neutral', 'cool']);
+    $(w, '[data-lc="cool"]').click(); await tick(450);
+    check('U25c chosen colour reaches the room view', seen[seen.length - 1], ['float', true, 'cool']);
+    $(w, '[data-pw="no"]').click(); await tick();
+    check('U27 no power point yet → electrician note', /חשמלאי/.test($(w, '#stepBody').textContent), true);
+    $(w, '[data-hang="glue"]').click(); await tick();
+    check('U26 back to glued → LED removed and says so', [w.eval('S.led'), /לד/.test($(w, '#toast').textContent)], [false, true]);
+    w.eval(`Object.assign(S,{w:150,h:200,thick:6,hang:'glue',led:false})`); await nav(w, 'home'); await nav(w, 'cfg');
+    check('U24 too heavy to float → card greyed with the weight, LED says why it cannot', [$(w, '[data-hang="float"]').classList.contains('off'), /ק"ג/.test($(w, '[data-hang="float"]').textContent), /כבדה/.test($(w, '[data-led]').textContent)], [true, true, true]);
+    $(w, '[data-hang="float"]').click(); await tick();
+    check('U24b tapping the greyed card changes nothing', w.eval('S.hang'), 'glue');
+    //  הצעת מחיר
+    w.eval(`Object.assign(S,{w:60,h:90,thick:5,hang:'float',led:true,ledColor:'neutral',install:true,step:3})`); await nav(w, 'home'); await nav(w, 'cfg');
+    const q = $(w, '#stepBody').textContent, it = { type: 'mir', shape: 'oval', w: 60, h: 90, thick: 5, hang: 'float', led: true, ledColor: 'neutral', install: true, flip: false }, pr = C.miralaPrice(it, prices, led);
+    check('U28 quote: number, a line per part, VAT inside, lead days, ±2 mm, checked before cutting',
+      [new RegExp(C.miralaQuoteId([it])).test(q), /0\.54 מ"ר/.test(q), /תליה צפה/.test(q), /לד טבעי 4000K/.test(q), /הרכבה/.test(q), /כולל מע"מ/.test(q), new RegExp('מע"מ 18%.{0,20}₪' + C.miralaVat(Math.round(pr.total)).toLocaleString('he-IL')).test(q), /±2 מ"מ/.test(q), /לפני שחותכים/.test(q), /ימי עסקים/.test(q)],
+      [true, true, true, true, true, true, true, true, true, true]);
+    let opened = ''; w.open = u => { opened = u; };
+    $(w, '[data-quote-wa]').click(); await tick();
+    check('U29 "send me the quote on WhatsApp": wa.me with the quote number and a link back to this mirror', [/^https:\/\/wa\.me\/\?text=/.test(opened), decodeURIComponent(opened).includes(C.miralaQuoteId([it])), /#cfg\/q=/.test(decodeURIComponent(opened))], [true, true, true]);
+    const back = decodeURIComponent(opened).match(/https?:\/\/\S+#cfg\/q=\S+/)[0];
+    w = await open(catalog({ settings: led }), back); await tick(60);
+    check('U30 the link opens the same mirror at the quote', [w.eval('S.shape'), w.eval('S.w'), w.eval('S.h'), w.eval('S.hang'), w.eval('S.led'), w.eval('S.ledColor'), w.eval('S.install'), w.eval('S.step')], ['oval', 60, 90, 'float', true, 'neutral', true, 3]); }
+  { const off = Object.assign({}, settings, { pickupAddr: 'האומן 5, בני ברק · א–ה 8:00–16:00', ship: { delivery: false, pickup: true, zones: settings.ship.zones } });
+    w = await open(catalog({ settings: off }), null, JSON.stringify([{ type: 'mir', shape: 'rect', w: 160, h: 100, thick: 5, hang: 'glue', price: 1 }]));
+    check('U31a delivery off: home says pickup from the factory', /איסוף עצמי/.test($(w, '#s-home').textContent) && !/משלוח לכל המרכז/.test($(w, '#s-home').textContent), true);
+    w.eval(`Object.assign(S,{shape:'oval',w:60,h:90,step:2})`); await nav(w, 'cfg');
+    check('U31b delivery off: no install card, WhatsApp line instead', [!!$(w, '[data-inst]'), /הרכבה/.test($(w, '#stepBody').textContent)], [false, true]);
+    await nav(w, 'checkout');
+    check('U31c delivery off: only pickup, already chosen, address shown, no address form', [!!$(w, '[data-ship="delivery"]'), $(w, '[data-ship="pickup"]').classList.contains('on'), /האומן 5/.test($(w, '#ship').textContent), $(w, '#addrF').style.display], [false, true, true, 'none']);
+    check('U32 big mirror + pickup → vehicle warning', /רכב/.test($(w, '#ship').textContent), true); }
+  { const TK2 = 'C'.repeat(24), view = { num: 'M-1502', name: 'דנה', stageStep: 1, items: [], total: 100, ship: 'pickup', canCancel: true };
+    w = await open(null, 'https://luzglass.vercel.app/mirala/#status/' + TK2, null, async u => ({ ok: true, status: 200, json: async () => (String(u).includes('a=status') ? view : { on: false }) }));
+    await tick(80);
+    check('U33 site closed + tracking link opened straight from WhatsApp → the order, not "בקרוב"', [$(w, '#s-status').classList.contains('on'), /M-1502/.test($(w, '#stHead').textContent)], [true, true]); }
   console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

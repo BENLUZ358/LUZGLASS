@@ -26,7 +26,7 @@ export function mirrorWallTexture(m,{light=true}={}) {
   return {texture,width:(m.widthMm+pad*2)/1000,height:(m.heightMm+pad*2)/1000};
 }
 export function addMirror(scene,m,wallZ) {
-  const group=new T.Group();group.name='mirror-product';group.position.set(-m.widthMm/2000,m.mountHeightMm/1000,wallZ+.025);
+  const group=new T.Group();group.name='mirror-product';group.position.set(-m.widthMm/2000,m.mountHeightMm/1000,wallZ+(m.standoffMm??25)/1000);  // MIRALA: standoffMm (מודבקת 3, צפה 25)
   const shape=mirrorShape(m),material=new T.MeshStandardMaterial({color:({'מראה':0xdce7e4,'מראה אפורה':0x7e8989,'מראה ברונזה':0xb49b78})[m.type],metalness:1,roughness:.08,envMapIntensity:1});
   const face=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:m.thicknessMm/1000,bevelEnabled:false}),material);
   face.name='mirror-edge';face.castShadow=true;group.add(face);

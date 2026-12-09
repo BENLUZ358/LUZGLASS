@@ -22,6 +22,7 @@ export function validatePayload(p) {
     require(m.shape!=='round'||m.widthMm===m.heightMm,'מראה עגולה צריכה רוחב וגובה זהים');
     num(m.cornerRadiusMm ?? 0,'רדיוס פינה',0,Math.min(m.widthMm,m.heightMm)/2);
     require(typeof m.led==='boolean' && ['warm','neutral','cool'].includes(m.ledColor),'בחירת לד אינה תקינה');
+    num(m.standoffMm ?? 25,'מרחק מהקיר',0,60);  // MIRALA
     return p;
   }
   require(p.finish in FINISHES && Object.hasOwn(FINISHES,p.finish),'גימור פרזול אינו מוכר');

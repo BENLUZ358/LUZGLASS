@@ -35,7 +35,7 @@ const isLac = g => g && /לקובל/.test(g.nm || '');
 const glassOf = sku => ((CAT && CAT.tblGlass) || []).find(g => g.sku === sku);
 
 // ===== מצב =====
-const S = { shape: 'rect', w: 0, h: 0, thick: 5, hang: 'glue', led: false, install: false, step: 0, flip: false, hole: false, adv: false };
+const S = { shape: 'rect', w: 0, h: 0, thick: 5, hang: 'glue', led: false, ledColor: 'warm', power: '', install: false, step: 0, flip: false, hole: false, adv: false };
 const T = { sku: '', lac: 0, shape: 'rect', w: 120, h: 70, corners: false, temp: true, under: 'legs', install: false, step: 0 };
 let CART = [];
 try { CART = JSON.parse(localStorage.getItem('miralaCart') || '[]'); if (!Array.isArray(CART)) CART = []; } catch (e) { CART = []; }
@@ -47,7 +47,8 @@ const plus = n => `<span dir="ltr">+${fmt(n)}</span>`;
 const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? Math.round(n * 2) / 2 : 0; };
 const L = () => Object.assign({ min: 10, maxW: 320, maxH: 222, floatMaxKg: 35 }, ST.limits || {});
 
-const mirItem = s => ({ type: 'mir', shape: s.shape, w: s.w, h: sh(s.shape).one ? s.w : s.h, thick: s.thick, hang: s.hang, led: !!s.led, install: !!s.install, flip: !!s.flip });
+const mirItem = s => ({ type: 'mir', shape: s.shape, w: s.w, h: sh(s.shape).one ? s.w : s.h, thick: s.thick, hang: s.hang, led: !!s.led, ledColor: s.led ? s.ledColor || 'warm' : '', power: s.led ? s.power || '' : '', install: !!s.install, flip: !!s.flip });
+const delOn = () => miralaDeliveryOn(ST);
 function tblItem(t) { const g = glassOf(t.sku), lc = (ST.lacobel || [])[t.lac];
   return { type: 'tbl', sku: t.sku, lac: isLac(g) && lc ? lc.code || lc.name : '', shape: t.shape, w: t.w, h: t.shape === 'round' ? t.w : t.h, corners: !!t.corners, temp: !!t.temp, under: t.under, install: false }; }
 const priceOf = it => miralaPrice(it, PR, ST);
@@ -126,7 +127,10 @@ function renderHome() {
   $('tileTable').innerHTML = `<svg width="70" height="40" aria-hidden="true"><rect x="2" y="6" width="66" height="22" rx="11" fill="#9AA7AD" opacity=".6"/></svg>`;
   const ld = ST.lead || {};
   const st = document.querySelector('#s-home .steps .step:last-child span');
-  if (st) st.textContent = `מוכן לאיסוף תוך ${ld.cut || 2}–${ld.temp || 5} ימי עסקים, משלוח יום–יומיים אחרי. עדכונים בוואטסאפ.`;
+  //  משלוח עם מתג (בן, 9/12): הטקסטים מההגדרות, לא "משלוח לכל המרכז" קבוע
+  const zn = ((ST.ship || {}).zones || []).map(z => z.name).filter(Boolean);
+  $('heroEye').textContent = delOn() ? 'ישר מהמפעל · משלוח ל' + (zn.length ? zn.join(', ') : 'אזורים נבחרים') : 'ישר מהמפעל · איסוף עצמי מהמפעל · משלוחים בקרוב';
+  if (st) st.textContent = `מוכן תוך ${ld.cut || 2}–${ld.temp || 5} ימי עסקים${delOn() ? ', משלוח יום–יומיים אחרי' : ', איסוף עצמי מהמפעל'}. עדכונים בוואטסאפ.`;
 }
 function renderMirrors(f = 'all') {
   const list = SHAPES.filter(s => f === 'all' || (f === 'shape' && s.kind === 'shape') || (f === 'rect' && s.kind === 'rect') || f === 'float');
@@ -230,6 +234,7 @@ function stepper(k, label, v, hint) {
   return `<div class="fld"><label for="in-${k}">${label}</label><div class="stp"><button data-dec="${k}" aria-label="פחות">−</button><input id="in-${k}" inputmode="decimal" value="${v || ''}" placeholder="—" data-k="${k}" autocomplete="off"><button data-inc="${k}" aria-label="יותר">+</button></div><div class="unit">${hint || 'ס"מ'}</div></div>`;
 }
 function renderCfg() {
+  if (ROUTE_ARG && cfgFromCode(ROUTE_ARG)) { ROUTE_ARG = ''; history.replaceState(null, '', '#cfg'); }
   gid = 0; prog('prog', 'progL', STEPS, S.step); drawMirror(); const b = $('stepBody'), s = sh(S.shape), lm = L();
   if (S.step === 0) b.innerHTML = `<div class="q">איזו צורה?</div><div class="shapes">${[...new Set([...(sh(S.shape).nm === 'דגם שהוסר' ? [] : [S.shape]), ...FEATURED])].map(sh).map(x => `<button class="opt ${x.id === S.shape ? 'on' : ''}" data-pick="${x.id}">${thumb(x, [58, 58])}<div class="nm">${x.nm}</div><div class="ds">${x.ds}</div></button>`).join('')}</div><a class="linkbtn" href="#mirrors" style="display:block;text-align:center">כל הצורות (${SHAPES.length}) ←</a>`;
   if (S.step === 1) b.innerHTML = `<div class="q">מה המידה?</div><div class="sub">בין ${lm.min} ל-${lm.maxW}×${lm.maxH} ס"מ</div>
@@ -243,29 +248,42 @@ function renderCfg() {
     ${S.adv ? `<div class="q" style="font-size:19px">עובי</div><div class="shapes">${[4, 5, 6].map(t => `<button class="opt ${S.thick === t ? 'on' : ''}" data-thick="${t}"><div class="nm">${t} מ"מ</div><div class="ds">${t === 4 ? 'קלה' : t === 5 ? 'הכי נפוצה' : 'גדולה ויציבה'}</div></button>`).join('')}</div>`
       : `<button class="linkbtn" data-adv="1">עובי ${S.thick} מ"מ (מומלץ) · לשנות</button>`}`;
   if (S.step === 2) {
+    //  תליה ותוספות (בן, 9/12): כל כרטיס באותו סדר — מה זה, מה בקופסה, איזה קיר, מגבלה, מה חשוב לדעת, מחיר
     const it = mirItem(S), p = priceOf(it) || { charged_m2: 0 }, a = p.charged_m2, k = miralaWeight(it.w, it.h, it.thick), maxKg = lm.floatMaxKg, heavy = k > maxKg;
     if (heavy && S.hang === 'float') S.hang = 'glue';
-    if (!ST.ledOn) S.led = false;
+    if (!ST.ledOn || S.hang !== 'float') S.led = false;
+    const li = t => `<div class="box">${t}</div>`;
     b.innerHTML = `<div class="q">איך תולים?</div><div class="rows">
-      <button class="opt ropt ${S.hang === 'glue' ? 'on' : ''}" data-hang="glue"><span class="mk"></span><span class="tx"><b>מודבקת לקיר</b><div class="ds">צמודה לקיר, נקי ופשוט</div><div class="box">בקופסה: המראה + הוראות הדבקה. הדבק — דבק מראות ייעודי (לא כלול)</div></span><span class="pr">כלול</span></button>
-      <button class="opt ropt ${S.hang === 'float' ? 'on' : ''} ${heavy ? 'off' : ''}" data-hang="float"><span class="mk"></span><span class="tx"><b>מראה צפה</b><div class="ds">${heavy ? `עד ${maxKg} ק"ג — המראה הזאת כבדה מדי` : '"מרחפת" כ-2 ס"מ מהקיר. +יום ייצור לייבוש'}</div><div class="box">בקופסה: מראה עם קרשים מודבקים + קרש לקיר, ברגים ודיבלים לקיר בלוקים</div></span><span class="pr">${plus(a * (ST.floatM2 || 0))}</span></button></div>
-      <div class="q">הרכבה</div><div class="rows">
-      ${ST.ledOn ? `<button class="opt ropt chk ${S.led ? 'on' : ''}" data-led="1"><span class="mk"></span><span class="tx"><b>לד מסביב</b><div class="ds">אור חם מאחורי המראה</div></span><span class="pr">${plus(a * (ST.ledM2 || 0))}</span></button>` : ''}
-      <button class="opt ropt chk ${S.install ? 'on' : ''}" data-inst="1"><span class="mk"></span><span class="tx"><b>עם הרכבה</b><div class="ds">באזור המרכז, יחד עם המשלוח. נתאם יום ושעה בוואטסאפ${k > 30 ? '. מראה של ~' + k + ' ק"ג — מומלץ מאוד' : ''}</div></span><span class="pr">${plus(ST.install || 0)}</span></button></div>`;
+      <button class="opt ropt ${S.hang === 'glue' ? 'on' : ''}" data-hang="glue"><span class="mk"></span><span class="tx"><b>מודבקת לקיר</b><div class="ds">צמודה לקיר, בלי רווח. נקי ופשוט.</div>
+        ${li('בקופסה: המראה + דף הוראות הדבקה. דבק מראות ייעודי — לא כלול (יש בכל חנות לחומרי בניין).')}${li('קיר: בלוקים, קרמיקה או גבס צבוע — ישר ויבש.')}${li('חשוב לדעת: מראה מודבקת לא יורדת מהקיר בלי להישבר.')}</span><span class="pr">כלול</span></button>
+      <button class="opt ropt ${S.hang === 'float' ? 'on' : ''} ${heavy ? 'off' : ''}" data-hang="float" ${heavy ? 'aria-disabled="true"' : ''}><span class="mk"></span><span class="tx"><b>מראה צפה</b><div class="ds">${heavy ? `המראה שלכם ~${k} ק"ג — כבדה מדי לתליה צפה (עד ${maxKg} ק"ג)` : '"מרחפת" כ-2 ס"מ מהקיר, עם צל עדין מסביב. +יום ייצור.'}</div>
+        ${li('איך זה בנוי: במפעל מדביקים קרשים לגב המראה. קרש אחד נברג לקיר, והמראה נתלית עליו.')}${li('בקופסה: המראה עם הקרשים, קרש לקיר, ברגים ודיבלים לקיר בלוקים.')}${li(`קיר גבס: צריך דיבלים לגבס (לא כלולים). עד ${maxKg} ק"ג.`)}</span><span class="pr">${plus(a * (ST.floatM2 || 0))}</span></button></div>
+      ${ST.ledOn ? `<div class="q">תאורה</div><div class="rows">
+      <button class="opt ropt chk ${S.led ? 'on' : ''} ${heavy ? 'off' : ''}" data-led="1" ${heavy ? 'aria-disabled="true"' : ''}><span class="mk"></span><span class="tx"><b>לד מאחורי המראה</b><div class="ds">${heavy ? 'לד רק עם מראה צפה, והמראה הזאת כבדה מדי לצפה' : 'הילה של אור על הקיר מסביב למראה. נדלק במגע על המראה.' + (S.hang === 'glue' ? ' דורש מראה צפה — נעביר אותה לצפה.' : '')}</div></span><span class="pr">${plus(a * (ST.ledM2 || 0))}</span></button></div>
+      ${S.led ? `<div class="sub" style="margin-top:12px">צבע האור (בלי תוספת)</div><div class="shapes" style="grid-template-columns:1fr 1fr 1fr">${Object.entries({ warm: ['חם', '3000K · אווירה רכה'], neutral: ['טבעי', '4000K · הכי טבעי לאיפור וגילוח'], cool: ['קר', '6000K · אור לבן חזק'] }).map(([c, [n, d]]) => `<button class="opt ${S.ledColor === c ? 'on' : ''}" data-lc="${c}"><div class="nm">${n}</div><div class="ds">${d}</div></button>`).join('')}</div>
+        <div class="sub">הצבע במסך משוער.</div>
+        <div class="sub" style="margin-top:12px">יש נקודת חשמל מאחורי המראה?</div><div class="shapes" style="grid-template-columns:1fr 1fr"><button class="opt ${S.power === 'yes' ? 'on' : ''}" data-pw="yes"><div class="nm">כן</div></button><button class="opt ${S.power === 'no' ? 'on' : ''}" data-pw="no"><div class="nm">עוד לא</div></button></div>
+        ${S.power === 'no' ? '<div class="tip"><div>צריך חשמלאי שיכין נקודת חשמל מאחורי המראה, באזור המרכז שלה, לפני התליה.</div></div>' : ''}` : ''}` : ''}
+      <div class="q">הרכבה</div>${delOn() ? `<div class="rows">
+      <button class="opt ropt chk ${S.install ? 'on' : ''}" data-inst="1"><span class="mk"></span><span class="tx"><b>עם הרכבה</b><div class="ds">יחד עם המשלוח, באזורי המשלוח. נתאם יום ושעה בוואטסאפ${k > 30 ? '. מראה של ~' + k + ' ק"ג — מומלץ מאוד' : ''}</div></span><span class="pr">${plus(ST.install || 0)}</span></button></div>`
+      : `<div class="tip"><div>צריכים הרכבה? <a href="#" data-wa>כתבו לנו בוואטסאפ</a> ונבדוק מה אפשר.</div></div>`}`;
   }
   if (S.step === 3) {
-    const it = mirItem(S), p = priceOf(it);
-    b.innerHTML = `<div class="q">הכל נכון?</div><div class="sumbox">
-      <div class="ln"><span>צורה</span><b>${s.nm}</b></div>
-      <div class="ln"><span>מידה</span><b>${s.one ? 'קוטר ' + S.w : 'רוחב ' + S.w + ' × גובה ' + S.h} ס"מ${S.flip ? ' (הפוכה)' : ''}</b></div>
-      <div class="ln"><span>עובי</span><b>${S.thick} מ"מ</b></div>
-      <div class="ln"><span>תליה</span><b>${S.hang === 'float' ? 'מראה צפה' : 'מודבקת'}</b></div>
-      ${S.led ? '<div class="ln"><span>לד</span><b>כן</b></div>' : ''}
-      <div class="ln"><span>הרכבה</span><b>${S.install ? 'כן' : 'לא'}</b></div>
-      <div class="ln"><span>משקל משוער</span><b>~${miralaWeight(it.w, it.h, it.thick)} ק"ג</b></div>
-      <div class="ln"><span>מוכן תוך</span><b>${leadOf(it)} ימי עסקים</b></div>
-      <div class="ln tot"><span>סה"כ</span><span>${p ? fmt(p.total) : '—'}</span></div></div>
-      <p class="note">כולל מע"מ. משלוח נבחר בקופה.</p>`;
+    //  הצעת מחיר מול העיניים (בן, 9/12): מספר הצעה, שורה לכל חלק, מע"מ בפנים, זמן, סטייה, "נבדוק איתכם"
+    const it = mirItem(S), p = priceOf(it), tot = p ? Math.round(p.total) : 0, qid = miralaQuoteId([it]), mn = ST.minPol || 0.2;
+    const row = (l, v) => `<div class="ln"><span>${l}</span><b>${v}</b></div>`, amt = k => { const l = p && p.lines.find(x => x.key === k); return l ? fmt(l.amount) : ''; };
+    b.innerHTML = `<div class="q">הצעת מחיר</div><div class="sub">מספר הצעה <b dir="ltr">${qid}</b> · ${new Date().toLocaleDateString('he-IL')}</div><div class="sumbox" id="quote">
+      <div class="ln" style="font-weight:700"><span>מראה ${s.nm}${S.flip ? ' (הפוכה)' : ''}</span><b>${s.one ? 'קוטר ' + S.w : S.w + '×' + S.h} ס"מ · ${S.thick} מ"מ</b></div>
+      ${p ? row(p.m2 < mn ? `מחיר מינימום (${mn.toFixed(2)} מ"ר)` : `${p.charged_m2.toFixed(2)} מ"ר × ${fmt(p.rate)}`, amt('mirror')) : ''}
+      ${s.kind === 'shape' ? row('חיתוך הצורה וליטוש היקפי', 'כלול') : row('ליטוש היקפי', 'כלול')}
+      ${S.hang === 'float' ? row('תליה צפה (קרשים)', amt('float')) : row('תליה: מודבקת לקיר', 'כלול')}
+      ${S.led ? row(`לד ${MIRALA_LED[S.ledColor] || MIRALA_LED.warm}, מתג מגע`, amt('led')) : ''}
+      ${S.install ? row('הרכבה', amt('install')) : ''}
+      ${row('משלוח / איסוף', delOn() ? 'נבחר בקופה' : 'איסוף עצמי מהמפעל — חינם')}
+      <div class="ln tot"><span>סה"כ כולל מע"מ</span><span>${p ? fmt(tot) : '—'}</span></div>
+      ${p ? `<div class="ln" style="font-size:13px"><span>מתוכו מע"מ ${Number(ST.vat || 18)}%</span><b>${fmt(miralaVat(tot, ST))}</b></div>` : ''}</div>
+      <p class="note">מוכן תוך ${leadOf(it)} ימי עסקים · משקל ~${miralaWeight(it.w, it.h, it.thick)} ק"ג · סטייה במידה עד ±2 מ"מ.<br>נבדוק איתכם בוואטסאפ לפני שחותכים.</p>
+      <button class="cta ghost full" data-quote-wa="1">שלחו לי את ההצעה בוואטסאפ</button>`;
   }
   cfgBar();
 }
@@ -276,6 +294,21 @@ function addMirror() {
   openSheet('מראה ' + sh(S.shape).nm + ' · ' + fmt(p.total));
   Object.assign(S, { step: 0, w: 0, h: 0, hole: false, flip: false });
 }
+//  ההצעה בוואטסאפ (בן, 9/12): הלקוח בוחר למי לשלוח (גם לעצמו); הקישור פותח בדיוק את אותה מראה
+const cfgCode = s => ['q=' + s.shape, s.w, s.h || s.w, s.thick, s.hang === 'float' ? 'f' : 'g', s.led ? (s.ledColor || 'warm')[0] : '0', s.install ? 1 : 0, s.flip ? 1 : 0].join('_');
+function cfgFromCode(code) {
+  const m = /^q=([a-z0-9]+)_([\d.]+)_([\d.]+)_([456])_([fg])_([0wnc])_([01])_([01])$/.exec(code || ''); if (!m || !SHAPES.some(x => x.id === m[1])) return false;
+  Object.assign(S, { shape: m[1], w: +m[2], h: +m[3], thick: +m[4], hang: m[5] === 'f' ? 'float' : 'glue', led: m[6] !== '0', ledColor: { w: 'warm', n: 'neutral', c: 'cool' }[m[6]] || 'warm', install: m[7] === '1', flip: m[8] === '1', step: 3, hole: false });
+  return true;
+}
+function sendQuote() {
+  const it = mirItem(S), p = priceOf(it), s = sh(S.shape); if (!p) return;
+  const url = location.origin + location.pathname + location.search + '#cfg/' + cfgCode(S);
+  const t = [`הצעת מחיר Mirala ${miralaQuoteId([it])}`, `מראה ${s.nm}${S.flip ? ' (הפוכה)' : ''} · ${s.one ? 'קוטר ' + S.w : S.w + '×' + S.h} ס"מ · ${S.thick} מ"מ`,
+    S.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת לקיר', ...(S.led ? [`לד ${MIRALA_LED[S.ledColor] || MIRALA_LED.warm}`] : []), ...(S.install ? ['עם הרכבה'] : []),
+    `סה"כ ${fmt(p.total)} כולל מע"מ (בלי משלוח) · מוכן תוך ${leadOf(it)} ימי עסקים`, `לפתוח את ההצעה: ${url}`].join('\n');
+  window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener');
+}
 function openSheet(d) { $('shD').textContent = d; $('sheet').classList.add('on'); $('scrim').classList.add('on'); }
 function closeSheet() { $('sheet').classList.remove('on'); $('scrim').classList.remove('on'); }
 document.addEventListener('click', e => { if (e.target.id === 'scrim' || e.target.closest('[data-close]')) { if (e.target.closest('[data-more]')) location.hash = 'mirrors'; closeSheet(); } });
@@ -285,8 +318,14 @@ $('s-cfg').addEventListener('click', e => { const t = e.target.closest('button')
   if (t.dataset.hole) { S.hole = t.dataset.hole === '1'; renderCfg(); }
   if (t.dataset.adv) { S.adv = true; renderCfg(); }
   if (t.dataset.thick) { S.thick = +t.dataset.thick; renderCfg(); }
-  if (t.dataset.hang) { S.hang = t.dataset.hang; renderCfg(); }
-  if (t.dataset.led) { S.led = !S.led; renderCfg(); }
+  if (t.dataset.hang) { if (t.getAttribute('aria-disabled')) return;
+    if (t.dataset.hang === 'glue' && S.led) { S.led = false; toast('לד רק עם מראה צפה — הלד הוסר'); }
+    S.hang = t.dataset.hang; renderCfg(); }
+  if (t.dataset.led) { if (t.getAttribute('aria-disabled')) return;
+    S.led = !S.led; if (S.led && S.hang !== 'float') { S.hang = 'float'; toast('לד עובד רק עם מראה צפה — עברנו לצפה'); } renderCfg(); }
+  if (t.dataset.lc) { S.ledColor = t.dataset.lc; renderCfg(); }
+  if (t.dataset.pw) { S.power = t.dataset.pw; renderCfg(); }
+  if (t.dataset.quoteWa) { sendQuote(); return; }
   if (t.dataset.inst) { S.install = !S.install; renderCfg(); }
   if (t.dataset.inc || t.dataset.dec) { const k = t.dataset.inc || t.dataset.dec, lm = L();
     S[k] = Math.min(k === 'w' ? lm.maxW : lm.maxH, Math.max(lm.min, (S[k] || (k === 'w' ? 60 : 90)) + (t.dataset.inc ? 1 : -1)));
@@ -370,7 +409,7 @@ $('s-table').addEventListener('input', e => { const k = e.target.dataset.k; if (
 // ===== סל =====
 function itemLine(c) {
   if (c.type === 'mir') { const s = sh(c.shape);
-    return { t: 'מראה ' + s.nm + (c.flip ? ' (הפוכה)' : ''), d: (s.one ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ · ' + c.thick + ' מ"מ · ' + (c.hang === 'float' ? 'צפה' : 'מודבקת') + (c.led ? ' · לד' : '') + (c.install ? ' · עם הרכבה' : ''),
+    return { t: 'מראה ' + s.nm + (c.flip ? ' (הפוכה)' : ''), d: (s.one ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ · ' + c.thick + ' מ"מ · ' + (c.hang === 'float' ? 'צפה' : 'מודבקת') + (c.led ? ' · לד ' + ((MIRALA_LED[c.ledColor] || MIRALA_LED.warm).split(' ')[0]) : '') + (c.install ? ' · עם הרכבה' : ''),
       art: `<span style="display:inline-block${c.flip ? ';transform:scaleX(-1)' : ''}">${s.one ? mirSvg(c.shape, 50, 50, { shadow: false }) : mirSvg(c.shape, ...((r => r >= 50 / 64 ? [50, Math.round(50 / r)] : [Math.round(64 * r), 64])((c.w || 60) / (c.h || 90))), { shadow: false })}</span>` }; }
   const g = glassOf(c.sku) || { nm: c.sku }, lc = (ST.lacobel || []).find(l => (l.code || l.name) === c.lac);
   return { t: 'זכוכית לשולחן', d: esc(g.nm) + ' · ' + (c.shape === 'round' ? 'קוטר ' + c.w : c.w + '×' + c.h) + ' ס"מ' + (c.temp ? ' · מחוסמת' : '') + (lc ? ' · ' + esc(lc.name) : ''),
@@ -398,16 +437,21 @@ const shipCfg = () => Object.assign({ pickup: true, zones: [] }, ST.ship || {});
 function shipNow() { return { kind: SHIP, city: $('cCity').value.trim(), street: $('cAddr').value.trim(), floor: $('cFloor').value.trim(), lift: $('cLift').value.trim() }; }
 function renderCo() {
   repriceCart();
-  const cfg = shipCfg(), inst = CART.some(c => c.install), zp = (cfg.zones || []).map(z => Number(z.price) || 0);
+  const cfg = shipCfg(), inst = CART.some(c => c.install), zp = (cfg.zones || []).map(z => Number(z.price) || 0), dOn = delOn();
   if (!cfg.pickup && SHIP === 'pickup') SHIP = 'delivery';
-  if (inst && SHIP === 'pickup') SHIP = 'delivery';
+  if (inst && SHIP === 'pickup' && dOn) SHIP = 'delivery';
+  if (!dOn && cfg.pickup !== false) SHIP = 'pickup';                    //  משלוח כבוי — רק איסוף, מסומן מראש
+  const addr = String(ST.pickupAddr || '').trim(), big = Math.max(0, ...CART.map(c => Math.max(Number(c.w) || 0, Number(c.h) || 0)));
   const cc = miralaCartCheck(CART, shipNow(), PR, ST), shipP = SHIP === 'delivery' ? (cc.shipPrice || 0) : 0;
   const cityIn = $('cCity').value, known = !!cityIn.trim() && (cfg.zones || []).some(z => (z.cities || []).some(c => miralaCityKey(c) === miralaCityKey(cityIn)));
   $('cityList').innerHTML = [...new Set((cfg.zones || []).flatMap(z => z.cities || []))].map(c => `<option value="${esc(c)}">`).join('');
   $('eCity').classList.toggle('on', SHIP === 'delivery' && !!cityIn.trim() && !known);
   $('ship').innerHTML = `
-   <button class="opt ropt ${SHIP === 'delivery' ? 'on' : ''}" data-ship="delivery"><span class="mk"></span><span class="tx"><b>משלוח עד הבית</b><div class="ds">${(cfg.zones || []).map(z => esc(z.name)).join(' · ') || 'כתבו לנו לתיאום'}</div></span><span class="pr">${cc.shipPrice ? fmt(cc.shipPrice) : zp.length ? (new Set(zp).size > 1 ? 'מ-' : '') + fmt(Math.min(...zp)) : '—'}</span></button>
-   ${cfg.pickup ? `<button class="opt ropt ${SHIP === 'pickup' ? 'on' : ''} ${inst ? 'off' : ''}" data-ship="pickup"><span class="mk"></span><span class="tx"><b>איסוף עצמי מהמפעל</b><div class="ds">${inst ? 'לא אפשרי עם הרכבה' : 'נודיע בוואטסאפ כשמוכן'}</div></span><span class="pr">חינם</span></button>` : ''}`;
+   ${dOn ? `<button class="opt ropt ${SHIP === 'delivery' ? 'on' : ''}" data-ship="delivery"><span class="mk"></span><span class="tx"><b>משלוח עד הבית</b><div class="ds">${(cfg.zones || []).map(z => esc(z.name)).join(' · ') || 'כתבו לנו לתיאום'}</div></span><span class="pr">${cc.shipPrice ? fmt(cc.shipPrice) : zp.length ? (new Set(zp).size > 1 ? 'מ-' : '') + fmt(Math.min(...zp)) : '—'}</span></button>` : ''}
+   ${cfg.pickup !== false ? `<button class="opt ropt ${SHIP === 'pickup' ? 'on' : ''} ${inst && dOn ? 'off' : ''}" data-ship="pickup"><span class="mk"></span><span class="tx"><b>איסוף עצמי מהמפעל</b><div class="ds">${inst && dOn ? 'לא אפשרי עם הרכבה' : 'נודיע בוואטסאפ כשמוכן'}</div>
+     ${addr ? `<div class="box">${esc(addr)} · <a href="https://waze.com/ul?q=${encodeURIComponent(addr)}" target="_blank" rel="noopener">ניווט בווייז</a></div>` : ''}
+     ${big > 150 ? `<div class="box">מראה של ${big} ס"מ — צריך רכב מתאים (מסחרי או גגון) ושני אנשים. הביאו שמיכה לעטיפה.</div>` : ''}</span><span class="pr">חינם</span></button>` : ''}
+   ${!dOn && cfg.pickup === false ? '<div class="tip"><div>כרגע אין משלוח ואין איסוף — <a href="#" data-wa>כתבו לנו בוואטסאפ</a>.</div></div>' : ''}`;
   $('addrF').style.display = SHIP === 'delivery' ? '' : 'none';
   $('coSum').innerHTML = `<div class="ln"><span>מוצרים (${CART.length})</span><b>${fmt(cartTotal())}</b></div><div class="ln"><span>משלוח</span><b>${SHIP === 'pickup' ? 'חינם' : shipP ? fmt(shipP) : '—'}</b></div><div class="ln tot"><span>לתשלום</span><span>${fmt(cartTotal() + shipP)}</span></div>`;
   const rc = $('recheck'); rc.classList.toggle('on', RECHECK); rc.setAttribute('aria-checked', RECHECK);
@@ -517,7 +561,8 @@ async function loadCatalog() {
 window.Mirala = { go, get CAT() { return CAT; }, get CART() { return CART; }, saveCart, toast, itemLine, fmt, esc, mirSvg, wa, API };
 loadCatalog().catch(() => { CAT = { on: false }; }).then(() => {
   updCart();
-  if (!CAT.on) return soon();
+  //  קישור מעקב מהוואטסאפ עובד גם כשהאתר סגור (סקירה 9/12 — קודם נפתח 'בקרוב')
+  if (!CAT.on) { if (/^status\//.test(location.hash.slice(1))) go(location.hash.slice(1)); else soon(); return; }
   renderHome(); renderMirrors(); renderHelp();
   go(location.hash.slice(1) || 'home');
 });

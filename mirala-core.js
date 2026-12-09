@@ -3,7 +3,7 @@
 //  משמש גם את האתר (דפדפן) וגם את השרת (api/_mirala.js) — המחיר שנגבה מחושב כאן בשרת.
 //  prices   = meta/mirala/prices   { mir:{[mm]:{rect,shape}}, tbl:{[sku]:{plain,temp,shapeAdd}} }  (₪ למ"ר; shapeAdd = %)
 //  settings = meta/mirala/settings { ledOn, floatM2, ledM2, install, cornersAdd, minPol, minTmp, limits, lead, ship, lacobel, mirSku }
-//  פריט מראה:  { type:'mir', shape, w, h, thick, hang:'glue'|'float', led, install, flip }
+//  פריט מראה:  { type:'mir', shape, w, h, thick, hang:'glue'|'float', led, ledColor:'warm'|'neutral'|'cool', power:'yes'|'no', install, flip }
 //  פריט שולחן: { type:'tbl', sku, lac, shape:'rect'|'oval'|'round', w, h, corners, temp, under:'legs'|'top' }
 //  מידות בס"מ, בצעדים של 0.5.
 //  ════════════════════════════════════════════════════════════════════════
@@ -17,6 +17,7 @@ const MIRALA_SHAPES = [
   { id: 'round', nm: 'עגולה', kind: 'shape', one: true },
   { id: 'oval', nm: 'אובלית', kind: 'shape', one: false },
 ].concat(_ZS.map(z => ({ id: z.id, nm: MIRALA_ZNAMES[z.n - 1] || 'צורתית ' + z.n, n: z.n, kind: 'shape', one: false, w0: Math.round(z.bw / 10), h0: Math.round(z.bh / 10) })));
+const MIRALA_LED = { warm: 'חם 3000K', neutral: 'טבעי 4000K', cool: 'קר 6000K' };
 const MIRALA_TBL_SHAPES = { rect: { nm: 'מלבן', one: false }, oval: { nm: 'אובלי', one: false }, round: { nm: 'עגול', one: true } };
 
 function _mShape(id) { return MIRALA_SHAPES.find(s => s.id === id) || null; }
@@ -56,6 +57,10 @@ function miralaSizeCheck(it, settings) {
     const kg = miralaWeight(it.w, it.h, it.thick), max = L.floatMaxKg || 35;
     if (it.hang === 'float' && kg > max) return { ok: false, err: `מראה צפה — עד ${max} ק"ג. המראה הזאת כ-${kg} ק"ג` };
     if (it.led && !s.ledOn) return { ok: false, err: 'לד עוד לא זמין' };
+    //  לד רק עם מראה צפה — האור צריך מרווח מהקיר (בן, 9/12). הצבע: חם/טבעי/קר, בלי תוספת מחיר
+    if (it.led && it.hang !== 'float') return { ok: false, err: 'לד — רק עם מראה צפה' };
+    it.ledColor = it.led ? (MIRALA_LED[it.ledColor] ? it.ledColor : 'warm') : '';
+    it.power = it.led ? (it.power === 'yes' || it.power === 'no' ? it.power : '') : '';
   } else {
     if (it.under === 'legs' && !it.temp) return { ok: false, err: 'זכוכית על רגליים — רק מחוסמת' };
     if (it.corners && it.shape !== 'rect') return { ok: false, err: 'פינות מעוגלות — רק במלבן' };
@@ -79,11 +84,11 @@ function miralaPrice(it, prices, settings) {
     const rate = row && Number(it.shape === 'rect' ? row.rect : row.shape);
     if (!rate) return null;
     const a = Math.max(m2, s.minPol || 0.2);
-    lines.push({ label: 'מראה', amount: a * rate });
-    if (it.hang === 'float') lines.push({ label: 'מראה צפה', amount: a * (Number(s.floatM2) || 0) });
-    if (it.led) lines.push({ label: 'לד', amount: a * (Number(s.ledM2) || 0) });
-    if (it.install) lines.push({ label: 'הרכבה', amount: Number(s.install) || 0 });
-    return { total: lines.reduce((t, l) => t + l.amount, 0), m2, charged_m2: a, lines };
+    lines.push({ key: 'mirror', label: 'מראה', amount: a * rate });
+    if (it.hang === 'float') lines.push({ key: 'float', label: 'מראה צפה', amount: a * (Number(s.floatM2) || 0) });
+    if (it.led) lines.push({ key: 'led', label: 'לד', amount: a * (Number(s.ledM2) || 0) });
+    if (it.install) lines.push({ key: 'install', label: 'הרכבה', amount: Number(s.install) || 0 });
+    return { total: lines.reduce((t, l) => t + l.amount, 0), m2, charged_m2: a, rate, lines };
   }
   const row = (P.tbl || {})[it.sku];
   const rate = row && Number(it.temp ? row.temp : row.plain);
@@ -91,10 +96,10 @@ function miralaPrice(it, prices, settings) {
   const a = Math.max(m2, it.temp ? (s.minTmp || 0.5) : (s.minPol || 0.2));
   let glass = a * rate;
   if (it.shape !== 'rect') glass *= 1 + (Number(row.shapeAdd) || 0) / 100;
-  lines.push({ label: 'זכוכית', amount: glass });
-  if (it.corners) lines.push({ label: 'פינות מעוגלות', amount: Number(s.cornersAdd) || 0 });
-  if (it.install) lines.push({ label: 'הרכבה', amount: Number(s.install) || 0 });
-  return { total: lines.reduce((t, l) => t + l.amount, 0), m2, charged_m2: a, lines };
+  lines.push({ key: 'glass', label: 'זכוכית', amount: glass });
+  if (it.corners) lines.push({ key: 'corners', label: 'פינות מעוגלות', amount: Number(s.cornersAdd) || 0 });
+  if (it.install) lines.push({ key: 'install', label: 'הרכבה', amount: Number(s.install) || 0 });
+  return { total: lines.reduce((t, l) => t + l.amount, 0), m2, charged_m2: a, rate, lines };
 }
 
 //  ship: { kind:'delivery'|'pickup', city }
@@ -112,7 +117,10 @@ function miralaCartCheck(cart, ship, prices, settings) {
   });
   const sh = ship || {}, cfg = s.ship || {};
   let shipPrice = 0;
-  if (sh.kind === 'pickup') {
+  //  משלוח כבוי (בן, 9/12: "אולי אתחיל בלי משלוח") — רק איסוף, ובלי הרכבה
+  if (!miralaDeliveryOn(s) && cart.some(c => c && c.install)) errors.push('הרכבה — רק עם משלוח, ואין משלוחים כרגע');
+  if (sh.kind === 'delivery' && !miralaDeliveryOn(s)) errors.push('אין משלוחים כרגע — רק איסוף עצמי מהמפעל');
+  else if (sh.kind === 'pickup') {
     if (cfg.pickup === false) errors.push('אין איסוף עצמי כרגע');
     if (cart.some(c => c && c.install)) errors.push('הרכבה — רק עם משלוח');
   } else if (sh.kind === 'delivery') {
@@ -126,6 +134,42 @@ function miralaCartCheck(cart, ship, prices, settings) {
   return { ok: !errors.length, errors, items, shipPrice, total, lead };
 }
 
+//  משלוח דולק: לא כובה במנהל ויש לפחות אזור אחד
+function miralaDeliveryOn(settings) { const c = (settings && settings.ship) || {}; return c.delivery !== false && (c.zones || []).length > 0; }
+
+//  המע"מ שבתוך מחיר כולל מע"מ (ברירת מחדל 18%)
+function miralaVat(total, settings) { const r = Number((settings && settings.vat) || 18); return Math.round(total * r / (100 + r)); }
+
+//  מספר הצעה (בן, 9/12): נגזר מההגדרה עצמה — אותה מראה = אותו מספר, בלי לשמור בשרת
+function miralaQuoteId(items) {
+  const k = JSON.stringify((items || []).map(it => [it.type, it.shape, it.w, it.h, it.thick, it.hang, !!it.led, it.ledColor || '', !!it.install, !!it.flip, it.sku || '', it.temp ? 1 : 0, it.under || '', it.corners ? 1 : 0, it.lac || '']));
+  let h = 2166136261; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return 'M-' + (h % 60466176).toString(36).toUpperCase().padStart(5, '0');
+}
+
+//  קרשים מוצעים למראה צפה (מועצת תפעול, 9/12) — לציור למפעל, מסומן "מוצע": 2 קרשים ב-15% וב-85% מהגובה
+//  (שלישי באמצע מעל 120 ס"מ גובה או 20 ק"ג), אורך = רוחב הצורה בגובה הזה פחות 10 ס"מ. at = אחוז מהגובה, מלמטה
+function _chord(it, f) {
+  const s = _mShape(it.shape) || {}, w = Number(it.w) || 0, h = s.one ? w : Number(it.h) || 0;
+  if (s.id === 'rect') return w;
+  if (s.id === 'round' || s.id === 'oval') { const t = 2 * f - 1; return w * Math.sqrt(Math.max(0, 1 - t * t)); }
+  const z = _ZS.find(q => q.id === s.id); if (!z) return 0;
+  const y = f * 10000, xs = [];
+  for (let i = 0, n = z.p.length / 2; i < n; i++) {
+    const x1 = z.p[2 * i], y1 = z.p[2 * i + 1], j = (i + 1) % n, x2 = z.p[2 * j], y2 = z.p[2 * j + 1];
+    if ((y1 <= y) !== (y2 <= y)) xs.push(x1 + (y - y1) / (y2 - y1) * (x2 - x1));
+  }
+  xs.sort((a, b) => a - b); let best = 0;
+  for (let i = 0; i + 1 < xs.length; i += 2) best = Math.max(best, xs[i + 1] - xs[i]);
+  return best / 10000 * w;
+}
+function miralaBattens(it) {
+  if (!it || it.type !== 'mir' || it.hang !== 'float') return [];
+  const s = _mShape(it.shape) || {}, w = Number(it.w) || 0, h = s.one ? w : Number(it.h) || 0;
+  const at = h > 120 || miralaWeight(w, h, it.thick) > 20 ? [15, 50, 85] : [15, 85];
+  return at.map(p => ({ at: p, len: Math.max(0, Math.floor(_chord(it, p / 100) - 10)) })).filter(b => b.len >= 10);
+}
+
 //  שם עיר להשוואה: בלי מקפים, גרשיים ורווחים כפולים ("תל-אביב יפו" = "תל אביב-יפו")
 function miralaCityKey(c) { return String(c == null ? '' : c).replace(/[-–־"'׳״]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
@@ -133,7 +177,9 @@ function miralaCityKey(c) { return String(c == null ? '' : c).replace(/[-–־"'
 function miralaViewPayload(it) {
   const s = _mShape(it && it.shape); if (!s) return null;
   const w = Math.round((Number(it.w) || 0) * 10), h = s.one ? w : Math.round((Number(it.h) || 0) * 10);
-  const m = { type: 'מראה', thicknessMm: Number(it.thick) || 5, widthMm: w, heightMm: h, shape: s.id, led: !!it.led, ledColor: 'warm',
+  //  מודבקת יושבת על הקיר; צפה 25 מ"מ ממנו (standoffMm — תוספת של Mirala בעותק של זגאגי)
+  const m = { type: 'מראה', thicknessMm: Number(it.thick) || 5, widthMm: w, heightMm: h, shape: s.id, led: !!it.led, ledColor: MIRALA_LED[it.ledColor] ? it.ledColor : 'warm',
+    standoffMm: it.hang === 'float' ? 25 : 3,
     mountHeightMm: h >= 1400 ? 50 : Math.max(950, Math.min(1500 - h / 2, 2200 - h)) };
   if (s.id === 'rect') m.cornerRadiusMm = 0;
   const z = _ZS.find(q => q.id === s.id);
@@ -146,5 +192,5 @@ function miralaViewPayload(it) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck, miralaCityKey, miralaViewPayload };
+  module.exports = { MIRALA_SHAPES, MIRALA_TBL_SHAPES, miralaPath, miralaWeight, miralaSizeCheck, miralaLead, miralaPrice, miralaCartCheck, miralaCityKey, miralaViewPayload, miralaDeliveryOn, miralaVat, miralaQuoteId, miralaBattens, MIRALA_LED };
 }

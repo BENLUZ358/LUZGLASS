@@ -52,4 +52,23 @@ check('C16 unknown table sku refused', C.miralaCartCheck([tbl({ sku: 'NOPE' })],
   check('C23 unknown shape refused', C.miralaSizeCheck(mir({ shape: 'arch' }), settings).ok, false);
   const nm = id => C.MIRALA_SHAPES.find(s => s.id === id).nm, zn = C.MIRALA_SHAPES.filter(s => /^z/.test(s.id)).map(s => s.nm);
   check('C24 shapes have names (Ben 9/12), each once', [nm('z01'), nm('z02'), nm('z05'), nm('z37'), new Set(zn).size, zn.some(n => /צורתית/.test(n))], ['גל', 'ענן', 'שעועית', 'פעמון', 37, false]); }
+//  C25–C34 — לד, תליה, הצעה, משלוח עם מתג (בן, 9/12)
+{ const on = Object.assign({}, settings, { ledOn: true });
+  check('C25 LED only with floating (Ben 9/12)', [C.miralaSizeCheck(mir({ led: true, hang: 'glue' }), on).ok, /צפה/.test(C.miralaSizeCheck(mir({ led: true, hang: 'glue' }), on).err), C.miralaSizeCheck(mir({ led: true, hang: 'float' }), on).ok], [false, true, true]);
+  const it = mir({ led: true, hang: 'float', ledColor: 'pink' }); C.miralaSizeCheck(it, on);
+  check('C26 LED colour: warm/neutral/cool, anything else → warm; no LED → no colour', [it.ledColor, (() => { const x = mir({ led: true, hang: 'float', ledColor: 'cool' }); C.miralaSizeCheck(x, on); return x.ledColor; })(), (() => { const x = mir({ ledColor: 'cool' }); C.miralaSizeCheck(x, on); return x.ledColor; })()], ['warm', 'cool', '']);
+  const p = C.miralaPrice(mir({ led: true, hang: 'float' }), prices, on);
+  check('C27 price lines carry keys + mirror rate/m² for the quote', [p.lines.map(l => l.key), p.rate, r2(p.charged_m2)], [['mirror', 'float', 'led'], 650, 0.54]);
+  check('C28 VAT inside a total (18%)', [C.miralaVat(1180), C.miralaVat(1180, { vat: 17 })], [180, 171]);
+  const v = C.miralaViewPayload(mir({ led: true, hang: 'float', ledColor: 'neutral' })).mirror, g = C.miralaViewPayload(mir()).mirror;
+  check('C29 3D: LED colour passed; glued sits on the wall, floating 25mm off', [v.ledColor, v.led, v.standoffMm, g.standoffMm, g.led], ['neutral', true, 25, 3, false]); }
+{ const off = Object.assign({}, settings, { ship: { delivery: false, pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }] } }), none = Object.assign({}, settings, { ship: { pickup: true, zones: [] } });
+  check('C30 delivery switch: on when zones and not switched off', [C.miralaDeliveryOn(settings), C.miralaDeliveryOn(off), C.miralaDeliveryOn(none)], [true, false, false]);
+  check('C31 delivery off → server refuses delivery, pickup still fine', [C.miralaCartCheck([mir()], { kind: 'delivery', city: 'רמת גן' }, prices, off).ok, C.miralaCartCheck([mir()], { kind: 'pickup' }, prices, off).ok], [false, true]);
+  check('C32 delivery off → install refused', C.miralaCartCheck([mir({ install: true })], { kind: 'delivery', city: 'רמת גן' }, prices, off).ok, false); }
+{ const b = C.miralaBattens(mir({ shape: 'rect', w: 80, h: 100, hang: 'float' })), big = C.miralaBattens(mir({ shape: 'rect', w: 80, h: 150, hang: 'float' })), ov = C.miralaBattens(mir({ shape: 'oval', w: 60, h: 90, hang: 'float' }));
+  check('C33 suggested battens: 2 at 15%/85% height, width−10; 3rd above 120cm; oval shorter at the ends', [b.map(x => [x.at, x.len]), big.length, ov.length, ov[0].len < 50, ov[0].len > 10, C.miralaBattens(mir()).length], [[[15, 70], [85, 70]], 3, 2, true, true, 0]);
+  const zb = C.miralaBattens(mir({ shape: 'z05', w: 90, h: 76, hang: 'float' }));
+  check('C33b ZGAGI shape: battens fit inside the outline', zb.every(x => x.len > 0 && x.len < 90), true); }
+check('C34 quote number: same mirror → same number, different → different', [C.miralaQuoteId([mir()]) === C.miralaQuoteId([mir()]), C.miralaQuoteId([mir()]) === C.miralaQuoteId([mir({ w: 61 })]), /^M-[0-9A-Z]{5}$/.test(C.miralaQuoteId([mir()]))], [true, false, true]);
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

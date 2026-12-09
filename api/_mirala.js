@@ -12,7 +12,7 @@
 //  והשורה בחשבשבת עובדים בדיוק כמו בהזמנה ידנית של בן. order.mirala מסמן שהיא מהאתר.
 //  ════════════════════════════════════════════════════════════════════════
 const crypto = require('crypto');
-const { miralaCartCheck } = require('../mirala-core.js');
+const { miralaCartCheck, miralaPrice, miralaQuoteId } = require('../mirala-core.js');
 const { lgManualPhone } = require('./_manual-order');
 const { lgMiralaProvider } = require('./_mirala-pay');
 
@@ -81,7 +81,7 @@ async function checkout(db, req, ctx) {
     const it = x && typeof x === 'object' ? x : {};
     return it.type === 'tbl'
       ? { type: 'tbl', sku: allowed.has(String(it.sku)) ? String(it.sku) : '', lac: str(it.lac, 30), shape: String(it.shape || ''), w: it.w, h: it.h, corners: it.corners === true, temp: it.temp === true, under: it.under === 'top' ? 'top' : 'legs', install: false }
-      : { type: String(it.type || ''), shape: String(it.shape || ''), w: it.w, h: it.h, thick: Number(it.thick), hang: String(it.hang || ''), led: it.led === true, install: it.install === true, flip: it.flip === true };
+      : { type: String(it.type || ''), shape: String(it.shape || ''), w: it.w, h: it.h, thick: Number(it.thick), hang: String(it.hang || ''), led: it.led === true, ledColor: str(it.ledColor, 10), power: str(it.power, 4), install: it.install === true, flip: it.flip === true };
   });
   //  ערכים מזויפים (סקירה I5): צורה/תליה/מתחת — רק מהרשימות הסגורות
   const MIR_SH = new Set(require('../mirala-core.js').MIRALA_SHAPES.map(x => x.id)), TBL_SH = new Set(['rect', 'oval', 'round']);
@@ -130,8 +130,11 @@ async function _createOrder(db, p, ctx) {
   const items = p.cart.map(it => {
     const sku = it.type === 'mir' ? lgMiralaMirSku(it, L.settings, L.catalog) : lgMiralaTblSku(it, L.catalog);
     const mm = it.type === 'mir' ? it.thick : (/^(\d{1,2})/.exec(sku) || [])[1];
+    //  פירוק המחיר לכל חלק (מראה/צפה/לד/הרכבה) — לחשבונית שנעשית ביד (מועצה, 9/12). השורה האחרונה סוגרת עיגול
+    const pl = (miralaPrice(it, L.prices, L.settings) || { lines: [] }).lines.map(l => ({ key: l.key, label: l.label, amount: Math.round(l.amount) }));
+    if (pl.length) pl[pl.length - 1].amount += it.price - pl.reduce((t, l) => t + l.amount, 0);
     return { name: names[sku] || sku, sku, w: Math.round(it.w * 10), h: Math.round(it.h * 10), mm: Number(mm) || '', quantity: 1,
-      chisum: it.type === 'tbl' && !!it.temp, litush: true, price: it.price, miralaOpts: it };
+      chisum: it.type === 'tbl' && !!it.temp, litush: true, price: it.price, priceLines: pl, miralaOpts: it };
   });
   const S = require('./_mirala-sketch');
   const rows = p.cart.map((it, i) => S.lgMiralaSketchRow(Object.assign({}, it, { sku: items[i].sku }), names));
@@ -149,7 +152,7 @@ async function _createOrder(db, p, ctx) {
     notes: [p.ship.kind === 'pickup' ? 'איסוף עצמי' : `משלוח: ${p.ship.city}, ${p.ship.street}${p.ship.floor ? ', קומה ' + p.ship.floor : ''}${p.ship.lift ? ', מעלית: ' + p.ship.lift : ''}`,
       p.customer.biz ? `חשבונית לעסק: ${p.customer.biz.name} ח.פ ${p.customer.biz.id}` : '', p.customer.email ? 'מייל: ' + p.customer.email : ''].filter(Boolean).join(' · '),
     manualNotify: { phone: p.customer.phone, original: 'send' },
-    mirala: { pid: p.pid, token: p.token, num, total: p.total, shipPrice: p.shipPrice || 0, ship: p.ship, lead: p.lead, paidAt: p.paidAt, email: p.customer.email || '', biz: p.customer.biz || null },
+    mirala: { pid: p.pid, token: p.token, num, quote: miralaQuoteId(p.cart), total: p.total, shipPrice: p.shipPrice || 0, ship: p.ship, lead: p.lead, paidAt: p.paidAt, email: p.customer.email || '', biz: p.customer.biz || null },
     date: when.toLocaleDateString('he-IL', tz), time: when.toLocaleTimeString('he-IL', Object.assign({}, tz, { hour: '2-digit', minute: '2-digit' })),
     createdAt: now, updatedAt: now,
   };

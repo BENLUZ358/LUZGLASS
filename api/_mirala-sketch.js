@@ -3,7 +3,7 @@
 //  ומתחתיה שורות: מוצר, עובי, תליה, הפוכה, הרכבה. נשמרת ב-sketches/<id> כמו כל סקיצה,
 //  ולכן היא מופיעה בתור הסקיצות, בשרטט ובחשבונית בלי שינוי.
 const path = require('path');
-const { miralaPath, MIRALA_SHAPES } = require('../mirala-core.js');
+const { miralaPath, MIRALA_SHAPES, miralaWeight, miralaBattens, MIRALA_LED } = require('../mirala-core.js');
 const ZS = require('../mirala-shapes.js').MIRALA_ZSHAPES;
 
 let _font = false;
@@ -45,6 +45,12 @@ async function lgMiralaSketch(head, rows) {
   return 'data:image/png;base64,' + c.toBuffer('image/png').toString('base64');
 }
 
+//  קרשים מוצעים למראה צפה (מועצה, 9/12) — מסומן "מוצע", המפעל מחליט לפי הנוהל שלו
+function battens(it) {
+  const b = miralaBattens(it); if (!b.length) return [];
+  const same = b.every(x => x.len === b[0].len), at = b.map(x => x.at + '%').join(', ').replace(/, ([^,]*)$/, ' ו-$1');
+  return [`קרשים (מוצע — לפי הנוהל במפעל): ${b.length} קרשים: ${same ? b[0].len + ' ס"מ' : b.map(x => x.len).join(' / ') + ' ס"מ'}, ב-${at} מהגובה (מלמטה) + קרש לקיר`];
+}
 const SH = Object.fromEntries(MIRALA_SHAPES.map(s => [s.id, s.nm]));
 const TSH = { rect: 'מלבן', oval: 'אובלי', round: 'עגול' };
 //  פריט מהסל (ס"מ) → שורת ציור
@@ -57,7 +63,8 @@ function lgMiralaSketchRow(it, names) {
         ? [`מתיחה: רוחב ×${f(it.w * 10 / z.bw)}, גובה ×${f(it.h * 10 / z.bh)} — לא הגדלה אחידה`] : [])];
     return { title: 'מראה ' + (SH[it.shape] || it.shape) + (z && it.flip ? ' — הפוכה' : ''), shape: it.shape, w: it.w, h: it.h, flip: !!it.flip, round: it.shape === 'round',
       lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `עובי: ${it.thick} מ"מ · ${names[it.sku] || it.sku}`,
-        `תליה: ${it.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת'}`, ...(it.led ? ['לד מסביב'] : []), ...(it.flip ? ['הצורה הפוכה'] : []), `הרכבה: ${it.install ? 'כן' : 'לא'}`, ...zl] };
+        `תליה: ${it.hang === 'float' ? 'מראה צפה (קרשים)' : 'מודבקת לקיר'} · משקל: ~${miralaWeight(it.w, it.h, it.thick)} ק"ג`, ...battens(it),
+        ...(it.led ? [`לד: ${MIRALA_LED[it.ledColor] || MIRALA_LED.warm} · מתג מגע על המראה · נקודת חשמל: ${it.power === 'yes' ? 'יש' : it.power === 'no' ? 'עוד אין (הלקוח יכין)' : 'לא ידוע'}`] : []), ...(it.flip ? ['הצורה הפוכה'] : []), `הרכבה: ${it.install ? 'כן' : 'לא'}`, ...zl] };
   }
   return { title: 'זכוכית לשולחן — ' + (TSH[it.shape] || it.shape), shape: it.shape === 'round' ? 'round' : it.shape, w: it.w, h: it.h, round: it.shape === 'round', corners: !!it.corners,
     lines: [`מידה: ${it.shape === 'round' ? 'קוטר ' + it.w * 10 : it.w * 10 + ' × ' + it.h * 10} מ"מ`, `זכוכית: ${names[it.sku] || it.sku}${it.lac ? ' · צבע ' + it.lac : ''}`,

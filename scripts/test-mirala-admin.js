@@ -22,4 +22,7 @@ check('A6 mirror sku per thickness required', /מק"ט/.test(A.miralaAdminValida
 
 check('A7 tempered twin (10SMH) hidden when the polished code exists; tempered-only code stays',
   A.miralaAdminTblRows([{ code: '10SM', name: 'a' }, { code: '10SMH', name: 'b' }, { code: '1010SMH', name: 'c' }]).map(r => r.code), ['1010SMH', '10SM']);
+{ const st = o => Object.assign({}, d.settings, { ship: Object.assign({ pickup: true, zones: [{ name: 'מרכז', price: 150, cities: ['רמת גן'] }] }, o) }), v = o => A.miralaAdminValidate(d.prices, st(o)).join(' ');
+  check('A8 delivery switch (Ben 9/12): off + pickup ok; on with no areas refused; no delivery and no pickup refused',
+    [v({ delivery: false }), /אזור/.test(v({ delivery: true, zones: [] })), /איסוף/.test(v({ delivery: false, pickup: false }))], ['', true, true]); }
 console.log(fail ? fail + ' FAILED' : 'all passed'); process.exit(fail ? 1 : 0);

@@ -47,6 +47,10 @@ function miralaAdminValidate(prices, settings) {
     if (!String(z.name || '').trim()) err.push(`אזור משלוח ${i + 1} — חסר שם`);
     if (!_maNum(z.price)) err.push(`אזור משלוח ${z.name || i + 1} — מחיר צריך מספר`);
   });
+  //  משלוח עם מתג (בן, 9/12): דולק צריך אזור; בלי משלוח ובלי איסוף הלקוח לא יכול להזמין
+  const sh = s.ship || {}, zones = (sh.zones || []).length;
+  if (sh.delivery === true && !zones) err.push('משלוחים דולקים — צריך לפחות אזור משלוח אחד');
+  if (sh.pickup === false && (sh.delivery === false || !zones)) err.push('אין משלוח ואין איסוף עצמי — לקוח לא יוכל להזמין. הדליקו לפחות אחד');
   return [...new Set(err)];
 }
 
