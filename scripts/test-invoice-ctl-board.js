@@ -86,5 +86,29 @@ async function test(name, fn) { await fn(); passed++; console.log('ok ' + name);
     assert.equal((await call(db, client, 'POST', { action: 'print' }, { key: 'k1' })).status, 403);
   });
 
+  //  בן, 10/12: "פתח PDF" בחלון ההזמנה → החשבונית עם הסקיצות, אותו קובץ שהלקוח קיבל
+  await test('pdf sk=1: the merged invoice+sketches file', async () => {
+    const MERGED = Buffer.from('%PDF merged');
+    let got;
+    const r = await call(db0(), admin, 'GET', { action: 'pdf', key: 'k1', sk: '1' }, null,
+      { invoiceFiles: async (db, key, o) => { got = [key, o.maxMergedBytes]; return { ok: true, files: [{ mime: 'application/pdf', buf: MERGED }] }; } });
+    assert.equal(r.status, 200);
+    assert.equal(String(r.pdf), '%PDF merged');
+    assert.equal(got[0], 'k1');
+    assert.ok(got[1] <= 4.2 * 1024 * 1024, 'must fit the 4.5MB response limit');
+  });
+  await test('pdf sk=1: too big / merge failed → the invoice alone, marked', async () => {
+    for (const F of [async () => ({ ok: true, files: [{ mime: 'application/pdf', buf: Buffer.from('i') }, { mime: 'image/jpeg', buf: JPG }] }),
+                     async () => { throw new Error('boom'); }]) {
+      const r = await call(db0(), admin, 'GET', { action: 'pdf', key: 'k1', sk: '1' }, null, { invoiceFiles: F });
+      assert.equal(r.status, 200);
+      assert.equal(r.pdf.toString('base64'), PDF);
+      assert.equal(r.note, 'no-sketches');
+    }
+  });
+  await test('pdf sk=1: client is refused', async () => {
+    const r = await call(db0(), client, 'GET', { action: 'pdf', key: 'k1', sk: '1' }, null, { invoiceFiles: async () => { throw new Error('x'); } });
+    assert.equal(r.status, 403);
+  });
   console.log(`\n${passed} passed`);
 })().catch(e => { console.error(e); process.exit(1); });

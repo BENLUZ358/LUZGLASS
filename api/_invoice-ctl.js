@@ -188,6 +188,20 @@ async function original(db, key) {
   return { status: 200, pdf: Buffer.from(blob.original, 'base64') };   // original בלבד
 }
 
+//  החשבונית עם הסקיצות (בן, 10/12) — אותו קובץ שהלקוח קיבל. Vercel לא מחזיר יותר
+//  מ-4.5MB: קובץ גדול מזה (או מיזוג שנכשל) → החשבונית לבד, עם note כדי שהמסך יגיד.
+const LG_SK_PDF_MAX = 4 * 1024 * 1024;
+async function withSketches(db, key, deps) {
+  const files = deps.invoiceFiles || require('./_invoice-deliver').lgInvoiceFiles;
+  try {
+    const r = await files(db, key, { maxMergedBytes: LG_SK_PDF_MAX });
+    if (r && r.ok && r.files && r.files.length === 1 && r.files[0].mime === 'application/pdf') return { status: 200, pdf: r.files[0].buf };
+  } catch (e) { console.error('invoice-ctl: sketches pdf', e && e.message); }
+  const o = await original(db, key);
+  if (o.pdf) o.note = 'no-sketches';
+  return o;
+}
+
 //  כל ההזמנות של החשבונית שייכות לטלפון הזה.
 async function owns(db, rec, phone) {
   if (normPhone(rec.clientPhone) !== phone) return false;
@@ -286,7 +300,7 @@ async function handleCtl(req, deps) {
   if (req.method !== 'GET') return fail(405, 'method');
   if (action === 'order') return admin ? forOrder(deps.db, String(q.id || '')) : fail(403, 'forbidden');
   if (action === 'list') return admin ? list(deps.db, q, now) : fail(403, 'forbidden');
-  if (action === 'pdf') return admin ? original(deps.db, q.key) : fail(403, 'forbidden');
+  if (action === 'pdf') return !admin ? fail(403, 'forbidden') : String(q.sk || '') === '1' ? withSketches(deps.db, String(q.key || ''), deps) : original(deps.db, q.key);
   if (action === 'mine') return mine(deps.db, normPhone(u.phone));
   if (action === 'minepdf') return minePdf(deps.db, q.key, normPhone(u.phone));
   return fail(400, 'bad-action');
@@ -306,6 +320,7 @@ module.exports = async function handler(req, res) {
     if (r.pdf) {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'inline; filename="invoice.pdf"');
+      if (r.note) res.setHeader('X-Lg-Note', r.note);
       return res.status(200).send(r.pdf);
     }
     return res.status(r.status).json(r.body);

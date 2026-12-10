@@ -1378,7 +1378,7 @@ async function _modInvLoad(id){
       <div style="font-weight:700;color:var(--text)">חשבונית ${lgEsc(i.docNumber)}${i.date ? ' · ' + lgEsc(i.date.split('-').reverse().join('/')) : ''}</div>
       <div style="margin:2px 0 6px">${i.state === 'ready' ? lgEsc(_modInvSendText(i.delivery)) : 'ה־PDF עוד לא שויך — ממתין לרישום'}</div>
       ${i.state === 'ready' ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button type="button" class="mit-lbl-all" onclick="modInvPdf('${lgJsStr(i.key)}')">📄 פתח PDF</button>
+        <button type="button" class="mit-lbl-all" onclick="modInvPdf('${lgJsStr(i.key)}')">📄 חשבונית + סקיצות</button>
         <button type="button" class="mit-lbl-all" onclick="modInvResend('${lgJsStr(i.key)}', this)">↻ שלח שוב</button>
         <button type="button" class="mit-lbl-all" onclick="modInvPrint('${lgJsStr(i.key)}', this)">🖨 הדפס</button></div>` : ''}
     </div>`).join('')
@@ -1388,8 +1388,10 @@ async function _modInvLoad(id){
 async function modInvPdf(key){
   const w = window.open('', '_blank');   // נפתח עכשיו, בלחיצה — אחרת חוסם החלונות עוצר
   try {
-    const r = await _lgAuthFetch('/api/invoice-ctl?action=pdf&key=' + encodeURIComponent(key));
+    //  בן, 10/12: החשבונית עם הסקיצות — אותו קובץ שהלקוח קיבל
+    const r = await _lgAuthFetch('/api/invoice-ctl?action=pdf&sk=1&key=' + encodeURIComponent(key));
     if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (r.headers.get('X-Lg-Note') === 'no-sketches') showToast('⚠️ הסקיצות לא נכנסו לקובץ — נפתחה רק החשבונית');
     const url = URL.createObjectURL(await r.blob());
     if (w) w.location = url; else location.href = url;
     setTimeout(() => URL.revokeObjectURL(url), 60000);
