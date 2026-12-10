@@ -92,13 +92,15 @@ function lgWaInboundParse(body) {
   // הזמנת מראות בהודעת טקסט (בן, 20/10 — אגן ברזל): רק בצ'אט פרטי, ורק כשיש בה מספר
   // הזמנה וגם שורת מידה. כל טקסט אחר — כמו היום, לא נקרא. ר' _wa-text-order.js.
   let text = '', textMode = '', tplUrls = null;
-  if (!kind && !groupId) {
+  if (!kind) {
     const t = md.typeMessage === 'textMessage' ? (md.textMessageData || {}).textMessage
       : (md.typeMessage === 'extendedTextMessage' || md.typeMessage === 'quotedMessage') ? (md.extendedTextMessageData || {}).text
       //  הודעה עסקית (בן, 1/12): אגן שולחים את הזמנת הבוקר כ-templateMessage — הטקסט ב-contentText
       : md.typeMessage === 'templateMessage' ? (md.templateMessage || md.templateMessageData || {}).contentText
       : '';
-    if (t && lgWaTextIsOrder(t)) { kind = 'text'; text = String(t).slice(0, 4000); }
+    //  בקבוצה (בן, 10/12 — ערן מנאור חזקיה): רק טקסט חופשי, ורק אצל לקוח שהוגדר (נבדק ב-webhook)
+    if (groupId) { if (t && lgWaFreeTextIsOrder(t)) { kind = 'text'; textMode = 'free'; text = String(t).slice(0, 4000); } }
+    else if (t && lgWaTextIsOrder(t)) { kind = 'text'; text = String(t).slice(0, 4000); }
     //  אגן (בן, 3/12): "הפירוט מצורף בתמונה" — הודעה עסקית עם תמונה שוואטסאפ לא מעביר בהודעה.
     //  נרשמת: בעיבוד מנסים למשוך את התמונה; לא הצליח → כרטיס "חסרה תמונה" בתור.
     else if (t && md.typeMessage === 'templateMessage' && lgWaTplImageRef(t) && /בתמונה|מצורף/.test(t)) {

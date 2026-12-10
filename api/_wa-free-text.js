@@ -23,7 +23,7 @@ const THICK = [3, 4, 5, 6, 8, 10, 12];
 const MIRROR = /מרא(?:ה|ות)/;
 const GLASS_COLORS = ['שקוף', 'קליר', 'חלבי', 'אסיד', 'ברונזה', 'אפור'];
 // מילה שלמה, עם תחילית אחת לכל היותר — "משקוף" (מסגרת דלת) אינו זכוכית
-const GLASS_WORD = /(?<![א-ת])[והבל]?(?:זכוכית|זכוכיות|שקוף|שקופה|שקופות|קליר|חלבי|חלבית|אסיד)(?![א-ת])/;
+const GLASS_WORD = /(?<![א-ת])[והבל]?(?:זכוכית|זכוכיות|שקוף|שקופה|שקופות|קליר|חלבי|חלבית|אסיד|גלינה)(?![א-ת])/;
 const CUT_WORD = /(?<![א-ת])[וה]?(?:חתוך|חתוכה|חתוכות|חתוכים)(?![א-ת])/;   // לא "חתונה", לא "תחתון"
 // מחיר, מלאי, ביטול, איסוף או הזמנה קיימת — שיחה על הזמנה, לא הזמנה חדשה (סקירה, 26/10).
 // סימן שאלה לבד לא חוסם: "תוכל להכין לי מראה 80 על 120?" היא הזמנה (בן, 26/10).
@@ -41,11 +41,15 @@ function _desc(line) {
     const color = /ברונזה/.test(line) ? 'ברונזה' : /אפור|שחור/.test(line) ? 'אפורה' : '';
     return { kind: 'mirror', color, mm: null, proc: proc || 'מלוטש' };
   }
-  return { kind: 'glass', color: GLASS_COLORS.find(c => line.includes(c)) || '', mm: null, proc };
+  //  גלינה קליר = מאסטר ליין קליר (בן, 10/12)
+  const master = /גלינה|מא?סטר\s*ליי?ן/.test(line);
+  return { kind: 'glass', color: GLASS_COLORS.find(c => line.includes(c)) || '', mm: null, proc, ...(master ? { master: true } : {}) };
 }
 
 //  מחזיר { desc|null, dims:[w,h]|null, qty, extraNums } לשורה אחת
 function _line(raw) {
+  //  שורה ממוספרת "1. 99 × 57" (ערן, נאור חזקיה, 10/12) — המספור אינו מידה
+  raw = String(raw).replace(/^\s*\d{1,2}\s*[.)]\s+/, '');
   let s = ' ' + raw + ' ';
   const desc = _desc(raw);
   let qty = 1, mm = null;
@@ -105,13 +109,14 @@ function lgWaFreeTextIsOrder(text) {
   return lgWaFreeTextParse(text).groups.length > 0;
 }
 
-const EXTRAS = ['גרפיקה', 'צורתית', 'עגול', 'עגולה', 'טריפלקס', 'דלתות', 'פינויים', 'אסיד', 'קליר', 'חלבי', 'ברונזה', 'אפורה', 'אפור', 'מראה', 'שקוף'];
+const EXTRAS = ['גרפיקה', 'צורתי', 'צבע', 'CNC', 'מאסטר', 'גלינה', 'עגול', 'עגולה', 'טריפלקס', 'דלתות', 'פינויים', 'אסיד', 'קליר', 'חלבי', 'ברונזה', 'אפורה', 'אפור', 'מראה', 'שקוף'];
 
 function lgWaFreeTextSku(desc, catalog) {
   if (!desc || desc.mm == null) return null;
   const need = [];
   if (desc.kind === 'mirror') need.push('מראה');
   else if (!desc.color || !desc.proc) return null;      // לזכוכית אין ברירת מחדל
+  if (desc.master) need.push('מאסטר ליין');
   if (desc.color) need.push(desc.color);
   if (desc.proc) need.push(desc.proc);
   const thick = new RegExp("(^|\\s)" + desc.mm + " מ''מ(\\s|$)");

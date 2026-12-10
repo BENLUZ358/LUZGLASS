@@ -185,7 +185,36 @@ const order = (db, id) => ((db._data.orders || {})['wa_' + id + '_1']) || {};
   const G = '120363041234567890@g.us';
   const p = require(path.join(ROOT, 'api', '_wa-inbound.js')).lgWaInboundParse({ ...textHook('F7', 'מראה 70 120'),
     senderData: { chatId: G, sender: '972501234567@c.us', chatName: 'g' } });
-  check('9g text in a group is still not read', [p.action, p.reason], ['ignore', 'not a sketch']);
+  //  בן, 10/12: ערן מנאור חזקיה כותב בקבוצה — טקסט חופשי בקבוצה נקרא (ההרשאה בודקת שהלקוח הוגדר)
+  check('9g free text in a group is read too', [p.action, p.entry && p.entry.textMode], ['record', 'free']);
+}
+//  בן, 10/12 — ההודעה של ערן (נאור חזקיה, 9117): כותרת זכוכית, שורות ממוספרות, "יחידה אחת"
+const NAOR = 'מחוסם 8 מ״מ אקסטרה קליר מחוסם\n1. 99 × 57 ס״מ — יחידה אחת\n2. 99 × 20 ס״מ — יחידה אחת\n3. 56.2 × 20 ס״מ — 2 יחידות\n\n4 מ״מ שקוף מחוסם\n51.3 על 84.3 ס״מ - 2 יחידות\n\n6 מ״מ אקסטרה קליר מחוסם\n40 על 50  ס״מ - 2 יחידות';
+const NCAT = { ...CAT,
+  '8CMH': { name: "8 מ''מ קליר מחוסם", active: true }, '8MCMH': { name: "8 מ''מ מאסטר ליין קליר מחוסם", active: true },
+  '8CMHC': { name: "8 מ''מ קליר צבע מחוסם", active: true }, '8CCNC': { name: "8 מ''מ קליר CNC מחוסם", active: true },
+  '4SMH': { name: "4 מ''מ שקוף מחוסם", active: true }, '6CMH': { name: "6 מ''מ קליר מחוסם", active: true },
+  '6SSMH': { name: "6 מ''מ שקוף צורתי מחוסם", active: true }, '6SMH': { name: "6 מ''מ שקוף מחוסם", active: true } };
+{
+  const r = ft.lgWaFreeTextResolve(ft.lgWaFreeTextParse(NAOR), NCAT);
+  check('N1 Eran: every line read, nothing left over', r.unparsed, []);
+  check('N1 groups → skus', r.groups.map(g => [g.sku, g.lines.map(l => [l.w, l.h, l.qty])]),
+        [['8CMH', [[990, 570, 1], [990, 200, 1], [562, 200, 2]]], ['4SMH', [[513, 843, 2]]], ['6CMH', [[400, 500, 2]]]]);
+  const g = ft.lgWaFreeTextResolve(ft.lgWaFreeTextParse('8 מ״מ גלינה אקסטרה קליר מחוסם\n50 על 200'), NCAT);
+  check('N2 galina clear → master line clear', g.groups.map(x => x.sku), ['8MCMH']);
+  check('N3 shaped 6 clear is not plain 6 clear', ft.lgWaFreeTextResolve(ft.lgWaFreeTextParse('6 מ"מ שקוף מחוסם\n40 על 50'), NCAT).groups[0].sku, '6SMH');
+}
+{
+  const G = '120363372410410613@g.us', GK = '120363372410410613@g_us';
+  const db = seed({ ...ON, waGroups: { [GK]: { chatId: G, name: 'נאור', customerId: '888', customerName: 'מראות כהן' } }, skuCatalog: NCAT });
+  const r = await send(db, { ...textHook('N4', NAOR), senderData: { chatId: G, sender: '972501111111@c.us', chatName: 'נאור' } });
+  const o = order(db, 'N4');
+  check('N4 group, enabled customer: order with 8 pieces (1+1+2+2+2)', [r.body.recorded, (o.items || []).length, o.waGroup], [true, 8, G]);
+  const db2 = seed({ waGroups: { [GK]: { chatId: G, name: 'נאור', customerId: '888', customerName: 'מראות כהן' } }, skuCatalog: NCAT });
+  const r2 = await send(db2, { ...textHook('N5', NAOR), senderData: { chatId: G, sender: '972501111111@c.us', chatName: 'נאור' } });
+  check('N5 group, customer not enabled: nothing', [r2.body.ignored, db2._data.waInbound], ['text not enabled', undefined]);
+  const r3 = await send(db, { ...textHook('N6', 'מתי מוכן? 3 ימים?'), senderData: { chatId: G, sender: '972501111111@c.us', chatName: 'נאור' } });
+  check('N6 group chat that is not an order: nothing', r3.body.ignored, 'not a sketch');
 }
 
 // ═══ 10. הגדרת לקוח — רק דרך ה-endpoint האדמיני ══════════════════════
