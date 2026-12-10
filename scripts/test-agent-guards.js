@@ -130,9 +130,9 @@ const wa = (extra) => ({ kind: 'ready', to: '0501', clientName: 'מאור', orde
   check('row 10: Hashavshevet refused order → okev asks Ben; refused invoice → archive asks Ben; never a fix',
     one({ orders }), [['hs_o1', 'okev', 'okev', 'ben', null], ['hsi_o2', 'archive', 'archive', 'ben', null]]);
   check('row 10: no orders given (not the hourly scan) → nothing', P({}), []);
-  check('row 11: registered at the station >24h, not matched → archive asks Ben',
+  check('row 11: registered at the station >24h, not matched → archive notes it (grey, morning summary — Ben 10/12)',
     one({ awaiting: { k5: { state: 'awaiting', docNumber: '67600', createdAt: NOW - 30 * H }, k6: { state: 'awaiting', createdAt: NOW - 2 * H } } }),
-    [['await_k5', 'archive', 'archive', 'ben', null]]);
+    [['await_k5', 'archive', 'archive', 'info', null]]);
   check('row 12: label print unknown → kolet asks Ben (never reprints); reprinted → nothing',
     one({ printJobs: { j1: { state: 'unknown', client: 'מאור', createdAt: NOW - H }, j2: { state: 'failed', createdAt: NOW - H },
                        j3: { state: 'printed', reprintOf: 'j2', createdAt: NOW - 30 * MIN } } }), [['pjob_j1', 'kolet', 'kolet', 'ben', null]]);

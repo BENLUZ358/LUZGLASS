@@ -212,6 +212,21 @@ const run = (db, k, env, extra) => act.lgAgentAct(db, k, { env: env || ENV, now:
     check('daily summary pinned in the room', [s.length, s[0] && s[0].agent, s[0] && /^סיכום סוכנים/.test(s[0].text)], [1, 'manager', true]);
   }
 
+  /* ── שאלה ישנה נסגרת לבד אחרי יומיים (בן, 10/12) ── */
+  {
+    const db = seed();
+    const D2 = 2 * 24 * 60 * MIN;
+    const kOld = await ROOMJS.lgRoomPost(db, { agent: 'markazan', kind: 'ask', state: 'open', text: 'ישנה', customerName: 'כהן זכוכית' }, NOW - D2 - MIN);
+    const kNew = await ROOMJS.lgRoomPost(db, { agent: 'archive', kind: 'ask', state: 'open', text: 'חדשה', customerName: 'סוכן' }, NOW - D2 + 60 * MIN);
+    db._data.waMeta.agentRoomOpen.ghost = { at: NOW - D2 - 5 * MIN, agent: 'okev' };   // אינדקס בלי שורה
+    const n = await ROOMJS.lgRoomStaleSweep(db, NOW);
+    const r = k => db._data.waMeta.agentRoom[k];
+    check('stale sweep: >2 days closed (stale), newer stays open, orphan index dropped',
+      [n, r(kOld).state, r(kOld).answeredBy, r(kNew).state, Object.keys(db._data.waMeta.agentRoomOpen || {}).sort()],
+      [1, 'answered', 'stale', 'open', [kNew]]);
+    check('stale sweep sends nothing', Object.keys(db._data.waMeta.agentOutbox || {}).length, 0);
+  }
+
   if (failed) { console.error(`\n${failed} check(s) failed.`); process.exit(1); }
   console.log('\nAll agent-room checks passed.');
 })().catch(e => { console.error(e); process.exit(1); });

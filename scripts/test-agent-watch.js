@@ -227,8 +227,8 @@ const hb = (pending, extra) => ({ at: NOW, pending, lastPrintError: null, versio
       o.once = async () => { reads.push(String(p) + (q.length ? '?' + q.join('&') : '')); return r.once(); };
       return o; };
     await W.lgAgentWatchRun(db, { env: ENV, now: NOW });
-    check('printed >1h, known customer → yellow (even old); unknown / fresh → nothing; failure older than 48h → not looked at',
-      room(db).map(e => [e.kind, (/677\d\d/.exec(e.text) || [])[0]]).sort(), [['ask', '67700'], ['ask', '67703']]);
+    check('printed >1h, known customer → grey (even old, Ben 10/12); unknown / fresh → nothing; failure older than 48h → not looked at',
+      room(db).map(e => [e.kind, (/677\d\d/.exec(e.text) || [])[0]]).sort(), [['info', '67700'], ['info', '67703']]);
     check('I2: users never read', reads.filter(r => r.startsWith('users')), []);
     check('I2: invoicePdf read only by state=printed / awaiting (guards, row 11) and createdAt from 48h — once each',
       reads.filter(r => r.startsWith('invoicePdf?')).sort(), ['invoicePdf?orderByChild:createdAt&startAt:' + (NOW - 48 * H),
@@ -251,8 +251,9 @@ const hb = (pending, extra) => ({ at: NOW, pending, lastPrintError: null, versio
     const T = NOW + 49 * H;
     db._data.waMeta.invoiceWatcher.A.at = T;
     await W.lgAgentWatchRun(db, { env: ENV, now: T });
-    check('I3: fell out of the window, still failing → kept, no "תוקן" (unclear failure → Ben)',
-      [room(db).map(e => e.step), room(db)[1].state, !!db._data.waMeta.agentWatch.problems.deliv_k1], [['found', 'need-ben'], 'open', true]);
+    //  49 שעות → השאלה נסגרה לבד (יומיים בלי תשובה, בן 10/12) — אבל הבעיה נשמרת ולא "תוקן"
+    check('I3: fell out of the window, still failing → kept, no "תוקן" (unclear failure → Ben); question closed after 2 days',
+      [room(db).map(e => e.step), room(db)[1].state, room(db)[1].answeredBy, !!db._data.waMeta.agentWatch.problems.deliv_k1], [['found', 'need-ben'], 'answered', 'stale', true]);
   }
 
   // 6. קולט: מייל שנכשל → צהוב פעם אחת; משלוח פתוח יותר מ-30 שעות → אפור פעם אחת

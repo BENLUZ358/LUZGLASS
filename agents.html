@@ -219,6 +219,17 @@ body{background:var(--bg);}
     <span id="modeChip" class="mode">טוען…</span>
   </div>
 
+  <!-- (בן, 10/12) "מסובך לעבוד עם הסוכנים": למעלה רק מה שמחכה לך; כל השאר תחת "עוד" -->
+  <section id="secWait" class="sec" aria-labelledby="hWait">
+    <h2 id="hWait"><span data-icon="alert"></span>מה מחכה לך<span class="n" id="nWait"></span></h2>
+    <div id="wait" class="room" aria-live="polite"><div class="hint">טוען…</div></div>
+    <div id="todo"></div>
+    <div id="waitEmpty"></div>
+  </section>
+
+  <details class="fold" id="secMore" data-fold="more">
+    <summary><span data-icon="list"></span>עוד — מתגים, סוכנים, היסטוריה, מספרים, יומן</summary>
+    <div class="in">
   <div class="top">
    <div class="col">
     <section id="secSwitches" class="sec" aria-labelledby="hSw">
@@ -244,16 +255,11 @@ body{background:var(--bg);}
    </div>
 
    <section id="secRoom" class="sec" aria-labelledby="hRoom">
-     <h2 id="hRoom"><span data-icon="inbox"></span>חדר הסוכנים<span class="n" id="nRoom"></span></h2>
+     <h2 id="hRoom"><span data-icon="inbox"></span>היסטוריה — מה הסוכנים עשו<span class="n" id="nRoom"></span></h2>
      <div id="roomFlt"></div>
      <div id="room" class="room" aria-live="polite"><div class="hint">טוען…</div></div>
    </section>
   </div>
-
-  <details class="fold" id="secTodo" data-fold="todo">
-    <summary><span data-icon="alert"></span>דורש טיפול <span class="n" id="nTodo"></span></summary>
-    <div class="in" id="todo"><div class="hint">טוען…</div></div>
-  </details>
 
   <details class="fold" id="secNums" data-fold="nums">
     <summary><span data-icon="chart"></span>מספרים</summary>
@@ -270,7 +276,7 @@ body{background:var(--bg);}
   <details class="fold" id="secLog" data-fold="log">
     <summary><span data-icon="list"></span>יומן עבודה <span class="n" id="nLog"></span></summary>
     <div class="in">
-      <p class="hint">הודעות שהסוכן היה עונה עליהן. קרא מה הלקוח כתב ומה הסוכן היה עונה, ולחץ "כן" אם זה נכון או "לא" אם לא.</p>
+      <p class="hint">הודעות שהסוכן היה עונה עליהן. לא צריך לסמן הכל — רק כשמשהו נראה לך לא נכון, לחץ "לא".</p>
       <div class="flt">
         <input id="fQ" type="search" placeholder="חיפוש לקוח…" aria-label="חיפוש לקוח">
         <select id="fRoute" aria-label="סוכן"></select>
@@ -301,6 +307,8 @@ body{background:var(--bg);}
   <details class="fold" id="secState" data-fold="state">
     <summary><span data-icon="settings"></span>מצב והגדרות נוספות</summary>
     <div class="in" id="state"><div class="hint">טוען…</div></div>
+  </details>
+    </div>
   </details>
 </div>
 <script>
@@ -420,8 +428,7 @@ function renderActivity() {
 function renderRoom() {
   const ta = $('ansText'), focused = ta && document.activeElement === ta;
   if (ta) DRAFT = ta.value;
-  const open = lgRoomOpenIndexCount(OPEN_IDX);
-  $('nRoom').textContent = open ? open + ' מחכות לך' : '';
+  $('nRoom').textContent = '';
   $('roomFlt').innerHTML = FILTER ? `<div class="flt-line">מציג רק: <b>${E(lgRoomAgentName(FILTER))}</b>
       <button type="button" class="sbtn" data-cardagent="">הצג הכל</button></div>` : '';
   //  שיחות: פתוחות למעלה, סגורות מקופלות לפי יום (11/11). "הצג ישנות" מגביל לפי מספר שורות, כמו קודם.
@@ -433,22 +440,35 @@ function renderRoom() {
         <p class="hint" style="margin:4px 0 0">${MODE ? 'התיקון יוצא ללקוח בוואטסאפ, והסוכן לומד אותו (ושוב שואל אותך לפני שהוא עונה לבד).' : 'התשובה יוצאת ללקוח בוואטסאפ כמו שכתבת.'}</p>
         <div class="rb-acts"><button type="button" class="sbtn is-primary" data-ansend="${E(e.key)}">שלח ללקוח</button>
           <button type="button" class="sbtn" data-ancancel>ביטול</button></div></div>` : '';
-  const openT = threads.filter(t => t.isOpen), closedT = threads.filter(t => !t.isOpen);
+  //  (בן, 10/12) השאלות הפתוחות — למעלה ב"מה מחכה לך", מכל הסוכנים (לא לפי הסינון). כאן רק היסטוריה.
+  const waitT = lgRoomThreads(ROOM, { agent: '' }).filter(t => t.isOpen);
+  $('wait').innerHTML = waitT.map(t => lgRoomThreadHtml(t, OB, compose)).join('');
+  WAIT_N = Math.max(waitT.length, lgRoomOpenIndexCount(OPEN_IDX));   // כמו המונה בתפריט
+  renderWaitHead();
+  const closedT = threads.filter(t => !t.isOpen);
   const days = lgRoomDayGroups(closedT, Date.now());
   $('room').innerHTML = (allT.length > threads.length ? `<button type="button" class="sbtn more" data-roommore>הצג ישנות יותר (${E(allT.length - threads.length)})</button>` : '')
-    + (threads.length ? openT.map(t => lgRoomThreadHtml(t, OB, compose)).join('')
-      + days.map((d, i) => `<details class="room-day" data-day="${E(d.day)}"${i === 0 || OPEN_DAYS.has(d.day) || d.threads.some(t => t.rows.some(r => r.key === ANSWERING)) ? ' open' : ''}><summary>${E(d.label)} · ${E(d.threads.length)}</summary>
+    + (closedT.length ? days.map((d, i) => `<details class="room-day" data-day="${E(d.day)}"${i === 0 || OPEN_DAYS.has(d.day) || d.threads.some(t => t.rows.some(r => r.key === ANSWERING)) ? ' open' : ''}><summary>${E(d.label)} · ${E(d.threads.length)}</summary>
           <div class="room">${d.threads.map(t => lgRoomThreadHtml(t, OB, compose)).join('')}</div></details>`).join('')
-      : '<div class="hint">אין עדיין הודעות בחדר.</div>');
+      : '<div class="hint">אין עדיין היסטוריה.</div>');
   const nt = $('ansText');
   if (nt && focused) { nt.focus(); nt.setSelectionRange(nt.value.length, nt.value.length); }
 }
 
-// ─── מקופל: דורש טיפול ───────────────────────────────────────────────
+// ─── מה מחכה לך (בן, 10/12): שאלות פתוחות + מה שדורש טיפול, במקום אחד ───
+let WAIT_N = 0, TODO_N = 0;
+function renderWaitHead() {
+  const n = WAIT_N + TODO_N;
+  $('nWait').textContent = n || '';
+  $('waitEmpty').innerHTML = n ? '' : '<div class="ok-box"><span data-icon="check-circle"></span>אין כלום שמחכה לך</div>';
+}
+
+// ─── דורש טיפול — מוצג בתוך "מה מחכה לך" ─────────────────────────────
 function renderTodo() {
   const ex = lgAdExceptions({ shadow: SH, quotes: Q, cancels: C, outbox: OB, dismissed: DIS }, Date.now());
-  $('nTodo').textContent = ex.length || '';
-  if (!ex.length) { $('todo').innerHTML = '<div class="ok-box"><span data-icon="check-circle"></span>אין כלום שדורש טיפול</div>'; return; }
+  TODO_N = ex.length;
+  renderWaitHead();
+  if (!ex.length) { $('todo').innerHTML = ''; return; }
   $('todo').innerHTML = ex.map(x => {
     const wa = lgAdWaLink(x.phone);
     return `<div class="ex${x.red ? ' is-red' : ''}">
@@ -491,7 +511,7 @@ function renderLog() {
   //  מה שסימנת יוצא מהרשימה ועובר למקטע "כבר סימנת" (בן, 8/11)
   const { todo: rs, marked, other } = lgAdSplitLog(all, $('fVerdict').value);
   const c = { outbox: OB };
-  $('nLog').textContent = rs.length || '';
+  $('nLog').textContent = '';   // (בן, 10/12) בלי מונה — לא צריך לסמן הכל
   $('log').innerHTML = (rs.length
     ? rs.slice(0, shown).map(r => lgAdReviewRowHtml(r.key, r, intake, c)).join('')
       + (rs.length > shown ? `<button type="button" class="sbtn more" data-more>הצג עוד (${E(rs.length - shown)})</button>` : '')

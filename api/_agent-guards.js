@@ -281,7 +281,9 @@ function lgGuardProblems(input) {
     if (!r || r.state !== 'awaiting' || r.simulated) continue;
     const age = now - (Number(r.createdAt) || now);
     if (age <= AWAITING_MS || age > AWAITING_MAX_MS) continue;
-    out.push({ key: 'await_' + _safeKey(k), finder: 'archive', owner: 'archive', src: k, group: 'await', level: 'ben', ref: { invoiceKey: k },
+    //  (בן, 10/12) לא שאלה בחדר — שורה אפורה אחת, והמספר בסיכום הבוקר. 18 שאלות כאלה הצטברו בלי מענה.
+    out.push({ key: 'await_' + _safeKey(k), finder: 'archive', owner: 'archive', src: k, group: 'await', level: 'info', ref: { invoiceKey: k },
+               doneText: 'רשמתי — יופיע בסיכום הבוקר',
                text: `חשבונית ${_s(r.docNumber || k, 20)}${r.client ? ' ל' + _s(r.client, 60) : ''} נרשמה בתחנה לפני יותר מיום ועדיין לא הותאמה להדפסה` });
   }
 

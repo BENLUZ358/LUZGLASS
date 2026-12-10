@@ -67,7 +67,9 @@ function lgMorningText(x) {
   lines.push('שאלות שמחכות לך בחדר: ' + x.open.length + _list(x.open, 5));
   lines.push('טיוטה לשרטט: ' + x.draft + ' הזמנות · משלוחים פתוחים אצל השרטט: ' + x.batches.length
     + _list(x.batches.map(b => 'משלוח ' + b.n + ' — ' + (Number(b.count) || 0)), 5));
-  lines.push('חשבוניות / קבצים תקועים: ' + x.archive.length + (x.archive.length ? ' — ' + x.archive.slice(0, 3).join('; ') : ''));
+  //  (בן, 10/12) הארכיון כבר לא שואל בחדר על כל חשבונית — כאן המקום: מספר + מספרי החשבוניות
+  const inv = x.archive.map(t => { const m = String(t).match(/חשבונית (\S+)/); return m ? m[1] : String(t).slice(0, 40); });
+  lines.push('חשבוניות / קבצים תקועים: ' + x.archive.length + _list(inv, 8) + (x.archive.length ? ' — לבדוק בתחנת החשבוניות' : ''));
   lines.push('נשלחו לחשבשבת אתמול: ' + x.hs.length + _list(x.hs, 10));
   if (x.rates) {
     const have = LG_AGENT_KEYS.filter(a => x.rates[a] && x.rates[a].n);

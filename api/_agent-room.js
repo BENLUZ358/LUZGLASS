@@ -223,6 +223,25 @@ async function lgRoomClose(db, key, now, o) {
   return closed;
 }
 
+// ─── שאלה ישנה נסגרת לבד (בן, 10/12) ─────────────────────────────────
+//  שאלה פתוחה (agentRoomOpen) שעברו עליה יומיים בלי תשובה → נסגרת "נסגר" (by 'stale').
+//  לא שולח כלום ללקוח ולא לבן. עד max בכל ריצה. → כמה נסגרו. לא זורק.
+const STALE_ASK_MS = 2 * 24 * 3600 * 1000;
+async function lgRoomStaleSweep(db, now, o) {
+  const t = Number(now) || Date.now(), max = Number(o && o.max) || 20;
+  let n = 0;
+  try {
+    const idx = (await db.ref(ROOM_OPEN).once('value')).val() || {};
+    const old = Object.keys(idx).filter(k => idx[k] && t - (Number(idx[k].at) || t) > STALE_ASK_MS)
+      .sort((a, b) => idx[a].at - idx[b].at).slice(0, max);
+    for (const k of old) {
+      if (await lgRoomClose(db, k, t, { by: 'stale' })) n++;
+      else if (_keyOk(k)) await _openIdx(db, k, null);   // שורה שכבר לא פתוחה בחדר — רק האינדקס יורד
+    }
+  } catch (e) { console.warn('agent-room: stale sweep', e && e.name); }
+  return n;
+}
+
 // ─── שיחה בחדר (11/11) ───────────────────────────────────────────────
 //  e: { thread, from, to?, step, text, ref? }. step 'need-ben' → שאלה פנימית פתוחה (אין לקוח):
 //  ask + state open + internal, כך שהסגירה / כפתור "סגור" / האינדקס הקיימים חלים עליה.
@@ -238,4 +257,4 @@ async function lgRoomSay(db, e, now) {
   return lgRoomPost(db, rec, now);
 }
 
-module.exports = { lgRoomPost, lgRoomSay, STEPS, lgRoomAnswer, lgRoomClose, lgRoomLink, lgRoomAskBenText, ASK_HOLD_TEXT, ROOM, ROOM_OPEN, SEND_FINAL };
+module.exports = { lgRoomPost, lgRoomSay, lgRoomStaleSweep, STALE_ASK_MS, STEPS, lgRoomAnswer, lgRoomClose, lgRoomLink, lgRoomAskBenText, ASK_HOLD_TEXT, ROOM, ROOM_OPEN, SEND_FINAL };

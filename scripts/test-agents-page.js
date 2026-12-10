@@ -16,7 +16,7 @@ check('page exists', P.length > 0, true);
 check('page loads its scripts', ['firebase-db.js', 'agents-dash.js', 'lg-ui.css', 'lg-icons.js'].map(s => P.includes(s)), [true, true, true, true]);
 check('admin-only page', /lgRequireAuthAsync\(\s*'admin'\s*\)/.test(P), true);
 check('mobile viewport + RTL', [/name="viewport"/.test(P), /dir="rtl"/.test(P)], [true, true]);
-check('the four sections', ['id="secTodo"', 'id="secNums"', 'id="secLog"', 'id="secState"'].map(s => P.includes(s)), [true, true, true, true]);
+check('the four sections', ['id="secWait"', 'id="secNums"', 'id="secLog"', 'id="secState"'].map(s => P.includes(s)), [true, true, true, true]);
 check('every write goes through the drain',
   ['agent-status', 'agent-dismiss', 'agent-verdict', 'agent-pilot'].map(a => new RegExp("action:\\s*'" + a + "'").test(P)), [true, true, true, true]);
 check('posts only to /api/wa-inbound-drain', (live(P).match(/_lgAuthPost\(\s*'([^']+)'/g) || []).every(m => m.includes('/api/wa-inbound-drain')), true);
@@ -37,9 +37,16 @@ check('all-customers switch above the pilot list, off by default',
 check('email field with the edit/save pattern and its hint',
   [/id="benMail"/.test(P), /data-mailsave/.test(P), /data-mailedit/.test(P), /מייל להתראות כשהוואטסאפ לא עובד/.test(P), /escalateEmail:/.test(live(P)), /allCustomers:\s*/.test(live(P))], [true, true, true, true, true, true]);
 // ─── חדר הסוכנים (בן, 10/11) ───
-check('room screen: switches, summary, cards, room on top; the old sections folded',
+check('room screen: switches, summary, cards, room kept; the old sections folded',
   [['id="secSwitches"', 'id="secSummary"', 'id="secCards"', 'id="secRoom"'].every(x => P.includes(x)),
-   ['secTodo', 'secNums', 'secLog', 'secCancels', 'secState'].every(id => new RegExp('<details[^>]*id="' + id + '"').test(P))], [true, true]);
+   ['secNums', 'secLog', 'secCancels', 'secState'].every(id => new RegExp('<details[^>]*id="' + id + '"').test(P))], [true, true]);
+// ─── פשוט יותר (בן, 10/12) ───
+check('"מה מחכה לך" first, everything else inside one "עוד" fold',
+  [P.indexOf('id="secWait"') > -1 && P.indexOf('id="secWait"') < P.indexOf('id="secMore"'),
+   ['secSwitches', 'secRoom', 'secNums', 'secLog', 'secState'].every(id => P.indexOf('id="' + id + '"') > P.indexOf('id="secMore"')),
+   /<details[^>]*id="secMore"/.test(P)], [true, true, true]);
+check('open questions + todo in "מה מחכה לך", one empty state', [/\$\('wait'\)\.innerHTML/.test(P), /TODO_N = ex\.length/.test(P), /אין כלום שמחכה לך/.test(P), /id="secTodo"/.test(P)], [true, true, true, false]);
+check('work log has no counter', /\$\('nLog'\)\.textContent = rs\.length/.test(P), false);
 check('switches and answers go through the drain', ['agent-config-set', 'agent-room-answer'].map(a => new RegExp("action:\\s*'" + a + "'").test(P)), [true, true]);
 check('reads the room and the switches', [/waMeta\/agentRoom/.test(P), /waMeta\/agentConfig/.test(P)], [true, true]);
 // ─── שיחות בחדר (11/11) ───

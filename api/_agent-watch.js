@@ -126,7 +126,8 @@ function lgWatchProblems(input) {
     if (!r) continue;
     const doc = String(r.docNumber || k);
     if (r.state === 'printed' && now - (Number(r.createdAt) || now) > PRINTED_MS && r.known === true) {
-      out.push({ key: 'printed_' + _safeKey(k), src: k, agent: 'archive', level: 'ask',
+      //  (בן, 10/12) לא שאלה בחדר — שורה אפורה, והמספר בסיכום הבוקר
+      out.push({ key: 'printed_' + _safeKey(k), src: k, agent: 'archive', level: 'info',
                  text: `חשבונית ${doc} הודפסה לפני יותר משעה ועדיין לא נרשמה בתחנת החשבוניות` });
     }
   }
@@ -403,6 +404,11 @@ async function lgAgentWatchRun(db, o) {
         orders: scanned ? orders : undefined, watchState: { problems: state.problems || {}, retried },
         deps: { deliver: opt.deliver, drain: opt.drain } });
     } catch (e) { console.warn('agent-watch: guards', e && e.name); }
+  }
+  //  (בן, 10/12) שאלה שאף אחד לא ענה עליה יומיים — נסגרת לבד, כדי שהמונה לא יתמלא שוב
+  if (slow && !late()) {
+    try { await require('./_agent-room').lgRoomStaleSweep(db, now); }
+    catch (e) { console.warn('agent-watch: stale sweep', e && e.name); }
   }
   //  מנהל (פריט 8, 11/11): סיכום בוקר בחדר — פעם ביום, בדופק הראשון אחרי 07:00 (א'–ו').
   //  רק עם הגדרות במסך והמנהל לא כבוי (_agent-morning.js). תקלה לא נוגעת בבדיקות.
