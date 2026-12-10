@@ -38,6 +38,11 @@ const dispatch = async (db, ids) => { sent.push(ids); return { sent: true }; };
   check('slope → the wider side, cm → mm',
         AR.lgAutoReadPieces(GOOD, cfg).pieces, [{ sku: '8CMH', w: 497, h: 1780 }, { sku: '8CMH', w: 625, h: 1765 }, { sku: '8CMH', w: 490, h: 1442 }]);
   check('"8 מ"מ קליר" also counts', AR.lgAutoReadPieces({ unclear: false, sections: [{ glass: '8 מ"מ קליר', label: '', pieces: [{ top: 50, bottom: null, side: 145 }] }] }, cfg).ok, true);
+  //  בן, 10/12 (L1657): "גלינה קליר זה מאסטר ליין קליר" → 8MCMH, לא 8CMH
+  for (const t of ['8 מ״מ גלינה אקסטרה קליר', '8 מ"מ גלינה קליר', '8 מ״מ מאסטר ליין קליר'])
+    check('"' + t + '" → 8MCMH', AR.lgAutoReadPieces({ unclear: false, sections: [{ glass: t, label: '', pieces: [{ top: 50, bottom: null, side: 200 }] }] }, cfg).pieces, [{ sku: '8MCMH', w: 500, h: 2000 }]);
+  check('mixed clear + galina in one sketch', AR.lgAutoReadPieces({ unclear: false, sections: [SEC('a', [{ top: 50, bottom: null, side: 200 }]), { glass: '8 מ״מ גלינה קליר', label: 'b', pieces: [{ top: 40, bottom: null, side: 200 }] }] }, cfg).pieces.map(p => p.sku), ['8CMH', '8MCMH']);
+  check('galina not clear → not sure', AR.lgAutoReadPieces({ unclear: false, sections: [{ glass: '8 מ״מ גלינה', label: '', pieces: [{ top: 50, bottom: null, side: 145 }] }] }, cfg).ok, false);
   check('other glass → not sure', AR.lgAutoReadPieces({ unclear: false, sections: [{ glass: '10 מ״מ שקוף', label: '', pieces: [{ top: 50, bottom: null, side: 145 }] }] }, cfg).ok, false);
   check('missing height → not sure', AR.lgAutoReadPieces({ unclear: false, sections: [SEC('x', [{ top: 50, bottom: null, side: null }])] }, cfg).ok, false);
   check('silly size → not sure', AR.lgAutoReadPieces({ unclear: false, sections: [SEC('x', [{ top: 5000, bottom: null, side: 145 }])] }, cfg).ok, false);
